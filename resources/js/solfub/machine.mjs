@@ -42,7 +42,34 @@ export function machineMeta(m) {
 
 const blankMachine = () => ({open: true, meta: null, authed: false, conv: null, messages: [], input: '', level: '', busy: '', error: '', tank: null, recording: false,
     refillAmount: '', confirm: null, dry: false, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', refillNote: '', refillSig: null, stick: true,
-    unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0});
+    unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0, sub: null, subBusy: false, subNote: ''});
+
+/**
+ * Admin-only engine switch (Desiglicious subscription engine, TEST ONLY: desiglicious docs/SUBSCRIPTIONS.md). The
+ * server answers /admin/subscription only for admin wallets (404 for everyone else), so non-admins never get `sub`
+ * and the panel is never rendered for them.
+ */
+export function subVendor(sub) {
+    return sub && Array.isArray(sub.vendors) ? sub.vendors.find((v) => v.key === (sub.pref || {}).vendor) || null : null;
+}
+
+/** "Claude · CLI · Sip → claude-haiku-5-5 (effort default)" for the chosen vendor + level. */
+export function subLine(sub, levelKey, levelName) {
+    const v = subVendor(sub);
+    if (!v) { return ''; }
+    const m = (v.levels || {})[levelKey];
+    if (!m) { return ''; }
+    const mode = ((sub.pref || {}).mode || 'cli').toUpperCase();
+    const model = mode === 'DIRECT' && m.directModel ? m.directModel : m.model;
+    return v.label + ' \u00b7 ' + mode + ' \u00b7 ' + (levelName || levelKey) + ' \u2192 ' + model + ' (effort ' + (m.effort || 'default') + ')';
+}
+
+/** Engine tag of a receipt (only subscription runs carry one; only admins can have those). */
+export function engineTag(rc) {
+    const e = rc && rc.engine;
+    if (!e || e.kind !== 'subscription') { return ''; }
+    return 'subscription: ' + e.vendor + ' ' + String(e.mode || '').toUpperCase() + ' \u00b7 ' + e.model + (e.effort ? ' ' + e.effort : '') + (e.charge === 'free' ? ' \u00b7 free' : '');
+}
 
 /**
  * @param {object} deps {boot: SolFubAssistant::bootstrap() or null, walletFor, chain, mock, csrf, explorerTx, dustOf}
@@ -146,7 +173,33 @@ export function machineMixin(deps) {
                 A.messages = A.conv.messages || [];
                 A.convTotal = Number(A.conv.conversationTotal || 0);
             }
+            await this.aSubLoad();
         },
+        /** Admins only: the subscription-engine switch state (never fails the machine; non-admins get nothing). */
+        async aSubLoad() {
+            const A = this.assistant;
+            try {
+                const me = (await this.aSession().request('GET', '/me')).json;
+                if (!me || me.admin !== true) { A.sub = null; return; }
+                A.sub = (await this.aSession().request('GET', '/admin/subscription')).json;
+            } catch (e) { A.sub = null; }
+        },
+        async aSubSave(patch) {
+            const A = this.assistant;
+            if (!A || !A.sub || A.subBusy) { return; }
+            A.subBusy = true; A.subNote = '';
+            try {
+                A.sub = (await this.aSession().request('POST', '/admin/subscription', {...A.sub.pref, ...patch})).json;
+                A.subNote = A.sub.pref.engine === 'subscription' ? 'Saved: your next messages run on the ' + ((subVendor(A.sub) || {}).label || '') + ' subscription.' : 'Saved: back on the API-key engine.';
+            } catch (e) {
+                A.subNote = (e && e.body && e.body.errors ? Object.values(e.body.errors).flat().join(' ') : (e && e.message) || 'Could not save.').slice(0, 300);
+                await this.aSubLoad();
+            }
+            A.subBusy = false;
+        },
+        aSubLine() { const A = this.assistant; const l = this.aLevel(); return A && A.sub ? subLine(A.sub, A.level, l ? l.name : A.level) : ''; },
+        aSubVendor() { const A = this.assistant; return A ? subVendor(A.sub) : null; },
+        aEngineTag(rc) { return engineTag(rc); },
         aLevelBurn(l) { return '\u2248 ' + fmtDust(Math.round(Number(l.indicativeDust || 0))) + ' / message'; },
         aSeeTank(balance) { const A = this.assistant; const b = Number(balance) || 0; if (A && b > (Number(A.peak) || 0)) { this.aPeak(b); } },
         aPeak(b) { this.assistant.peak = b; try { ls().setItem(peakKey(this.wallet && this.wallet.address), String(b)); } catch (e) { /* private mode */ } },
@@ -292,6 +345,8 @@ export function machineMixin(deps) {
             let t = receiptText(rc, l ? l.name : rc.level);
             const n = (rc.actions || []).filter((a) => a.ok && !A_READS.includes(a.tool)).length;
             if (n) { t += ' \u00b7 ' + n + (n === 1 ? ' change' : ' changes'); }
+            const tag = engineTag(rc);
+            if (tag) { t += ' \u00b7 ' + tag; }
             return t;
         },
         aBurned(rc) { return rc && !['refunded', 'blocked', 'running'].includes(rc.status) ? fmtDust2(rc.charged) + ' burned' : ''; },

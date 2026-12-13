@@ -8,7 +8,8 @@ import {PublicKey} from '@solana/web3.js';
 
 const utf8 = (s) => new TextEncoder().encode(s);
 /** Endpoints the studio's vending machine may call with the token (request()). Login, refills and grants have their own methods. */
-export const MACHINE_PATHS = [/^\/tank$/, /^\/me$/, /^\/conversations\/[0-9]{1,12}$/, /^\/conversations\/[0-9]{1,12}\/(messages|confirm)$/, /^\/runs\/[0-9]{1,12}$/];
+export const MACHINE_PATHS = [/^\/tank$/, /^\/me$/, /^\/conversations\/[0-9]{1,12}$/, /^\/conversations\/[0-9]{1,12}\/(messages|confirm)$/, /^\/runs\/[0-9]{1,12}$/,
+    /^\/admin\/subscription$/]; // admin-only engine switch (the API 404s it for everyone else)
 
 export class Refused extends Error {
     constructor(message, checks = []) { super(message); this.checks = checks; }
