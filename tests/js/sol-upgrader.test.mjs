@@ -184,7 +184,7 @@ test('the upgrade bar only offers Flobits the program will accept', () => {
     const cm = bytes('catmap'), rm = bytes('raritymap');
     const find = (cat, series, rarity) => { for (let t = 1; t <= 917; t++) { const i = U.templateInfo(cm, rm, t); if (i && i.category === cat && i.series === series && i.rarity === rarity) { return t; } } return null; };
     const self = {solUpg: {cfg: {commitPaused: false}, maps: {cm, rm}}, burnList: [], isCollectionOwner: () => true};
-    const base = {isComponentUpgradableFlobit: () => true};
+    const base = {isComponentUpgradableFlobit: () => false}; // the Flow-side table is not consulted on Solana
     const c = (templateId, program = FX.flovatarProgram) => ({id: '1', templateId, program});
     assert.equal(solUpgradable(self, base, c(find(9, 1, 1))), true);
     assert.equal(solUpgradable(self, base, c(find(9, 1, 4))), false, 'legendary has no next tier');

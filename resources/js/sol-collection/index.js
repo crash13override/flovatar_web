@@ -69,7 +69,9 @@ export function solUpgradable(self, base, component) {
     const u = ucfg(), s = self.solUpg;
     if (!u || !s || !s.cfg || !s.maps || s.cfg.commitPaused || !self.isCollectionOwner()) { return false; }
     if (component.program && component.program !== u.flovatarProgram) { return false; }
-    if (!base.isComponentUpgradableFlobit.call(self, component)) { return false; }
+    // no Flow-side template lookup (base.isComponentUpgradableFlobit): the on-chain category map decides (layers only
+    // excludes Sparks / boosts / kits), so a template the site's table lacks still works
+    void base;
     const tid = (c) => (c.metadata ? c.metadata.templateId : c.templateId);
     const info = U.templateInfo(s.maps.cm, s.maps.rm, tid(component));
     if (!info || !U.isFlobitLayer(info.category) || info.rarity < 1 || info.rarity > 3) { return false; }
