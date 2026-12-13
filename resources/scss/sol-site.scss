@@ -176,5 +176,7 @@
     .sol-upgrade-spinner .icon-upgrade { display: inline-block; font-size: 32px; animation: sol-upg-spin 1.6s linear infinite; }
     .card { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; color: inherit; text-decoration: none; text-transform: none; }
 }
-.site-v2 .upgrade-bar [data-sol-collection="upgrade-pending"] { display: flex; gap: 8px; align-items: center; justify-content: center; max-width: none; }
+.site-v2 .my-collection .upgrade-bar .info { flex-direction: column; justify-content: center; gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+.site-v2 .my-collection .upgrade-bar .info .sol-coll-note { margin-top: 4px; }
+.site-v2 .my-collection .upgrade-bar [data-sol-collection="upgrade-pending"] { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; max-width: none; color: var(--v2-text, #fff); }
 @keyframes sol-upg-spin { to { transform: rotate(360deg); } }

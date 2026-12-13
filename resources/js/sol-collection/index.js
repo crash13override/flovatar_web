@@ -292,7 +292,7 @@ export function collectionMixin(base) {
             if (!u) { return 'Flobit upgrades are not on Solana yet.'; }
             if (!s.cfg) { return ''; }
             if (s.cfg.commitPaused) { return 'The Flobit Upgrader is paused right now.'; }
-            return 'Pick 10 Flobits of the same series and rarity: burn them + Đ' + window.formatPrice(Number(s.cfg.dustPrice) / 1e8) + ' for 1 Flobit of the next rarity (two signatures: burn, then reveal).';
+            return '10 accessory / hat / eyeglasses / background Flobits, same series and rarity, + Đ' + window.formatPrice(Number(s.cfg.dustPrice) / 1e8) + ' → 1 of the next rarity. Two signatures: burn, then reveal.';
         },
         /** Button of the upgrade bar / modal for a pending upgrade (after a reload or a closed tab). */
         solUpgResume() {
@@ -332,6 +332,7 @@ export function collectionMixin(base) {
         /** "Revealing…": wait for the oracle (seconds), then offer step 2. */
         async solUpgWait(requestKey) {
             const t0 = Date.now();
+            this.upgradeFlobitsStarted = true;
             this.solUpg = {...this.solUpg, state: 'revealing', request: requestKey, text: 'Revealing… the randomness oracle answers in a few seconds. Your Flobits are burned: the upgrade can only end with your new Flobit.'};
             for (;;) {
                 const st = await upgradeStatus(ucfg().program, requestKey).catch(() => null);
@@ -370,9 +371,17 @@ export function collectionMixin(base) {
             });
             const st = await upgradeStatus(u.program, requestKey).catch(() => null);
             if (!st || !st.closed) { return; } // error shown by act(); the Reveal button stays
+            this.upgradeFlobitsStarted = true;
             this.solUpg = {...this.solUpg, state: 'done', text: 'Upgrade complete! Your new Flobit is in your wallet.', result: got !== null ? await this.solUpgResult(got) : null,
                 pending: this.solUpg.pending.filter((p) => p.requestKey !== requestKey)};
-            setTimeout(() => this.solLoad(true), 2500);
+            // the collection's read layer gives the card its name + image: reload, then show the same card
+            setTimeout(async () => {
+                try { await this.solLoad(true); } catch (e) { /* the card keeps the on-chain data */ }
+                const c = got !== null ? (this.components || []).find((x) => String(x.id) === String(got)) : null;
+                if (c && this.solUpg.result && this.solUpg.result.id === String(got)) {
+                    this.solUpg = {...this.solUpg, result: {...this.solUpg.result, name: c.name || this.solUpg.result.name, image: c.image || this.solUpg.result.image}};
+                }
+            }, 2500);
         },
         async solUpgResult(id) {
             const u = ucfg();
@@ -381,7 +390,7 @@ export function collectionMixin(base) {
             const templateId = a && a.attributes.template_id ? Number(a.attributes.template_id) : null;
             const tpl = (window.templates || this.templates || []).find((t) => Number(t.flow_id) === templateId) || null;
             const info = templateId ? U.templateInfo(this.solUpg.maps.cm, this.solUpg.maps.rm, templateId) : null;
-            return {id: String(id), templateId, name: (tpl && tpl.name) || ('Flobit #' + id), rarity: info ? U.rarityName(info.rarity) : '', image: templateId ? '/api/image/template/' + templateId : null};
+            return {id: String(id), templateId, name: (tpl && tpl.name) || ('Flobit #' + id), rarity: info ? U.rarityName(info.rarity) : '', image: templateId ? 'https://flovatar.com/api/image/template/' + templateId : null}; // = the read layer's card image
         },
         solUpgClose() {
             this.showUpgradeFlobitModal = false;
