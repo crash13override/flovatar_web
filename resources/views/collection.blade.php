@@ -268,13 +268,6 @@
                     </div>
 
                     <div class="info">
-@unless(\App\Support\CollectionCards::isSolana())
-                        <p class="flow-upg-note" data-flow-upgrader="pending" x-show="flowUpg.pending.length && !showUpgradeFlobitModal" x-cloak>
-                            <span x-text="flowUpg.pending.length == 1 ? 'You have an upgrade waiting to be revealed.' : 'You have ' + flowUpg.pending.length + ' upgrades waiting to be revealed.'"></span>
-                            <button type="button" class="btn btn-sm btn-pink" @click.prevent.stop="flowUpgResume()"><span class="inner">Reveal</span></button>
-                        </p>
-                        <p class="flow-upg-note" data-flow-upgrader="paused" x-show="!flowUpg.enabled" x-cloak>Flobit upgrades are paused right now.</p>
-@endunless
                         <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
                         <a href="#" class="help" x-show="false"><span class="icon-help"></span></a>
 @if(\App\Support\CollectionCards::isSolana())
@@ -286,6 +279,15 @@
 @endif
                     </div>
                 </div>
+@unless(\App\Support\CollectionCards::isSolana())
+                <div class="flow-upg-notes" data-flow-upgrader="notes" x-show="activeTab == 'flobit' && ((flowUpg.pending.length && !showUpgradeFlobitModal) || !flowUpg.enabled)" x-cloak>
+                    <p class="flow-upg-note" data-flow-upgrader="pending" x-show="flowUpg.pending.length && !showUpgradeFlobitModal">
+                        <span x-text="flowUpg.pending.length == 1 ? 'You have an upgrade waiting to be revealed.' : 'You have ' + flowUpg.pending.length + ' upgrades waiting to be revealed.'"></span>
+                        <button type="button" class="btn btn-pink" @click.prevent.stop="flowUpgResume()"><span class="inner">Reveal</span></button>
+                    </p>
+                    <p class="flow-upg-note" data-flow-upgrader="paused" x-show="!flowUpg.enabled">Flobit upgrades are paused right now.</p>
+                </div>
+@endunless
                 @endif
 
                 <div x-show="activeTab == 'flovatar'" data-grid="flovatar">

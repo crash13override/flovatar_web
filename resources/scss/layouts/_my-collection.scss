@@ -1082,12 +1082,20 @@
 }
 
 // Flobit Upgrader v2 (Flow): pending/paused notes and the 2-step result box
+.flow-upg-notes {
+    margin: -10px 0 20px;
+    padding: 12px 20px;
+    border: 2px solid #f02fc2;
+    background: rgba(240, 47, 194, .08);
+}
+
 .flow-upg-note {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 0 0 10px;
-    font-size: 14px;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0;
+    font-size: 16px;
 
     .btn {
         margin: 0;
