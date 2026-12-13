@@ -1118,15 +1118,30 @@
         margin: 12px 0;
 
         .card {
-            max-width: 200px;
+            width: 200px;
+            max-width: none;
+            padding: 0 0 10px;
             display: flex;
             flex-direction: column;
             align-items: center;
             gap: 4px;
         }
 
-        img {
-            max-width: 160px;
+        .img-hold {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .img-hold img {
+            position: static;
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            object-fit: contain;
+            transform: scale(1.15);
         }
     }
 }

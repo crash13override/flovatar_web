@@ -268,7 +268,7 @@
                     </div>
 
                     <div class="info">
-                        <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
+                        <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10 || !flowUpg.enabled"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
                         <a href="#" class="help" x-show="false"><span class="icon-help"></span></a>
 @if(\App\Support\CollectionCards::isSolana())
                         <p class="sol-coll-note" data-sol-collection="upgrade-note" x-text="solUpgNote()">Flobit upgrades are not on Solana yet.</p>
@@ -642,7 +642,7 @@
                             <p class="text-lg" x-show="flowUpg.state == 'revealing'">Your 10 Flobits and 20Ð are committed. Revealing your new Flobit&hellip;</p>
                             <p x-show="flowUpg.state == 'revealing' || flowUpg.state == 'ready'" x-text="flowUpg.request ? 'Upgrade #' + flowUpg.request.requestId + ' (' + flowUpg.request.inputRarity + ' → ' + flowUpg.request.outputRarity + ')' : ''"></p>
                             <div class="flow-upgrade-spinner" x-show="flowUpg.state == 'revealing'"><span class="icon-upgrade"></span></div>
-                            <p class="text-lg" x-show="flowUpg.state == 'ready'">Your new Flobit is ready to be revealed. The result was fixed when you committed: revealing only shows it. You can also close this window: it is revealed automatically shortly.</p>
+                            <p class="text-lg" x-show="flowUpg.state == 'ready'">Your new Flobit is ready to be revealed. The result was fixed when you committed: revealing only shows it. You can also close this window and reveal it later from this page.</p>
                             <button type="button" x-show="flowUpg.state == 'ready'" @click.prevent.stop="flowUpgReveal()" class="btn btn-pink btn-md"><span class="inner">Reveal my Flobit</span></button>
                             <template x-if="flowUpg.state == 'done' && flowUpg.result">
                                 <div class="flovatar-card-list">
