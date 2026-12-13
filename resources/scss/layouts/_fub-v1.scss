@@ -120,6 +120,8 @@ input.fub-name { flex: 1 1 220px; max-width: 320px; height: 44px; min-height: 0;
   @include media('<1150px') { right: 557px; }
   @include media('<desktop') { position: static; gap: 0; } }
 .fub-shell_info { position: relative; flex: none;
+  // the info box plugs into the options panel BELOW it (vertical), not sideways into the gap next to the machine
+  > .connector { left: 50%; top: 100%; width: 28px; height: 11px; margin: -2px 0 0; border-width: 0 2px; transform: translateX(-50%); }
   .widget-frame, .widget-content { height: auto; }
   .widget-content { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 4px 20px; align-items: center; padding: 10px 14px;
     @include media('<widescreen') { grid-template-columns: minmax(0, 1fr); } }
