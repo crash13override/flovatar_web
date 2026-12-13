@@ -737,3 +737,24 @@ pack #31000047 bought from sale 1 with the site's reservation (AMa7…) `2ejZHCU
   builders: identical builder DOM (structure signature), same body classes; differences left = the Flow host's Portal
   banner (testnet only) and the wallet bits of the header (Connect Solana wallet / chain pill / W1's first-visit toast).
 
+## Flobit Upgrader (`SOLANA_UPGRADER`, default off)
+
+Program side: flovatar-solana `programs/upgrader`, `docs/UPGRADER-SOLANA.md` (devnet rehearsal instance
+`UPGzFuZTEbwMA77nfd1LZUd2tZpTih1179bvUzri1QT`, reads the rehearsal flovatar instance `DcB6…`).
+
+- Config `config/solana_upgrader.php`: `SOLANA_UPGRADER=true`, `SOLANA_UPGRADER_PROGRAM` (default the devnet rehearsal id),
+  `SOLANA_UPGRADER_FLOVATAR_PROGRAM` (empty = `SOLANA_CHAIN_FLOVATAR_PROGRAM`). Page config `window.SOL_SITE.upgrader`
+  (`{program, flovatarProgram}`, null when off); the send relay (`ApiController::relayPrograms`) accepts the program.
+- Page: the collection page's Flobit tab (the Flow upgrade bar + modal). `resources/js/sol-upgrader/tx.mjs` (pure:
+  PDAs, decoders, the draw, instructions, error texts) + the `solUpg*` methods of the collection mixin
+  (`resources/js/sol-collection/index.js`). Selection: Flow's rule (same rarity, not Spark/boost/kit) + same series,
+  common/rare/epic, Flobits of the upgrader's flovatar instance only.
+- Two wallet transactions, like the fixed Flow Upgrader: **1. Burn** (commit: 10 Flobits + Đ20 burned, ORAO VRF
+  randomness requested) → "Revealing…" (the oracle answers in ~2 s on devnet) → **2. Reveal my Flobit** (reveal; the
+  pool reveals in commit order, so the page first reveals earlier waiting upgrades of that pool, then ours) → the
+  Flobit card. Closing the tab is safe: on the next visit the upgrade bar says "You have an upgrade waiting to be
+  revealed" + Reveal (pending requests = every pool's tickets head..next owned by the wallet). Plain v0, no ALT: commit
+  1,112 B / 400k CU limit (≈ 178k used), reveal 551 B / 400k (≈ 40k used).
+- Tests: `tests/js/sol-upgrader.test.mjs` (program vectors from flovatar-solana `docs/upgrader-vectors.json`, live
+  devnet account bytes, plan rules, tx shape, pending lookup), `SolanaCollectionTest::test_flobit_upgrader_flag`.
+  Live devnet check with the page's own builders: `bin/sol-upgrader-e2e.mjs` (test wallet keypair by path).

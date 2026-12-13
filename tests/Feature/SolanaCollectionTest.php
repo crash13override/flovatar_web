@@ -174,6 +174,31 @@ class SolanaCollectionTest extends TestCase
         $this->assertFalse(CollectionCards::isSolana());
     }
 
+    /** Flobit Upgrader (config/solana_upgrader.php): off = the old note; on = page config, the 2-step markup, the relay. */
+    public function test_flobit_upgrader_flag(): void
+    {
+        $this->solanaHost(['solana_upgrader.enabled' => false]);
+        $html = (string) $this->get('http://'.self::SOL.'/collection/'.self::QA)->assertOk()->getContent();
+        $this->assertNull($this->client($html)['upgrader']);
+        $this->assertStringContainsString('Flobit upgrades are not on Solana yet.', $html);
+        [$main] = \App\Http\Controllers\Solana\ApiController::relayPrograms();
+        $this->assertNotContains('UPGzFuZTEbwMA77nfd1LZUd2tZpTih1179bvUzri1QT', $main);
+
+        $this->solanaHost(['solana_upgrader.enabled' => true, 'solana_upgrader.program' => 'UPGzFuZTEbwMA77nfd1LZUd2tZpTih1179bvUzri1QT',
+            'solana_upgrader.flovatar_program' => 'DcB6jyRKMmwVqp8Wm8nfFUyhNy9pjYokqxP1NzGa9obz']);
+        $html = (string) $this->get('http://'.self::SOL.'/collection/'.self::QA)->assertOk()->getContent();
+        $this->assertSame(['program' => 'UPGzFuZTEbwMA77nfd1LZUd2tZpTih1179bvUzri1QT', 'flovatarProgram' => 'DcB6jyRKMmwVqp8Wm8nfFUyhNy9pjYokqxP1NzGa9obz'],
+            $this->client($html)['upgrader']);
+        foreach (['data-sol-collection="upgrade-steps"', 'data-sol-collection="upgrade-pending"', 'x-text="solUpgNote()"', 'solUpgReveal()', 'solUpgResume()'] as $s) {
+            $this->assertStringContainsString($s, $html, $s);
+        }
+        [$main] = \App\Http\Controllers\Solana\ApiController::relayPrograms();
+        $this->assertContains('UPGzFuZTEbwMA77nfd1LZUd2tZpTih1179bvUzri1QT', $main);
+        // the Flow host never gets the Solana upgrade markup
+        $flow = (string) $this->get('http://'.self::FLOW.'/collection/0x01cf0e2f2f715450')->getContent();
+        $this->assertStringNotContainsString('data-sol-collection="upgrade-steps"', $flow);
+    }
+
     public function test_claim_off_and_mainnet_show_no_test_mint_and_no_claim(): void
     {
         $this->solanaHost(['solana_dust.claim' => false, 'solana_wallet.cluster' => 'mainnet-beta', 'solana_chain.cluster' => 'mainnet-beta']);
