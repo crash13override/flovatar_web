@@ -373,10 +373,11 @@ chainData('collectionData', (address, addressName, templates, dustEnabled, dustP
         let result = {id: '' + r.newId, rarity: r.rarity || '', templateId: null, name: ''};
         try {
             const res = await window.axios.get('/api/v2/components/' + r.newId + '/data');
-            if(res && res.data){
-                result.templateId = res.data.templateId || null;
-                result.name = res.data.name || '';
-                result.rarity = res.data.rarity || result.rarity;
+            const item = res && res.data ? (res.data.item || res.data) : null;
+            if(item){
+                result.templateId = item.templateId || null;
+                result.name = item.name || '';
+                result.rarity = item.rarity || result.rarity;
             }
         } catch(e){ /* not indexed yet: show the id and rarity */ }
         this.flowUpg.result = result;
