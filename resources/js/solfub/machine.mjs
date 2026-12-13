@@ -12,12 +12,12 @@
  * Mixed into the studio component with property descriptors (see index.js `mix`).
  */
 import {createAssistant} from './assistant/session.mjs';
-import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote} from '../fub/util.mjs';
+import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote, lastPaused} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 
 export const A_UNREACHABLE = 'The assistant is not reachable right now. Close and reopen the panel to try again.';
 export const A_SLOW = 'Still thinking\u2026 this level can take a few minutes.';
-const A_READS = ['get_draft', 'get_item_svg', 'validate_svg'];
+const A_READS = ['get_draft', 'get_item_svg', 'validate_svg', 'plan_work'];
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const focusables = (root) => (root ? Array.from(root.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null) : []);
 export function trapTab(e, root) {
@@ -41,7 +41,7 @@ export function machineMeta(m) {
 }
 
 const blankMachine = () => ({open: true, meta: null, authed: false, conv: null, messages: [], input: '', level: '', busy: '', error: '', tank: null, recording: false,
-    refillAmount: '', confirm: null, dry: false, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', refillNote: '', refillSig: null, stick: true,
+    refillAmount: '', confirm: null, dry: false, paused: null, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', refillNote: '', refillSig: null, stick: true,
     unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0, sub: null, subBusy: false, subNote: ''});
 
 /**
@@ -151,6 +151,7 @@ export function machineMixin(deps) {
             if (!A.conv) {
                 A.conv = await this.aSession().openConversation();
                 A.messages = A.conv.messages || [];
+                A.paused = lastPaused(A.messages);
                 A.convTotal = Number(A.conv.conversationTotal || 0);
             }
             await this.aSubLoad();
@@ -229,7 +230,7 @@ export function machineMixin(deps) {
             if (!text || !A.conv || A.busy) { return; }
             const lvl = this.aLevel();
             if (lvl && A.tank && Number(A.tank.balance) < Number(lvl.minToStart || 0)) { A.dry = true; A.error = 'Your tank needs at least ' + fmtDust2(lvl.minToStart) + ' to start a ' + lvl.name + ' message. Refill to continue.'; return; }
-            A.busy = 'Thinking\u2026'; A.error = ''; A.dry = false; A.live = {burned: 0, steps: 0}; A.stick = true; A.unseen = 0;
+            A.busy = 'Thinking\u2026'; A.error = ''; A.dry = false; A.paused = null; A.live = {burned: 0, steps: 0}; A.stick = true; A.unseen = 0;
             A.messages.push({role: 'user', content: text});
             A.input = '';
             A.sentAt = Date.now();
@@ -272,8 +273,17 @@ export function machineMixin(deps) {
             if (st === 'refunded') { A.error = 'That request did not work out, so nothing was charged. Please try again.'; }
             if (st === 'failed') { A.error = 'That request stopped part-way. The changes listed in its receipt were saved; you paid only for the tokens used.'; }
             if (st === 'stopped' && rc.stopReason === 'tank') { A.dry = true; }
+            A.paused = lastPaused(A.messages); // work budget: one block done -> "Continue" (same level)
             await this.aTank();
             await this.load();
+        },
+        /** Work budget: send "continue" at the level of the paused message (one click). */
+        async aContinue() {
+            const A = this.assistant;
+            if (!A || !A.paused || A.busy) { return; }
+            if (A.paused.level && A.meta && A.meta.levels.some((l) => l.key === A.paused.level)) { A.level = A.paused.level; }
+            A.input = 'continue';
+            await this.aSend();
         },
         async aPoll(run) {
             const A = this.assistant;

@@ -18,7 +18,7 @@ import Alpine from 'alpinejs';
 import * as fcl from '@onflow/fcl';
 import {mutate} from '../flow/fcl-tx';
 import * as C from '../fub/cadence.mjs';
-import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote} from '../fub/util.mjs';
+import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote, lastPaused} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 import {islandLabel, islandBlockReason, refillOptions, fmtFlow, fmtPct, voucherList, islandImg} from '../fub/util.mjs';
 import {getDustSwapQuoteScript} from '../flow/get-dust-swap-quote.script';
@@ -68,7 +68,7 @@ const ISLAND_HINT_KEY = (draftId) => 'fub.island.' + draftId;
 // design-assistant panel texts / read-only tool names (the assistant's name, levels and prices come from its API)
 const A_UNREACHABLE = 'The assistant is not reachable right now. Close and reopen the panel to try again.';
 const A_SLOW = 'Still thinking\u2026 this level can take a few minutes.';
-const A_READS = ['get_draft', 'get_item_svg', 'validate_svg'];
+const A_READS = ['get_draft', 'get_item_svg', 'validate_svg', 'plan_work'];
 
 async function sealed(txId) {
     const tx = await fcl.tx(txId).onceSealed();
@@ -584,7 +584,7 @@ Alpine.data('fubStudio', (draftId) => ({
     async openAssistant() {
         if (!CFG.assistantUrl) { return; }
         this.assistant = this.assistant || {open: true, meta: null, token: '', conv: null, messages: [], input: '', level: '', busy: '', error: '', tank: null, recording: false,
-            refillAmount: '', confirm: null, dry: false, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', stick: true, unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0, sub: null, subBusy: false, subNote: ''};
+            refillAmount: '', confirm: null, dry: false, paused: null, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', stick: true, unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0, sub: null, subBusy: false, subNote: ''};
         this.assistant.open = true;
         this.tab = 'assistant';
         const A = this.assistant;
@@ -645,6 +645,7 @@ Alpine.data('fubStudio', (draftId) => ({
             const g = (await ax().post('/api/fub/drafts/' + this.id + '/grant')).data;
             A.conv = await this.aFetch('/api/v1/conversations', {method: 'POST', body: JSON.stringify({draft_id: this.id, grant: g.grant})});
             A.messages = A.conv.messages || [];
+            A.paused = lastPaused(A.messages);
             A.convTotal = Number(A.conv.conversationTotal || 0);
         }
         await this.aSubLoad();
@@ -736,6 +737,7 @@ Alpine.data('fubStudio', (draftId) => ({
         A.busy = 'Thinking\u2026';
         A.error = '';
         A.dry = false;
+        A.paused = null;
         A.live = {burned: 0, steps: 0};
         A.stick = true; // your own message always scrolls into view
         A.unseen = 0;
@@ -781,8 +783,17 @@ Alpine.data('fubStudio', (draftId) => ({
         if (st === 'refunded') { A.error = 'That request did not work out, so nothing was charged. Please try again.'; }
         if (st === 'failed') { A.error = 'That request stopped part-way. The changes listed in its receipt were saved; you paid only for the tokens used.'; }
         if (st === 'stopped' && rc.stopReason === 'tank') { A.dry = true; } // tank-dry state: Refill, then say "continue"
+        A.paused = lastPaused(A.messages); // work budget: one block done -> "Continue" (same level)
         await this.aTank();
         await this.load();
+    },
+    /** Work budget: send "continue" at the level of the paused message (one click). */
+    async aContinue() {
+        const A = this.assistant;
+        if (!A || !A.paused || A.busy) { return; }
+        if (A.paused.level && A.meta && A.meta.levels.some((l) => l.key === A.paused.level)) { A.level = A.paused.level; }
+        A.input = 'continue';
+        await this.aSend();
     },
     async aPoll(url) {
         const A = this.assistant;

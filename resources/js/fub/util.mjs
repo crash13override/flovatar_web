@@ -185,9 +185,30 @@ export function receiptText(rc, levelName) {
     if (tok) { parts.push(tok.toLocaleString('en-US') + ' tokens (' + Number(t.input || 0).toLocaleString('en-US') + ' in, ' + Number(t.output || 0).toLocaleString('en-US') + ' out' + (t.cached ? ', ' + Number(t.cached).toLocaleString('en-US') + ' cached' : '') + ')'); }
     if (rc.status === 'failed') { parts.push('stopped part-way'); }
     if (rc.status === 'stopped') { parts.push(rc.stopReason === 'time' ? 'stopped at the time limit' : 'tank ran dry'); }
+    if (rc.stopReason === 'budget') { parts.push('paused, more to do'); }
     if (rc.seconds) { parts.push(Math.round(rc.seconds) + ' s'); }
     if (rc.balanceAfter !== undefined) { parts.push('tank ' + fmtDust2(rc.balanceAfter)); }
     return 'Receipt #' + rc.run + ': ' + parts.join(' \u00b7 ');
+}
+
+/**
+ * Work budget (Luca 2026-12-13): a message that did one block of a bigger request ends with stopReason "budget" and
+ * the plan left. -> {level, remaining, line} for the "Continue" notice, or null.
+ */
+export function pausedState(rc) {
+    if (!rc || rc.stopReason !== 'budget' || !['done', 'stopped'].includes(rc.status)) { return null; }
+    const remaining = Array.isArray(rc.remaining) ? rc.remaining.filter((s) => typeof s === 'string' && s.trim()).slice(0, 12) : [];
+    return {level: rc.level || '', remaining, line: 'Paused to keep it short: say \u201ccontinue\u201d for the next part.'};
+}
+
+/** The paused state of a conversation = that of its LAST assistant message (null when it finished or moved on). */
+export function lastPaused(messages) {
+    const list = Array.isArray(messages) ? messages : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i] && list[i].role === 'assistant') { return pausedState(list[i].receipt); }
+        if (list[i] && list[i].role === 'user') { return null; }
+    }
+    return null;
 }
 
 /** Short amount for a small button: Đ1K, Đ10K, Đ1.5K, Đ1M (whole amounts below 1,000 as they are). */
@@ -207,6 +228,7 @@ export function receiptShort(rc) {
     if (rc.status === 'blocked') { parts.push('not run, nothing charged'); }
     if (rc.status === 'failed') { parts.push('stopped part-way'); }
     if (rc.status === 'stopped') { parts.push(rc.stopReason === 'time' ? 'stopped at the time limit' : 'tank ran dry'); }
+    if (rc.stopReason === 'budget') { parts.push('paused, more to do'); }
     if (rc.steps) { parts.push(rc.steps + (rc.steps === 1 ? ' step' : ' steps')); }
     if (rc.seconds) { parts.push(Math.round(rc.seconds) + ' s'); }
     return parts.join(' \u00b7 ');

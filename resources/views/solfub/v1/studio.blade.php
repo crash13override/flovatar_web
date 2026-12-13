@@ -379,6 +379,12 @@
                                                     <div class="fub-vm-alert dry" data-fub="assistant-dry"><p>Your tank ran dry. Refill to continue: your changes so far are saved, and the assistant picks up where it stopped when you say “continue”.</p>
                                                         <button class="fub-btn" @click="aRefill()" :disabled="!!aRefillError() || !!assistant.busy" x-text="'Refill ' + (aRefillError() ? '' : fmtDust(Number(String(assistant.refillAmount).replace(/[,\s_]/g, ''))))"></button></div>
                                                 </template>
+                                                {{-- work budget: one block of a bigger request is done; one click sends "continue" at the same level --}}
+                                                <template x-if="assistant.paused && !assistant.busy && !assistant.dry">
+                                                    <div class="fub-vm-alert ask" data-fub="assistant-paused"><p x-text="assistant.paused.line"></p>
+                                                        <ol x-show="assistant.paused.remaining.length" data-fub="assistant-remaining"><template x-for="(b, i) in assistant.paused.remaining" :key="i"><li x-text="b"></li></template></ol>
+                                                        <button class="fub-btn" data-fub="assistant-continue" @click="aContinue()" :disabled="!!assistant.busy">Continue</button></div>
+                                                </template>
                                                 <template x-if="assistant.confirm"><div class="fub-vm-alert ask" data-fub="assistant-confirm"><p x-text="assistant.confirm.summary"></p><button class="fub-btn" @click="aConfirm(true)">Confirm</button> <button class="fub-btn alt" @click="aConfirm(false)">Cancel</button></div></template>
                                                 {{-- voice: up to 10 min (or what the tank affords), live timer + Đ counter while recording --}}
                                                 <p class="fub-vm-status rec" x-show="assistant.recording" data-fub="assistant-rec">
