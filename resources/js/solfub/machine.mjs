@@ -17,6 +17,7 @@ import {mdToHtml} from '../fub/md.mjs';
 
 export const A_UNREACHABLE = 'The assistant is not reachable right now. Close and reopen the panel to try again.';
 export const A_SLOW = 'Still thinking\u2026 this level can take a few minutes.';
+export const A_QUEUED = 'Queued: waiting for a free slot (other requests are running).';
 const A_READS = ['get_draft', 'get_item_svg', 'validate_svg', 'plan_work'];
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const focusables = (root) => (root ? Array.from(root.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null) : []);
@@ -305,7 +306,7 @@ export function machineMixin(deps) {
                 const steps = Number((j.run && j.run.steps) || (j.pending && j.pending.steps) || 0);
                 A.live = {burned, steps};
                 if (j.tank) { A.tank = {...(A.tank || {}), balance: j.tank.balance}; }
-                A.busy = A_SLOW + ' ' + mmss(s) + ' \u00b7 ' + fmtDust2(burned) + ' burned' + (steps ? ' \u00b7 ' + steps + (steps === 1 ? ' step' : ' steps') : '');
+                A.busy = (r.pending && r.pending.queued ? A_QUEUED : A_SLOW) + ' ' + mmss(s) + ' \u00b7 ' + fmtDust2(burned) + ' burned' + (steps ? ' \u00b7 ' + steps + (steps === 1 ? ' step' : ' steps') : '');
                 const n = ((j.run && j.run.actions) || []).filter((a) => a.ok && !A_READS.includes(a.tool)).length;
                 if (n !== writes) { if (writes >= 0) { try { await this.load(); } catch (e) { /* next time */ } } writes = n; }
             }
