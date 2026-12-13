@@ -63,12 +63,13 @@ test('decoders read the live devnet accounts', () => {
     assert.equal(p.len, p.entries.length);
     assert.ok(p.entries.every((e) => e.id >= 930000000n), 'devnet pool = synthetic TEST-band Flobits');
     assert.ok(p.revealed >= 1n);
-    // the first devnet upgrade delivered Flobit 930000000 to the smoke wallet
-    const a = U.coreAttributes(bytes('flobit_930000000'));
+    assert.ok(p.entries.every((e) => U.isFlobitLayer(e.category)), 'pool = Flobit layers only');
+    // devnet upgrade via bin/sol-upgrader-e2e.mjs (5 accessories + 5 backgrounds, mixed → any layer) gave background 930000043
+    const a = U.coreAttributes(bytes('flobit_930000043'));
     assert.equal(a.owner, FX.smokeWallet);
-    assert.equal(a.attributes.flow_id, '930000000');
+    assert.equal(a.attributes.flow_id, '930000043');
     const info = U.templateInfo(bytes('catmap'), bytes('raritymap'), Number(a.attributes.template_id));
-    assert.deepEqual(info, {category: 2, series: 1, rarity: 2});
+    assert.deepEqual(info, {category: 11, series: 1, rarity: 2});
     assert.throws(() => U.decodePool(bytes('config')), /not an upgrader pool/);
 });
 
@@ -82,15 +83,17 @@ test('planUpgrade applies the program rules', () => {
         }
         throw new Error('no template');
     };
-    const hair = Array.from({length: 10}, (_, i) => ({id: String(100 + i), templateId: tpl(2, 1, 1, i % 3)}));
-    assert.deepEqual(U.planUpgrade(hair, cm, rm), {series: 1, inRarity: 1, outRarity: 2, category: 2});
-    const mixedCat = [...hair.slice(0, 9), {id: '200', templateId: tpl(7, 1, 1)}];
+    const hats = Array.from({length: 10}, (_, i) => ({id: String(100 + i), templateId: tpl(9, 1, 1, i % 3)}));
+    assert.deepEqual(U.planUpgrade(hats, cm, rm), {series: 1, inRarity: 1, outRarity: 2, category: 9});
+    const mixedCat = [...hats.slice(0, 9), {id: '200', templateId: tpl(8, 1, 1)}];
     assert.equal(U.planUpgrade(mixedCat, cm, rm).category, 0);
-    assert.match(U.planUpgrade(hair.slice(0, 9), cm, rm).error, /exactly 10/);
-    assert.match(U.planUpgrade([...hair.slice(0, 9), {id: '201', templateId: tpl(2, 1, 2)}], cm, rm).error, /same Rarity/);
-    assert.match(U.planUpgrade([...hair.slice(0, 9), {id: '202', templateId: tpl(1, 2, 1)}], cm, rm).error, /same Series/);
-    assert.match(U.planUpgrade([...hair.slice(0, 9), hair[0]], cm, rm).error, /twice/);
-    const legs = Array.from({length: 10}, (_, i) => ({id: String(300 + i), templateId: tpl(2, 1, 4)}));
+    assert.match(U.planUpgrade(hats.slice(0, 9), cm, rm).error, /exactly 10/);
+    assert.match(U.planUpgrade([...hats.slice(0, 9), {id: '201', templateId: tpl(9, 1, 2)}], cm, rm).error, /same Rarity/);
+    // Flow v2: Flobit layers only (hair component / series-2 body refused)
+    assert.match(U.planUpgrade([...hats.slice(0, 9), {id: '202', templateId: tpl(2, 1, 1)}], cm, rm).error, /accessory, hat, eyeglasses and background/);
+    assert.match(U.planUpgrade([...hats.slice(0, 9), {id: '203', templateId: tpl(1, 2, 1)}], cm, rm).error, /accessory, hat, eyeglasses and background/);
+    assert.match(U.planUpgrade([...hats.slice(0, 9), hats[0]], cm, rm).error, /twice/);
+    const legs = Array.from({length: 10}, (_, i) => ({id: String(300 + i), templateId: tpl(9, 1, 4)}));
     assert.match(U.planUpgrade(legs, cm, rm).error, /Common, Rare or Epic/);
 });
 
@@ -116,7 +119,7 @@ test('commit = plain v0, no lookup table, ≤ 1,232 B, the program account order
 test('reveal accounts follow the request', () => {
     const q = {owner: FX.smokeWallet, pool: U.poolPda(FX.program, 1, 2).toBase58(), randomnessAccount: '7pLzWSkCM3Z5TjeZWy75voYJH5UuAr1dVBTjhEv4faES', attempt: 0};
     const ix = U.revealIx({program: FX.program, flovatarProgram: FX.flovatarProgram, payer: FX.smokeWallet, requestKey: U.requestPda(FX.program, q.pool, 0), request: q, assetId: 930000000n});
-    assert.equal(ix.keys[8].pubkey.toBase58(), FX.accounts.flobit_930000000.address);
+    assert.equal(ix.keys[8].pubkey.toBase58(), U.flobitPda(FX.flovatarProgram, 930000000n).toBase58());
     assert.equal(ix.keys[4].pubkey.toBase58(), FX.smokeWallet);
     assert.ok(ix.keys[4].isWritable && !ix.keys[4].isSigner);
     assert.deepEqual(Array.from(ix.data), Array.from(U.disc('reveal')));
@@ -183,16 +186,16 @@ test('the upgrade bar only offers Flobits the program will accept', () => {
     const self = {solUpg: {cfg: {commitPaused: false}, maps: {cm, rm}}, burnList: [], isCollectionOwner: () => true};
     const base = {isComponentUpgradableFlobit: () => true};
     const c = (templateId, program = FX.flovatarProgram) => ({id: '1', templateId, program});
-    assert.equal(solUpgradable(self, base, c(find(2, 1, 1))), true);
-    assert.equal(solUpgradable(self, base, c(find(2, 1, 4))), false, 'legendary has no next tier');
-    assert.equal(solUpgradable(self, base, c(find(2, 1, 1), 'M321R6gKLpsyz8Y4YouG4yTSqboYirVH93dwxdcaAja')), false, 'another flovatar instance');
-    self.burnList = [c(find(2, 1, 1))];
-    assert.equal(solUpgradable(self, base, c(find(1, 2, 1))), false, 'another series');
-    assert.equal(solUpgradable(self, base, c(find(7, 1, 1))), true, 'other category, same series: allowed (draw over all)');
+    assert.equal(solUpgradable(self, base, c(find(9, 1, 1))), true);
+    assert.equal(solUpgradable(self, base, c(find(9, 1, 4))), false, 'legendary has no next tier');
+    assert.equal(solUpgradable(self, base, c(find(2, 1, 1))), false, 'hair component: not a Flobit layer');
+    assert.equal(solUpgradable(self, base, c(find(9, 1, 1), 'M321R6gKLpsyz8Y4YouG4yTSqboYirVH93dwxdcaAja')), false, 'another flovatar instance');
+    self.burnList = [c(find(9, 1, 1))];
+    assert.equal(solUpgradable(self, base, c(find(8, 1, 1))), true, 'other layer, same series: allowed (draw over all)');
     self.solUpg.cfg.commitPaused = true;
-    assert.equal(solUpgradable(self, base, c(find(7, 1, 1))), false, 'paused');
+    assert.equal(solUpgradable(self, base, c(find(8, 1, 1))), false, 'paused');
     self.solUpg.cfg.commitPaused = false;
     self.isCollectionOwner = () => false;
-    assert.equal(solUpgradable(self, base, c(find(7, 1, 1))), false, 'visitor');
+    assert.equal(solUpgradable(self, base, c(find(8, 1, 1))), false, 'visitor');
     delete window.SOL_SITE;
 });

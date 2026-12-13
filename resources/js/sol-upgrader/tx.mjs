@@ -2,7 +2,7 @@
  * Flobit Upgrader on the Solana site (flovatar-solana docs/UPGRADER-SOLANA.md, program `flovatar_upgrader`). Pure module
  * (no window): node tests import it (tests/js/sol-upgrader.test.mjs) and check it against the program's vectors.
  *
- * Flow rule (FlovatarComponentUpgrader): 10 Flobits of ONE series and ONE rarity (common / rare / epic) + Đ20 → 1 Flobit
+ * Flow rule (FlovatarComponentUpgrader v2, FLOW-SPEC): 10 Flobit LAYERS (accessory / hat / eyeglasses / background) of ONE series and ONE rarity (common / rare / epic) + Đ20 → 1 Flobit
  * of the same series and the NEXT rarity from a project pool; the same category when all 10 share one and the pool has
  * it. Solana does it in TWO transactions so nobody can re-roll:
  *   1. commit  (owner signs): burns the 10 Flobits + the ĐUST, reserves one pool Flobit, requests ORAO VRF randomness
@@ -23,9 +23,12 @@ export const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
 export const CU = {commit: 400000, reveal: 400000, retry: 200000};
 export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
 export const FLOBITS_PER_UPGRADE = 10;
+/** Flobit layers (flovatar category codes accessory 8, hat 9, eyeglasses 10, background 11): the only inputs (Flow v2). */
+export const isFlobitLayer = (category) => category >= 8 && category <= 11;
 /** Pools the site looks at for pending upgrades: (series, output rarity). */
 export const POOLS = [[1, 2], [1, 3], [1, 4], [2, 2], [2, 3], [2, 4]];
 
+const U_LAYER = 'Only accessory, hat, eyeglasses and background Flobits can be upgraded.';
 const te = new TextEncoder();
 const enc = (s) => te.encode(s);
 const pk = (k) => (k instanceof PublicKey ? k : new PublicKey(k));
@@ -143,14 +146,15 @@ export function templateInfo(catmap, raritymap, template) {
 }
 
 /**
- * Check a selection of Flobits (components with templateId) as the program will: exactly 10, distinct, one series, one
- * rarity common/rare/epic. Returns {series, inRarity, outRarity, category (0 = mixed)} or {error}.
+ * Check a selection of Flobits (components with templateId) as the program will: exactly 10, distinct, Flobit layers only,
+ * one series, one rarity common/rare/epic. Returns {series, inRarity, outRarity, category (0 = mixed)} or {error}.
  */
 export function planUpgrade(components, catmap, raritymap) {
     if (components.length !== FLOBITS_PER_UPGRADE) { return {error: 'Pick exactly 10 Flobits.'}; }
     if (new Set(components.map((c) => String(c.id))).size !== components.length) { return {error: 'The same Flobit is in the list twice.'}; }
     const infos = components.map((c) => templateInfo(catmap, raritymap, c.templateId));
     if (infos.some((i) => !i || !i.rarity)) { return {error: 'One of these Flobits has a template Solana doesn’t know yet.'}; }
+    if (infos.some((i) => !isFlobitLayer(i.category))) { return {error: U_LAYER}; }
     const s = infos[0].series, r = infos[0].rarity, c0 = infos[0].category;
     if (infos.some((i) => i.series !== s)) { return {error: 'All the Flobits need to belong to the same Series.'}; }
     if (infos.some((i) => i.rarity !== r)) { return {error: 'All the Flobits need to belong to the same Rarity Level.'}; }
@@ -250,6 +254,7 @@ export const UPGRADER_ERRORS = {
     6019: 'Another upgrade is ahead in the queue: reveal it first (the page does it for you).',
     6020: 'The randomness is not there yet. Wait a few seconds.',
     6025: 'The pool changed. Reload and reveal again.',
+    6027: 'Only accessory, hat, eyeglasses and background Flobits can be upgraded.',
     2006: 'Someone upgraded just before you. Try again.',
 };
 

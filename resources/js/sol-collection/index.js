@@ -64,7 +64,7 @@ export function dripIxs({program, owner, ids, dustMint}) {
         ...ids.map((id) => B.claimDripIx({program, payer: owner, owner, flovatarId: id, dustMint}))];
 }
 
-/** Flow's rule (same rarity, a Flobit not a Spark/boost/kit) + Solana's: same series, common/rare/epic, our flovatar instance. */
+/** Flow v2 rules: a Flobit layer (accessory / hat / eyeglasses / background), same rarity + series, common/rare/epic; our flovatar instance. */
 export function solUpgradable(self, base, component) {
     const u = ucfg(), s = self.solUpg;
     if (!u || !s || !s.cfg || !s.maps || s.cfg.commitPaused || !self.isCollectionOwner()) { return false; }
@@ -72,7 +72,7 @@ export function solUpgradable(self, base, component) {
     if (!base.isComponentUpgradableFlobit.call(self, component)) { return false; }
     const tid = (c) => (c.metadata ? c.metadata.templateId : c.templateId);
     const info = U.templateInfo(s.maps.cm, s.maps.rm, tid(component));
-    if (!info || info.rarity < 1 || info.rarity > 3) { return false; }
+    if (!info || !U.isFlobitLayer(info.category) || info.rarity < 1 || info.rarity > 3) { return false; }
     const first = self.burnList && self.burnList[0] ? U.templateInfo(s.maps.cm, s.maps.rm, tid(self.burnList[0])) : null;
     return !first || first.series === info.series;
 }
