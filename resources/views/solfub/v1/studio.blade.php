@@ -127,11 +127,10 @@
                                                 <div class="fub-items">
                                                     <template x-for="it in itemsOf(l.key)" :key="it.id">
                                                         <div class="fub-item" :class="{on: picks[l.key] === it.id}" @click="pick(l, it)" data-fub="studio-item">
-                                                            <div class="fub-thumb"><img :src="draftItemImg(it)" :alt="it.name" loading="lazy"></div>
+                                                            <div class="fub-thumb"><img :src="draftItemImg(it)" :alt="it.name" loading="lazy"><div class="fub-item-acts" x-show="!it.live"><button type="button" class="fub-ibtn" title="Edit" aria-label="Edit item" @click.stop="openItem(it)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg></button><button type="button" class="fub-ibtn danger" title="Delete" aria-label="Delete item" @click.stop="deleteItem(it)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div></div>
                                                             <b x-text="it.name"></b>
                                                             <small x-text="fmtDust(it.price) + ' · ' + fmtBytes(it.size) + (it.maxMint ? ' · max ' + it.maxMint : '') + (it.curveBps > 0 ? ' · curve' : '')"></small>
                                                             <small><span class="fub-badge ai" x-show="it.aiAssisted">AI</span><span class="fub-badge" x-show="committed" x-text="it.live ? 'live' : (it.chainItemId !== null && it.chainItemId !== undefined ? (it.synced ? 'synced' : 'changed') : 'new')"></span></small>
-                                                            <small x-show="!it.live"><button class="isl-link" @click.stop="openItem(it)">Edit</button><button class="isl-link" @click.stop="deleteItem(it)">Delete</button></small>
                                                         </div>
                                                     </template>
                                                     <button class="fub-item fub-item-add" @click="openItem(null, l.key)" data-fub="add-item">+ Add item</button>

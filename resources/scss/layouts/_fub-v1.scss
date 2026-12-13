@@ -32,7 +32,15 @@
 .fub-item { position: relative; border-radius: 10px; background: $isl-panel2; padding: 8px; cursor: pointer; border: 3px solid transparent; text-align: left; color: #fff;
   &.on { border-color: $isl-yellow; }
   &.off { opacity: .45; cursor: not-allowed; }
-  .fub-thumb { border-radius: 6px; background: #fff; overflow: hidden; img { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; } }
+  .fub-thumb { position: relative; border-radius: 6px; background: #fff; overflow: hidden; img { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; } }
+  // edit / delete: small icon buttons in the thumbnail's bottom-right corner
+  .fub-item-acts { position: absolute; right: 5px; bottom: 5px; display: flex; gap: 4px; }
+  .fub-ibtn { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 6px; cursor: pointer;
+    background: rgba(24, 8, 48, .82); color: #fff; border: 1px solid rgba(255, 255, 255, .4); box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+    svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    &:hover, &:focus-visible { background: $isl-yellow; color: $isl-ink; border-color: $isl-yellow; }
+    &.danger:hover, &.danger:focus-visible { background: #ff4d6d; color: #fff; border-color: #ff4d6d; }
+    &:focus-visible { outline: 2px solid #fff; outline-offset: 1px; } }
   b { display: block; font-size: 14px; margin-top: 6px; line-height: 1.2; }
   small { display: block; font-size: 12px; opacity: .8; } }
 .fub-item-add { display: flex; align-items: center; justify-content: center; min-height: 120px; border: 3px dashed rgba(255, 255, 255, .35); background: none; font-weight: 700;
