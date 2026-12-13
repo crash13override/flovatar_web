@@ -54,6 +54,8 @@ return [
 
     'treasureEnabled' => env('FLOVATAR_TREASURE_ENABLED', false),
     'contractAddress' => env('MIX_CONTRACT_FLOW', ''),
+    // Flobit Upgrader v2 backend revealer (flovatar:reveal-upgrades every minute); off by default
+    'upgraderRevealer' => (bool) env('FLOVATAR_UPGRADER_REVEALER', false),
 
     // Comma separated origins accepted as FCL account-proof appIdentifier (defaults to APP_URL's origin)
     'accountProofOrigins' => env('FLOVATAR_ACCOUNT_PROOF_ORIGINS', ''),
