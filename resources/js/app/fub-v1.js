@@ -18,7 +18,7 @@ import Alpine from 'alpinejs';
 import * as fcl from '@onflow/fcl';
 import {mutate} from '../flow/fcl-tx';
 import * as C from '../fub/cadence.mjs';
-import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag} from '../fub/util.mjs';
+import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 import {islandLabel, islandBlockReason, refillOptions, fmtFlow, fmtPct, voucherList, islandImg} from '../fub/util.mjs';
 import {getDustSwapQuoteScript} from '../flow/get-dust-swap-quote.script';
@@ -672,6 +672,9 @@ Alpine.data('fubStudio', (draftId) => ({
     },
     aSubLine() { const A = this.assistant; const l = A && A.meta ? A.meta.levels.find((x) => x.key === A.level) : null; return A && A.sub ? subLine(A.sub, A.level, l ? l.name : A.level) : ''; },
     aSubVendor() { const A = this.assistant; return A ? subVendor(A.sub) : null; },
+    aSubBridgeTitle() { const A = this.assistant; return subBridgeTitle(A && A.sub); },
+    aSubOption(v) { const A = this.assistant; return subVendorOption(v, A && A.sub ? A.sub.dailyCap : 0); },
+    aSubNote() { const A = this.assistant; return subVendorNote(A && A.sub); },
     aLevelBurn(l) { return '\u2248 ' + fmtDust(Math.round(Number(l.indicativeDust || 0))) + ' / message'; },
     // tank gauge: what is left of the last fill (the fill mark is remembered per wallet)
     aSeeTank(balance) {

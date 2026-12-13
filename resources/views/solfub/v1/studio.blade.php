@@ -334,14 +334,14 @@
                                                 <template x-if="assistant.sub">
                                                     <details class="fub-vm-admin" data-fub="assistant-engine" :open="assistant.sub.pref.engine === 'subscription'">
                                                         <summary><b>Engine (admin)</b> <span x-text="assistant.sub.pref.engine === 'subscription' ? 'Subscription · ' + ((aSubVendor() || {}).label || '') + ' ' + assistant.sub.pref.mode.toUpperCase() : 'API keys'" data-fub="assistant-engine-current"></span>
-                                                            <i class="dot" :class="assistant.sub.bridge.online ? 'on' : 'off'" :title="assistant.sub.bridge.online ? 'Mac bridge online' : 'Mac bridge offline'" aria-hidden="true"></i></summary>
+                                                            <i class="dot" :class="assistant.sub.bridge.online ? 'on' : 'off'" :title="aSubBridgeTitle()" aria-hidden="true"></i></summary>
                                                         <div class="fub-vm-admin-row" role="radiogroup" aria-label="Engine">
                                                             <label><input type="radio" name="fub-vm-engine" value="api" :checked="assistant.sub.pref.engine === 'api'" @change="aSubSave({engine: 'api'})" :disabled="assistant.subBusy"> API keys</label>
                                                             <label><input type="radio" name="fub-vm-engine" value="subscription" :checked="assistant.sub.pref.engine === 'subscription'" @change="aSubSave({engine: 'subscription'})" :disabled="assistant.subBusy || !assistant.sub.available" data-fub="assistant-engine-sub"> Subscription</label>
                                                         </div>
                                                         <div class="fub-vm-admin-row">
                                                             <label>Vendor <select :value="assistant.sub.pref.vendor" @change="aSubSave({vendor: $event.target.value, mode: 'cli'})" :disabled="assistant.subBusy" data-fub="assistant-engine-vendor">
-                                                                <template x-for="v in assistant.sub.vendors" :key="v.key"><option :value="v.key" x-text="v.label + ' (' + v.runsToday + '/' + assistant.sub.dailyCap + ' today)'" :selected="v.key === assistant.sub.pref.vendor"></option></template>
+                                                                <template x-for="v in assistant.sub.vendors" :key="v.key"><option :value="v.key" x-text="aSubOption(v)" :selected="v.key === assistant.sub.pref.vendor"></option></template>
                                                             </select></label>
                                                             <label>Mode <select :value="assistant.sub.pref.mode" @change="aSubSave({mode: $event.target.value})" :disabled="assistant.subBusy" data-fub="assistant-engine-mode">
                                                                 <template x-for="m in ((aSubVendor() || {}).modes || ['cli'])" :key="m"><option :value="m" x-text="m === 'cli' ? 'CLI (-p)' : 'Direct'" :selected="m === assistant.sub.pref.mode"></option></template>
@@ -349,9 +349,10 @@
                                                         </div>
                                                         <p class="fub-vm-hint" x-show="assistant.sub.pref.engine === 'subscription'" x-text="aSubLine()" data-fub="assistant-engine-map"></p>
                                                         <p class="fub-vm-hint warn" x-show="!assistant.sub.available" x-text="'Not available on this server (' + assistant.sub.refusal + ').'"></p>
-                                                        <p class="fub-vm-hint warn" x-show="assistant.sub.available && !assistant.sub.bridge.online" data-fub="assistant-engine-offline">Subscription engine offline: the Mac bridge is not connected. Messages on “Subscription” are refused and nothing is charged.</p>
+                                                        <p class="fub-vm-hint warn" x-show="assistant.sub.available && !assistant.sub.bridge.online" data-fub="assistant-engine-offline">Subscription engine offline: the subscription bridge is not connected. Messages on “Subscription” are refused and nothing is charged.</p>
+                                                        <p class="fub-vm-hint warn" x-show="aSubNote()" x-text="aSubNote()" data-fub="assistant-engine-vendor-note"></p>
                                                         <p class="fub-vm-hint" x-show="assistant.subNote" x-text="assistant.subNote" role="status"></p>
-                                                        <p class="fub-vm-hint">Test only: runs on the owner's own subscriptions through the Mac mini; charged at the API-equivalent rate (<span x-text="assistant.sub.charge"></span>).</p>
+                                                        <p class="fub-vm-hint">Test only: runs on the owner's own subscriptions through a subscription bridge; charged at the API-equivalent rate (<span x-text="assistant.sub.charge"></span>).</p>
                                                     </details>
                                                 </template>
                                                 <div class="fub-vm-coin" data-fub="assistant-refill" :class="{open: assistant.slotOpen || assistant.dry}">

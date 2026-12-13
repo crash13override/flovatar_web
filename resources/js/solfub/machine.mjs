@@ -12,7 +12,7 @@
  * Mixed into the studio component with property descriptors (see index.js `mix`).
  */
 import {createAssistant} from './assistant/session.mjs';
-import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag} from '../fub/util.mjs';
+import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 
 export const A_UNREACHABLE = 'The assistant is not reachable right now. Close and reopen the panel to try again.';
@@ -49,7 +49,7 @@ const blankMachine = () => ({open: true, meta: null, authed: false, conv: null, 
  * server answers /admin/subscription only for admin wallets (404 for everyone else), so non-admins never get `sub`
  * and the panel is never rendered for them. Helpers live in fub/util.mjs (shared with the Flow studio).
  */
-export {subVendor, subLine, engineTag};
+export {subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote};
 
 /**
  * @param {object} deps {boot: SolFubAssistant::bootstrap() or null, walletFor, chain, mock, csrf, explorerTx, dustOf}
@@ -179,6 +179,9 @@ export function machineMixin(deps) {
         },
         aSubLine() { const A = this.assistant; const l = this.aLevel(); return A && A.sub ? subLine(A.sub, A.level, l ? l.name : A.level) : ''; },
         aSubVendor() { const A = this.assistant; return A ? subVendor(A.sub) : null; },
+        aSubBridgeTitle() { const A = this.assistant; return subBridgeTitle(A && A.sub); },
+        aSubOption(v) { const A = this.assistant; return subVendorOption(v, A && A.sub ? A.sub.dailyCap : 0); },
+        aSubNote() { const A = this.assistant; return subVendorNote(A && A.sub); },
         aEngineTag(rc) { return engineTag(rc); },
         aLevelBurn(l) { return '\u2248 ' + fmtDust(Math.round(Number(l.indicativeDust || 0))) + ' / message'; },
         aSeeTank(balance) { const A = this.assistant; const b = Number(balance) || 0; if (A && b > (Number(A.peak) || 0)) { this.aPeak(b); } },

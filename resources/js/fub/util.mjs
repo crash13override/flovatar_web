@@ -318,6 +318,26 @@ export function subLine(sub, levelKey, levelName) {
     return v.label + ' \u00b7 ' + mode + ' \u00b7 ' + (levelName || levelKey) + ' \u2192 ' + model + ' (effort ' + (m.effort || 'default') + ')';
 }
 
+/** Status dot title: "subscription bridge online (host)" / "subscription bridge offline" (bridge = Mac mini or server). */
+export function subBridgeTitle(sub) {
+    const b = (sub && sub.bridge) || {};
+    if (!b.online) { return 'subscription bridge offline'; }
+    const hosts = Array.isArray(b.bridges) ? b.bridges.filter((x) => x.online).map((x) => x.host || x.id) : (b.host ? [b.host] : []);
+    return 'subscription bridge online' + (hosts.length ? ' (' + hosts.join(', ') + ')' : '');
+}
+
+/** Vendor option label; a vendor the connected bridge can't run yet says why ("Claude \u2014 not logged in on X"). */
+export function subVendorOption(v, cap) {
+    return v.label + (v.ready === false ? ' \u2014 ' + (v.status || 'not ready') : '') + ' (' + v.runsToday + '/' + cap + ' today)';
+}
+
+/** Why the chosen vendor can't run although a bridge is connected (e.g. its CLI is not logged in there), else ''. */
+export function subVendorNote(sub) {
+    const v = subVendor(sub);
+    if (!sub || !sub.available || !sub.bridge || !sub.bridge.online || !v || v.ready !== false) { return ''; }
+    return v.label + ' can\u2019t run right now: ' + (v.status || 'not ready') + '. Messages on \u201cSubscription\u201d are refused and nothing is charged.';
+}
+
 /** Engine tag of a receipt (only subscription runs carry one; only admins can have those). */
 export function engineTag(rc) {
     const e = rc && rc.engine;
