@@ -12,7 +12,7 @@
  * Mixed into the studio component with property descriptors (see index.js `mix`).
  */
 import {createAssistant} from './assistant/session.mjs';
-import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort} from '../fub/util.mjs';
+import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 
 export const A_UNREACHABLE = 'The assistant is not reachable right now. Close and reopen the panel to try again.';
@@ -47,29 +47,9 @@ const blankMachine = () => ({open: true, meta: null, authed: false, conv: null, 
 /**
  * Admin-only engine switch (Desiglicious subscription engine, TEST ONLY: desiglicious docs/SUBSCRIPTIONS.md). The
  * server answers /admin/subscription only for admin wallets (404 for everyone else), so non-admins never get `sub`
- * and the panel is never rendered for them.
+ * and the panel is never rendered for them. Helpers live in fub/util.mjs (shared with the Flow studio).
  */
-export function subVendor(sub) {
-    return sub && Array.isArray(sub.vendors) ? sub.vendors.find((v) => v.key === (sub.pref || {}).vendor) || null : null;
-}
-
-/** "Claude · CLI · Sip → claude-haiku-5-5 (effort default)" for the chosen vendor + level. */
-export function subLine(sub, levelKey, levelName) {
-    const v = subVendor(sub);
-    if (!v) { return ''; }
-    const m = (v.levels || {})[levelKey];
-    if (!m) { return ''; }
-    const mode = ((sub.pref || {}).mode || 'cli').toUpperCase();
-    const model = mode === 'DIRECT' && m.directModel ? m.directModel : m.model;
-    return v.label + ' \u00b7 ' + mode + ' \u00b7 ' + (levelName || levelKey) + ' \u2192 ' + model + ' (effort ' + (m.effort || 'default') + ')';
-}
-
-/** Engine tag of a receipt (only subscription runs carry one; only admins can have those). */
-export function engineTag(rc) {
-    const e = rc && rc.engine;
-    if (!e || e.kind !== 'subscription') { return ''; }
-    return 'subscription: ' + e.vendor + ' ' + String(e.mode || '').toUpperCase() + ' \u00b7 ' + e.model + (e.effort ? ' ' + e.effort : '') + (e.charge === 'free' ? ' \u00b7 free' : '');
-}
+export {subVendor, subLine, engineTag};
 
 /**
  * @param {object} deps {boot: SolFubAssistant::bootstrap() or null, walletFor, chain, mock, csrf, explorerTx, dustOf}
@@ -337,6 +317,7 @@ export function machineMixin(deps) {
         async aTank() {
             const A = this.assistant;
             try { A.tank = (await this.aSession().request('GET', '/tank')).json; } catch (e) { /* keep the last known value */ }
+            if (A.sub) { await this.aSubLoad(); } // admins: fresh runs-today counters + bridge status
         },
         aReceipt(rc) {
             if (!rc) { return ''; }

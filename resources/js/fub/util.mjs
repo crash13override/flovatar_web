@@ -299,3 +299,28 @@ export function fmtPct(v) {
     if (!Number.isFinite(n)) { return '\u2014'; }
     return (n < 10 ? n.toFixed(2) : n.toFixed(1)) + '%';
 }
+
+// --- assistant subscription engine (TEST ONLY, admin wallets only; see the assistant repo docs/SUBSCRIPTIONS.md) ---
+
+/** The vendor entry currently chosen in the admin switch state (GET /api/v1/admin/subscription). */
+export function subVendor(sub) {
+    return sub && Array.isArray(sub.vendors) ? sub.vendors.find((v) => v.key === (sub.pref || {}).vendor) || null : null;
+}
+
+/** "Claude · CLI · Sip → claude-haiku-5-5 (effort default)" for the chosen vendor + level. */
+export function subLine(sub, levelKey, levelName) {
+    const v = subVendor(sub);
+    if (!v) { return ''; }
+    const m = (v.levels || {})[levelKey];
+    if (!m) { return ''; }
+    const mode = ((sub.pref || {}).mode || 'cli').toUpperCase();
+    const model = mode === 'DIRECT' && m.directModel ? m.directModel : m.model;
+    return v.label + ' \u00b7 ' + mode + ' \u00b7 ' + (levelName || levelKey) + ' \u2192 ' + model + ' (effort ' + (m.effort || 'default') + ')';
+}
+
+/** Engine tag of a receipt (only subscription runs carry one; only admins can have those). */
+export function engineTag(rc) {
+    const e = rc && rc.engine;
+    if (!e || e.kind !== 'subscription') { return ''; }
+    return 'subscription: ' + e.vendor + ' ' + String(e.mode || '').toUpperCase() + ' \u00b7 ' + e.model + (e.effort ? ' ' + e.effort : '') + (e.charge === 'free' ? ' \u00b7 free' : '');
+}

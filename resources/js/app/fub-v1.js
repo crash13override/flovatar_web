@@ -18,7 +18,7 @@ import Alpine from 'alpinejs';
 import * as fcl from '@onflow/fcl';
 import {mutate} from '../flow/fcl-tx';
 import * as C from '../fub/cadence.mjs';
-import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort} from '../fub/util.mjs';
+import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 import {islandLabel, islandBlockReason, refillOptions, fmtFlow, fmtPct, voucherList, islandImg} from '../fub/util.mjs';
 import {getDustSwapQuoteScript} from '../flow/get-dust-swap-quote.script';
@@ -584,7 +584,7 @@ Alpine.data('fubStudio', (draftId) => ({
     async openAssistant() {
         if (!CFG.assistantUrl) { return; }
         this.assistant = this.assistant || {open: true, meta: null, token: '', conv: null, messages: [], input: '', level: '', busy: '', error: '', tank: null, recording: false,
-            refillAmount: '', confirm: null, dry: false, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', stick: true, unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0};
+            refillAmount: '', confirm: null, dry: false, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', stick: true, unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0, sub: null, subBusy: false, subNote: ''};
         this.assistant.open = true;
         this.tab = 'assistant';
         const A = this.assistant;
@@ -647,7 +647,31 @@ Alpine.data('fubStudio', (draftId) => ({
             A.messages = A.conv.messages || [];
             A.convTotal = Number(A.conv.conversationTotal || 0);
         }
+        await this.aSubLoad();
     },
+    // Admin wallets only: assistant subscription-engine switch (TEST ONLY; the API 404s it for everyone else)
+    async aSubLoad() {
+        const A = this.assistant;
+        try {
+            const me = await this.aFetch('/api/v1/me');
+            A.sub = me && me.admin === true ? await this.aFetch('/api/v1/admin/subscription') : null;
+        } catch (e) { A.sub = null; }
+    },
+    async aSubSave(patch) {
+        const A = this.assistant;
+        if (!A.sub || A.subBusy) { return; }
+        A.subBusy = true; A.subNote = '';
+        try {
+            A.sub = await this.aFetch('/api/v1/admin/subscription', {method: 'POST', body: JSON.stringify({...A.sub.pref, ...patch})});
+            A.subNote = A.sub.pref.engine === 'subscription' ? 'Saved: your next messages run on the ' + ((subVendor(A.sub) || {}).label || '') + ' subscription.' : 'Saved: back on the API-key engine.';
+        } catch (e) {
+            A.subNote = String(e.message || 'Could not save.').slice(0, 300);
+            await this.aSubLoad();
+        }
+        A.subBusy = false;
+    },
+    aSubLine() { const A = this.assistant; const l = A && A.meta ? A.meta.levels.find((x) => x.key === A.level) : null; return A && A.sub ? subLine(A.sub, A.level, l ? l.name : A.level) : ''; },
+    aSubVendor() { const A = this.assistant; return A ? subVendor(A.sub) : null; },
     aLevelBurn(l) { return '\u2248 ' + fmtDust(Math.round(Number(l.indicativeDust || 0))) + ' / message'; },
     // tank gauge: what is left of the last fill (the fill mark is remembered per wallet)
     aSeeTank(balance) {
@@ -804,6 +828,7 @@ Alpine.data('fubStudio', (draftId) => ({
     async aTank() {
         const A = this.assistant;
         try { A.tank = await this.aFetch('/api/v1/tank'); } catch (e) { /* keep the last known value */ }
+        if (A.sub) { await this.aSubLoad(); } // admins: fresh runs-today counters + bridge status
     },
     aReceipt(rc) {
         if (!rc) { return ''; }
@@ -812,6 +837,8 @@ Alpine.data('fubStudio', (draftId) => ({
         let t = receiptText(rc, l ? l.name : rc.level);
         const n = (rc.actions || []).filter((a) => a.ok && !A_READS.includes(a.tool)).length;
         if (n) { t += ' \u00b7 ' + n + (n === 1 ? ' change' : ' changes'); }
+        const tag = engineTag(rc);
+        if (tag) { t += ' \u00b7 ' + tag; }
         return t;
     },
     aBurned(rc) { return rc && !['refunded', 'blocked', 'running'].includes(rc.status) ? fmtDust2(rc.charged) + ' burned' : ''; },
