@@ -76,15 +76,18 @@ test('service refusals become sentences; proof codes ask for a new signature', (
     assert.match(claimErrorMessage(e('proof_expired')), /Sign again/);
     assert.match(claimErrorMessage(e('not_owned')), /no longer in this Flow wallet/);
     assert.match(rehearsalQuoteError(e('portal_closed')), /not open to everyone/);
-    assert.match(rehearsalQuoteError(e('dust_already_claimed')), /once per account/);
+    assert.match(rehearsalQuoteError(e('dust_already_claimed')), /already used.*renews at 00:00 UTC/);
     assert.match(rehearsalQuoteError(e('already_on_solana')), /one copy per item/);
     assert.equal(rehearsalQuoteError(e('kind_not_open')), '', 'left to the shared messages');
     assert.equal(REHEARSAL_STATE_LABEL.funded, 'Paid, not proved yet');
 });
 
 test('rehearsal ĐUST = balance at the epoch block, once per account', () => {
-    assert.deepEqual(rehearsalDust({dust: '9.0', dustEpoch: {block: 5, amount: '12.5', claimed: false}}), {amount: '12.5', claimed: false, block: 5});
-    assert.deepEqual(rehearsalDust({dust: '9.0', dustEpoch: {block: 5, amount: '12.5', claimed: true}}), {amount: '', claimed: true, block: 5});
+    assert.deepEqual(rehearsalDust({dust: '9.0', dustEpoch: {block: 5, amount: '12.5', claimed: false}}), {amount: '12.5', claimed: false, block: 5, daily: false, resetsAt: null});
+    assert.deepEqual(rehearsalDust({dust: '9.0', dustEpoch: {block: 5, amount: '12.5', claimed: true}}), {amount: '', claimed: true, block: 5, daily: false, resetsAt: null});
+    // devnet daily test allowance (service PORTAL_REHEARSAL_DUST_DAILY)
+    assert.deepEqual(rehearsalDust({dust: '0', dustEpoch: {block: 5, amount: '50000.00000000', claimed: false, daily: true, dailyMax: '50000.00000000', resetsAt: '2026-12-14T00:00:00.000Z'}}),
+        {amount: '50000.00000000', claimed: false, block: 5, daily: true, resetsAt: '2026-12-14T00:00:00.000Z'});
     assert.deepEqual(rehearsalDust({dust: '9.0'}), {amount: '9.0', claimed: false, block: null}, 'older service: live balance');
 });
 

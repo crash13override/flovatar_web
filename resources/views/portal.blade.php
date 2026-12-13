@@ -519,8 +519,10 @@
                                         <button type="button" class="pt-btn pt-btn--s pt-btn--ghost" x-on:click="setDustMax()" x-bind:disabled="locked || !tabOpen">Max</button>
                                     </div>
 @if($rehearsal)
-                                    <p class="pt-small" x-show="!(items.dustEpoch && items.dustEpoch.claimed)">The rehearsal copies the ĐUST this account held when it started: <b x-text="dustText"></b> ĐUST, once per Flow account. It arrives on Solana devnet as test ĐUST. ĐUST does not count toward the <span x-text="maxItems"></span>-item limit.</p>
-                                    <p class="pt-small" x-show="items.dustEpoch && items.dustEpoch.claimed" x-cloak>The ĐUST of this account was already copied in this rehearsal (once per Flow account).</p>
+                                    <p class="pt-small" x-show="!(items.dustEpoch && items.dustEpoch.claimed) && !(items.dustEpoch && items.dustEpoch.daily)">The rehearsal copies the ĐUST this account held when it started: <b x-text="dustText"></b> ĐUST, once per Flow account. It arrives on Solana devnet as test ĐUST. ĐUST does not count toward the <span x-text="maxItems"></span>-item limit.</p>
+                                    <p class="pt-small" x-show="!(items.dustEpoch && items.dustEpoch.claimed) && items.dustEpoch && items.dustEpoch.daily" x-cloak>Test allowance: every Flow account can copy up to <b x-text="dustText"></b> ĐUST per day, whatever it holds. The allowance renews every day at 00:00 UTC. It arrives on Solana devnet as test ĐUST. ĐUST does not count toward the <span x-text="maxItems"></span>-item limit.</p>
+                                    <p class="pt-small" x-show="items.dustEpoch && items.dustEpoch.claimed && !items.dustEpoch.daily" x-cloak>The ĐUST of this account was already copied in this rehearsal (once per Flow account).</p>
+                                    <p class="pt-small" x-show="items.dustEpoch && items.dustEpoch.claimed && items.dustEpoch.daily" x-cloak>This account already copied its ĐUST today. The allowance renews at 00:00 UTC.</p>
 @else
                                     <p class="pt-small">This wallet holds <b x-text="dustText"></b> ĐUST. The exact amount arrives on Solana (8 decimals, no rounding), released from the portal's ĐUST reserve. ĐUST does not count toward the <span x-text="maxItems"></span>-item limit.</p>
 @endif

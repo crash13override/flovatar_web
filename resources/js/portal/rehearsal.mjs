@@ -117,7 +117,7 @@ export function rehearsalQuoteError(error) {
     if (needsNewProof(error)) { return 'Your Flow signature has expired. Sign again in step 2 (it is only a signature).'; }
     if (/portal_closed/.test(code)) { return 'The rehearsal is not open to everyone yet: only invited Flow accounts can try it for now.'; }
     if (/already_on_solana/.test(code)) { return 'One of these items already has its copy on Solana devnet (one copy per item). Leave it out.'; }
-    if (/dust_already_claimed/.test(code)) { return 'The ĐUST of this Flow account was already copied in this rehearsal (once per account). Leave the ĐUST out.'; }
+    if (/dust_already_claimed/.test(code)) { return 'The ĐUST allowance of this Flow account was already used (the daily test allowance renews at 00:00 UTC). Leave the ĐUST out.'; }
     if (/dust_too_large/.test(code)) { return 'That is more ĐUST than this account held when the rehearsal started. Lower the amount.'; }
     return '';
 }
@@ -126,7 +126,7 @@ export function rehearsalQuoteError(error) {
 export function rehearsalDust(holdings) {
     const e = holdings && holdings.dustEpoch;
     if (!e) { return {amount: holdings && holdings.dust ? String(holdings.dust) : '', claimed: false, block: null}; }
-    return {amount: e.claimed ? '' : String(e.amount || ''), claimed: !!e.claimed, block: e.block === undefined ? null : e.block};
+    return {amount: e.claimed ? '' : String(e.amount || ''), claimed: !!e.claimed, block: e.block === undefined ? null : e.block, daily: !!e.daily, resetsAt: e.resetsAt || null};
 }
 
 /** Job state labels where the rehearsal differs (no Flow transaction: the service checks ownership instead). */
