@@ -749,7 +749,7 @@ Program side: flovatar-solana `programs/upgrader`, `docs/UPGRADER-SOLANA.md` (de
   PDAs, decoders, the draw, instructions, error texts) + the `solUpg*` methods of the collection mixin
   (`resources/js/sol-collection/index.js`). Selection: Flow's rule (same rarity, not Spark/boost/kit) + same series,
   common/rare/epic, Flobits of the upgrader's flovatar instance only.
-- Two wallet transactions, like the fixed Flow Upgrader: **1. Burn** (commit: 10 Flobits + Đ20 burned, ORAO VRF
+- Two wallet transactions, like the Flow Upgrader v2: **1. Burn** (commit: 10 Flobits + Đ20 burned, ORAO VRF
   randomness requested) → "Revealing…" (the oracle answers in ~2 s on devnet) → **2. Reveal my Flobit** (reveal; the
   pool reveals in commit order, so the page first reveals earlier waiting upgrades of that pool, then ours) → the
   Flobit card. Closing the tab is safe: on the next visit the upgrade bar says "You have an upgrade waiting to be

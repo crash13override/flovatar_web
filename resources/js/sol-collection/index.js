@@ -13,7 +13,7 @@
  *   send      Send ĐUST = Token-2022 transfer of the site's mint through the wallet relay (/sol/api/wallet/send)
  *   packs     the Flow pack modal; "Open pack" = open_pack (sol-packs) with the Portal's contents
  *   upgrade   the Flow upgrade bar + modal (Flobit tab): Flobit Upgrader program (SOL_SITE.upgrader, ../sol-upgrader/tx.mjs)
- *             in TWO wallet transactions like the fixed Flow Upgrader: 1. commit (burn 10 Flobits of one series + rarity and
+ *             in TWO wallet transactions like the Flow Upgrader v2: 1. commit (burn 10 Flobits of one series + rarity and
  *             Đ20, request ORAO randomness) → "Revealing…" while the oracle answers (seconds) → 2. reveal (draw, receive
  *             the Flobit; reveals of earlier upgrades in the same pool first: the program reveals in commit order). A
  *             pending upgrade of this wallet (closed tab, reload) shows in the upgrade bar with a Reveal button.

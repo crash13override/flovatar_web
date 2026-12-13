@@ -4,7 +4,7 @@
  *
  * Flow rule (FlovatarComponentUpgrader v2, FLOW-SPEC): 10 Flobit LAYERS (accessory / hat / eyeglasses / background) of ONE series and ONE rarity (common / rare / epic) + Đ20 → 1 Flobit
  * of the same series and the NEXT rarity from a project pool; the same category when all 10 share one and the pool has
- * it. Solana does it in TWO transactions so nobody can re-roll:
+ * it. Solana does it in TWO transactions:
  *   1. commit  (owner signs): burns the 10 Flobits + the ĐUST, reserves one pool Flobit, requests ORAO VRF randomness
  *   2. reveal  (anyone, a few seconds later): draws with the oracle's randomness, sends the Flobit to the owner.
  * Reveals of one pool run in commit order (the pool's `head` ticket first). Every transaction: plain v0, no lookup table,
