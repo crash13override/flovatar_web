@@ -271,7 +271,11 @@
                         <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
                         <a href="#" class="help" x-show="false"><span class="icon-help"></span></a>
 @if(\App\Support\CollectionCards::isSolana())
-                        <p class="sol-coll-note" data-sol-collection="upgrade-note">Flobit upgrades are not on Solana yet.</p>
+                        <p class="sol-coll-note" data-sol-collection="upgrade-note" x-text="solUpgNote()">Flobit upgrades are not on Solana yet.</p>
+                        <p class="sol-coll-note" data-sol-collection="upgrade-pending" x-show="solUpg.pending.length && !showUpgradeFlobitModal" x-cloak>
+                            <span x-text="solUpg.pending.length == 1 ? 'You have an upgrade waiting to be revealed.' : 'You have ' + solUpg.pending.length + ' upgrades waiting to be revealed.'"></span>
+                            <button type="button" class="btn btn-sm btn-pink" @click.prevent.stop="solUpgResume()"><span class="inner">Reveal</span></button>
+                        </p>
 @endif
                     </div>
                 </div>
@@ -645,6 +649,26 @@
                         </div>
 
                         <button @click.prevent.stop="upgradeFlobits" x-show="!upgradeFlobitsStarted" class="btn btn-pink btn-md"><span class="inner">Burn 10 Flobits + 20Ð to Upgrade</span></button>
+@if(\App\Support\CollectionCards::isSolana())
+                        {{-- Solana: 2 steps (commit → oracle → reveal), resources/js/sol-collection/index.js solUpg* --}}
+                        <div class="sol-upgrade-steps" data-sol-collection="upgrade-steps" x-show="solUpg.state" x-cloak>
+                            <p class="text-lg" x-text="solUpg.text"></p>
+                            <p x-show="solUpg.sig"><a x-bind:href="solExplorer(solUpg.sig)" target="_blank" rel="noopener">Burn transaction</a></p>
+                            <div class="sol-upgrade-spinner" x-show="solUpg.state == 'revealing'"><span class="icon-upgrade"></span></div>
+                            <button type="button" x-show="solUpg.state == 'ready'" @click.prevent.stop="solUpgReveal()" class="btn btn-pink btn-md"><span class="inner">Reveal my Flobit</span></button>
+                            <button type="button" x-show="solUpg.state == 'slow'" @click.prevent.stop="solUpgWait(solUpg.request)" class="btn btn-pink btn-md"><span class="inner">Check again</span></button>
+                            <div class="flovatar-card-list" x-show="solUpg.state == 'done' && solUpg.result">
+                                <template x-if="solUpg.result">
+                                    <a class="card" x-bind:class="solUpg.result.rarity" x-bind:href="'/components/' + solUpg.result.id">
+                                        <div class="img-hold builder-component-thumb"><img x-bind:src="solUpg.result.image" alt=""></div>
+                                        <strong x-text="solUpg.result.name"></strong>
+                                        <span x-text="solUpg.result.rarity + ' · #' + solUpg.result.id"></span>
+                                    </a>
+                                </template>
+                            </div>
+                            <button type="button" x-show="solUpg.state == 'done' || solUpg.state == 'slow'" @click.prevent.stop="solUpgClose()" class="btn btn-pink btn-md"><span class="inner">Close</span></button>
+                        </div>
+@endif
                     </div>
                 </div>
             </div>
