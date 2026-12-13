@@ -34,7 +34,7 @@ test('ORAO seed, PDAs and the draw match the program (Rust vectors)', () => {
     assert.equal(U.ENTRY_LEN, V.layout.entry_len);
 });
 
-test('every index reachable, including the last (Flow L3 fix)', () => {
+test('every index reachable, including the last', () => {
     const n = 7;
     const seen = new Set();
     for (let k = 0; k < 64 * 4; k++) {
