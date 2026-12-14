@@ -35,7 +35,6 @@ return [
     // Dec 2026, ranked by active days; notes/discord-legends-2026-12.md). First on the stage and on the wall, tagged
     // "Discord legend" with their Discord name as the owner. Flow id => Discord name; SITE_V2_LEGENDS="id:name,...".
     'legends' => $legends(env('SITE_V2_LEGENDS'), [
-        6713 => 'throop',              // his Discord avatar; Emerald ID wallet 0x55334d046a09f2c1
         6206 => 'Chickism',            // "Hambergers King" = his Discord avatar; Emerald ID Flow Wallet 0xdc8bac4a9e1f2d35
         3980 => 'WildTurkey008',       // "PennyTar" (Luca; Emerald ID 0x5f662af6efe4a273), also a past Flovatar of the Week
         5218 => 'chaosmanis',          // "KID CHAOS"; Emerald ID 0x832fd1359b50835f
@@ -44,6 +43,7 @@ return [
         5883 => 'Pauly',               // "Pauly" (0xcdb6…; his Emerald ID wallets hold no Flovatar)
         3730 => 'Ricky Spanish',       // "Ricky Spanich" = his Discord avatar; Emerald ID 0x337bf11954a327d1
         481 => 'CAVSTHEBLOCKFAN2016',  // "Cavstheblockfan2016" = his Discord avatar; wallet 0xd2fc… he posted in 2026
+        6713 => 'throop',              // 9th by Luca's choice (14 Dec); his Discord avatar; Emerald ID wallet 0x55334d046a09f2c1
         6377 => 'notserp66',           // pick among the 5 in his Emerald ID wallet 0xc3bb99535266cc2c
     ]),
 
