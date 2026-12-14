@@ -109,6 +109,11 @@ class ApiController extends Controller
         if (config('solana_market.enabled')) {
             $main[] = \App\Services\SolanaMarket\MarketDecoder::TCMP;
         }
+        // Flobit Upgrader: commit / reveal / retry_randomness go to the upgrader program (ORAO, mpl-core and Token-2022
+        // are only called by it through CPI, never top-level)
+        if (\App\Chain\Solana\SolSite::upgraderEnabled()) {
+            $main[] = (string) config('solana_upgrader.program');
+        }
 
         return [array_values(array_unique(array_filter($main, 'strlen'))), array_values(array_filter($helpers, 'strlen'))];
     }

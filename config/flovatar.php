@@ -47,13 +47,15 @@ return [
     'svgCloseCollectible' => '</svg>',
     'svgOpenAsteroid' => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 3025.27 4033.12">',
 
-    'discordUrl' => env('DISCORD_URL', 'https://discord.gg/flovatar'),
+    'discordUrl' => env('DISCORD_URL', 'https://discord.gg/JTCRXpCyx5'),
     'twitterUrl' => env('TWITTER_URL', 'https://twitter.com/flovatar'),
     'mediumUrl' => env('MEDIUM_URL', 'https://blog.flovatar.com/'),
     'githubUrl' => env('GITHUB_URL', 'https://github.com/crash13override/flovatar'),
 
     'treasureEnabled' => env('FLOVATAR_TREASURE_ENABLED', false),
     'contractAddress' => env('MIX_CONTRACT_FLOW', ''),
+    // Flobit Upgrader v2 backend revealer (flovatar:reveal-upgrades every minute); off by default
+    'upgraderRevealer' => (bool) env('FLOVATAR_UPGRADER_REVEALER', false),
 
     // Comma separated origins accepted as FCL account-proof appIdentifier (defaults to APP_URL's origin)
     'accountProofOrigins' => env('FLOVATAR_ACCOUNT_PROOF_ORIGINS', ''),
@@ -95,6 +97,8 @@ return [
     'packsV2Enabled' => (bool) env('FLOVATAR_PACKS_V2', false),
     // Where Flovatar holders claim their free Sportvatar packs (reboot.sportvatar.com until the DNS switch)
     'sportvatarUrl' => env('SPORTVATAR_URL', 'https://sportvatar.com'),
+    // My collection "Sportvatars" tab (free Sportvatar pack claim). Off until Sportvatar is ready again (Luca, 14 Dec 2026)
+    'collectionSportvatarTab' => (bool) env('COLLECTION_SPORTVATAR_TAB', false),
     'packsV2Epoch' => (int) env('FLOVATAR_PACK_EPOCH', 1),
     'packsV2Ttl' => (int) env('FLOVATAR_PACK_AUTH_TTL', 900),
 

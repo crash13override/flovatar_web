@@ -64,18 +64,6 @@
                 </li>
                 <li class="{{request()->routeIs('dust') ? 'active ' : ''}}" id="nav-dust">
                     <a href="{{ route('dust') }}">ĐUST</a>
-                    <div class="sub-menu menu-drop" id="sub-nav-dust">
-                        <ul class="sub-nav">
-                            <li><a href="{{ route('dust') }}">About ĐUST</a></li>
-@if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::marketHere())
-                            <li><a href="/get-dust" data-sol-nav="get-dust">Get ĐUST</a></li>
-@endif
-@if(\App\Support\SolanaData::enabled())
-                            <li><a href="/rankings" data-sol-nav="rankings">Rankings</a></li>
-                            <li><a href="/transactions" data-sol-nav="activity">Activity</a></li>
-@endif
-                        </ul>
-                    </div>
                 </li>
 @if(\App\Support\Islands::enabled() && ! \App\Support\Chain::isSolana())
                 <li class="{{ request()->routeIs('islands.*') ? 'active ' : '' }}" id="nav-islands" data-islands="nav">

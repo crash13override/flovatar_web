@@ -12,12 +12,13 @@
  * Mixed into the studio component with property descriptors (see index.js `mix`).
  */
 import {createAssistant} from './assistant/session.mjs';
-import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort} from '../fub/util.mjs';
+import {fmtDust, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote, lastPaused} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 
 export const A_UNREACHABLE = 'The assistant is not reachable right now. Close and reopen the panel to try again.';
 export const A_SLOW = 'Still thinking\u2026 this level can take a few minutes.';
-const A_READS = ['get_draft', 'get_item_svg', 'validate_svg'];
+export const A_QUEUED = 'Queued: waiting for a free slot (other requests are running).';
+const A_READS = ['get_draft', 'get_item_svg', 'validate_svg', 'plan_work'];
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const focusables = (root) => (root ? Array.from(root.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null) : []);
 export function trapTab(e, root) {
@@ -41,8 +42,15 @@ export function machineMeta(m) {
 }
 
 const blankMachine = () => ({open: true, meta: null, authed: false, conv: null, messages: [], input: '', level: '', busy: '', error: '', tank: null, recording: false,
-    refillAmount: '', confirm: null, dry: false, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', refillNote: '', refillSig: null, stick: true,
-    unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0});
+    refillAmount: '', confirm: null, dry: false, paused: null, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', refillNote: '', refillSig: null, stick: true,
+    unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0, sub: null, subBusy: false, subNote: ''});
+
+/**
+ * Admin-only engine switch (Desiglicious subscription engine, TEST ONLY: desiglicious docs/SUBSCRIPTIONS.md). The
+ * server answers /admin/subscription only for admin wallets (404 for everyone else), so non-admins never get `sub`
+ * and the panel is never rendered for them. Helpers live in fub/util.mjs (shared with the Flow studio).
+ */
+export {subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote};
 
 /**
  * @param {object} deps {boot: SolFubAssistant::bootstrap() or null, walletFor, chain, mock, csrf, explorerTx, dustOf}
@@ -144,9 +152,39 @@ export function machineMixin(deps) {
             if (!A.conv) {
                 A.conv = await this.aSession().openConversation();
                 A.messages = A.conv.messages || [];
+                A.paused = lastPaused(A.messages);
                 A.convTotal = Number(A.conv.conversationTotal || 0);
             }
+            await this.aSubLoad();
         },
+        /** Admins only: the subscription-engine switch state (never fails the machine; non-admins get nothing). */
+        async aSubLoad() {
+            const A = this.assistant;
+            try {
+                const me = (await this.aSession().request('GET', '/me')).json;
+                if (!me || me.admin !== true) { A.sub = null; return; }
+                A.sub = (await this.aSession().request('GET', '/admin/subscription')).json;
+            } catch (e) { A.sub = null; }
+        },
+        async aSubSave(patch) {
+            const A = this.assistant;
+            if (!A || !A.sub || A.subBusy) { return; }
+            A.subBusy = true; A.subNote = '';
+            try {
+                A.sub = (await this.aSession().request('POST', '/admin/subscription', {...A.sub.pref, ...patch})).json;
+                A.subNote = A.sub.pref.engine === 'subscription' ? 'Saved: your next messages run on the ' + ((subVendor(A.sub) || {}).label || '') + ' subscription.' : 'Saved: back on the API-key engine.';
+            } catch (e) {
+                A.subNote = (e && e.body && e.body.errors ? Object.values(e.body.errors).flat().join(' ') : (e && e.message) || 'Could not save.').slice(0, 300);
+                await this.aSubLoad();
+            }
+            A.subBusy = false;
+        },
+        aSubLine() { const A = this.assistant; const l = this.aLevel(); return A && A.sub ? subLine(A.sub, A.level, l ? l.name : A.level) : ''; },
+        aSubVendor() { const A = this.assistant; return A ? subVendor(A.sub) : null; },
+        aSubBridgeTitle() { const A = this.assistant; return subBridgeTitle(A && A.sub); },
+        aSubOption(v) { const A = this.assistant; return subVendorOption(v, A && A.sub ? A.sub.dailyCap : 0); },
+        aSubNote() { const A = this.assistant; return subVendorNote(A && A.sub); },
+        aEngineTag(rc) { return engineTag(rc); },
         aLevelBurn(l) { return '\u2248 ' + fmtDust(Math.round(Number(l.indicativeDust || 0))) + ' / message'; },
         aSeeTank(balance) { const A = this.assistant; const b = Number(balance) || 0; if (A && b > (Number(A.peak) || 0)) { this.aPeak(b); } },
         aPeak(b) { this.assistant.peak = b; try { ls().setItem(peakKey(this.wallet && this.wallet.address), String(b)); } catch (e) { /* private mode */ } },
@@ -193,7 +231,7 @@ export function machineMixin(deps) {
             if (!text || !A.conv || A.busy) { return; }
             const lvl = this.aLevel();
             if (lvl && A.tank && Number(A.tank.balance) < Number(lvl.minToStart || 0)) { A.dry = true; A.error = 'Your tank needs at least ' + fmtDust2(lvl.minToStart) + ' to start a ' + lvl.name + ' message. Refill to continue.'; return; }
-            A.busy = 'Thinking\u2026'; A.error = ''; A.dry = false; A.live = {burned: 0, steps: 0}; A.stick = true; A.unseen = 0;
+            A.busy = 'Thinking\u2026'; A.error = ''; A.dry = false; A.paused = null; A.live = {burned: 0, steps: 0}; A.stick = true; A.unseen = 0;
             A.messages.push({role: 'user', content: text});
             A.input = '';
             A.sentAt = Date.now();
@@ -236,8 +274,17 @@ export function machineMixin(deps) {
             if (st === 'refunded') { A.error = 'That request did not work out, so nothing was charged. Please try again.'; }
             if (st === 'failed') { A.error = 'That request stopped part-way. The changes listed in its receipt were saved; you paid only for the tokens used.'; }
             if (st === 'stopped' && rc.stopReason === 'tank') { A.dry = true; }
+            A.paused = lastPaused(A.messages); // work budget: one block done -> "Continue" (same level)
             await this.aTank();
             await this.load();
+        },
+        /** Work budget: send "continue" at the level of the paused message (one click). */
+        async aContinue() {
+            const A = this.assistant;
+            if (!A || !A.paused || A.busy) { return; }
+            if (A.paused.level && A.meta && A.meta.levels.some((l) => l.key === A.paused.level)) { A.level = A.paused.level; }
+            A.input = 'continue';
+            await this.aSend();
         },
         async aPoll(run) {
             const A = this.assistant;
@@ -259,7 +306,7 @@ export function machineMixin(deps) {
                 const steps = Number((j.run && j.run.steps) || (j.pending && j.pending.steps) || 0);
                 A.live = {burned, steps};
                 if (j.tank) { A.tank = {...(A.tank || {}), balance: j.tank.balance}; }
-                A.busy = A_SLOW + ' ' + mmss(s) + ' \u00b7 ' + fmtDust2(burned) + ' burned' + (steps ? ' \u00b7 ' + steps + (steps === 1 ? ' step' : ' steps') : '');
+                A.busy = (r.pending && r.pending.queued ? A_QUEUED : A_SLOW) + ' ' + mmss(s) + ' \u00b7 ' + fmtDust2(burned) + ' burned' + (steps ? ' \u00b7 ' + steps + (steps === 1 ? ' step' : ' steps') : '');
                 const n = ((j.run && j.run.actions) || []).filter((a) => a.ok && !A_READS.includes(a.tool)).length;
                 if (n !== writes) { if (writes >= 0) { try { await this.load(); } catch (e) { /* next time */ } } writes = n; }
             }
@@ -284,6 +331,7 @@ export function machineMixin(deps) {
         async aTank() {
             const A = this.assistant;
             try { A.tank = (await this.aSession().request('GET', '/tank')).json; } catch (e) { /* keep the last known value */ }
+            if (A.sub) { await this.aSubLoad(); } // admins: fresh runs-today counters + bridge status
         },
         aReceipt(rc) {
             if (!rc) { return ''; }
@@ -292,6 +340,8 @@ export function machineMixin(deps) {
             let t = receiptText(rc, l ? l.name : rc.level);
             const n = (rc.actions || []).filter((a) => a.ok && !A_READS.includes(a.tool)).length;
             if (n) { t += ' \u00b7 ' + n + (n === 1 ? ' change' : ' changes'); }
+            const tag = engineTag(rc);
+            if (tag) { t += ' \u00b7 ' + tag; }
             return t;
         },
         aBurned(rc) { return rc && !['refunded', 'blocked', 'running'].includes(rc.status) ? fmtDust2(rc.charged) + ' burned' : ''; },

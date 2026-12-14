@@ -49,7 +49,7 @@ return [
         'client_id' => env('DISCORD_QUESTS_CLIENT_ID'),
         'client_secret' => env('DISCORD_QUESTS_CLIENT_SECRET'),
         'guild_id' => env('DISCORD_QUESTS_GUILD_ID', '895444910075961394'), // Flovatar Discord (KB discord export)
-        'invite' => env('DISCORD_QUESTS_INVITE', 'https://discord.gg/flovatar'),
+        'invite' => env('DISCORD_QUESTS_INVITE', env('DISCORD_URL', 'https://discord.gg/JTCRXpCyx5')),
         'authorize_url' => 'https://discord.com/oauth2/authorize',
         'api' => env('DISCORD_QUESTS_API', 'https://discord.com/api/v10'),
     ],

@@ -72,6 +72,7 @@
 @php($p = $picks[$t['i']])
             <a class="hv-tile {{ $t['cls'] }}" href="/flovatars/{{ $p['id'] }}" data-i="{{ $t['i'] }}" aria-label="Beam {{ $p['name'] }} to the stage">
                 <img src="{{ $p['thumb'] }}" data-fb="{{ $p['svg'] }}" onerror="if(this.dataset.fb&&this.src.indexOf(this.dataset.fb)<0){this.src=this.dataset.fb}" alt="" width="300" height="300" loading="lazy" decoding="async">
+                @if(! empty($p['legend']))<span class="hv-tile__legend" title="Discord legend: kept the community going">Legend</span>@endif
                 @if($p['fotw'])<span class="hv-tile__star" title="Flovatar of the Week"><svg class="hv-ico hv-ico--fill"><use href="#hv-i-star"/></svg></span>@endif
                 <span class="hv-tile__beam" aria-hidden="true">Beam to stage</span>
                 <span class="hv-tile__id">{{ $t['big'] && $p['named'] ? $p['name'] : '#'.$p['id'] }}<small>{{ $p['owner'] }}</small></span></a>

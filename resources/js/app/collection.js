@@ -1,5 +1,6 @@
 import Alpine from "alpinejs";
 import {chainData} from './chain-data';
+import {fitCounts} from './fit-count.mjs';
 import {claimEntries, planClaimChunks, legacyRounds, listedSummary, totalFlobits, flowCheck, flowToAdd} from './claim-plan.mjs';
 
 /*
@@ -88,6 +89,8 @@ chainData('collectionData', (address, addressName, templates, dustEnabled, dustP
     flobitsCount: {},
     flobitsSaleCount: {},
     upgradeFlobitsStarted: false,
+    // Flobit Upgrader v2 (Flow): commit -> "revealing" -> result; pending = this wallet's unrevealed upgrades
+    flowUpg: {state: '', request: null, result: null, pending: [], enabled: true, polls: 0, polling: false},
     showPackModal: false,
     fadePackCompleted: false,
     hidePackOpenBtn: false,
@@ -130,6 +133,14 @@ chainData('collectionData', (address, addressName, templates, dustEnabled, dustP
     dataVersion: 0,
     init(){
         let self = this;
+        // ĐUST counters in the header stay on one line: the font shrinks for big numbers (fit-count.mjs)
+        this.$nextTick(() => fitCounts(self.$el.querySelector('.info-box'), '.count'));
+        // Flobit Upgrader v2 (Flow host only; the Solana host has its own upgrade steps)
+        window.addEventListener('flobits-upgrade-committed', (e) => self.flowUpgCommitted(e.detail || {}));
+        window.addEventListener('flobits-upgrade-revealed', (e) => self.flowUpgRevealed(e.detail || {}));
+        window.addEventListener('flobits-upgrade-reveal-failed', () => self.flowUpgRevealFailed());
+        window.addEventListener('user-loaded', () => setTimeout(() => self.flowUpgRefresh(), 500));
+        setTimeout(() => self.flowUpgRefresh(), 2500);
         ['searchRarity', 'searchCat', 'searchCat2', 'searchTemplate', 'minMint', 'maxMint', 'sortBy', 'searchText'].forEach(prop => {
             this.$watch(prop, () => { self.resetPages(); });
         });
@@ -272,6 +283,138 @@ chainData('collectionData', (address, addressName, templates, dustEnabled, dustP
         this.showUpgradeFlobitModalComplete = true;
 
         this.refreshClaimables();
+    },
+    flowUpgActive(){
+        return !window.SOL_SITE && typeof window.upgraderStatus === 'function' && this.isCollectionOwner();
+    },
+    async flowUpgRefresh(){
+        if(!this.flowUpgActive()){
+            return null;
+        }
+        try {
+            const st = await window.upgraderStatus(this.address);
+            this.flowUpg.enabled = !!st.enabled;
+            this.flowUpg.pending = st.pending || [];
+            const mine = this.flowUpg.request ? '' + this.flowUpg.request.requestId : null;
+            _.each(st.results || {}, (r, id) => {
+                if(mine && id == mine){
+                    this.flowUpgShowResult(r);
+                } else {
+                    window.upgraderForget(this.address, id);
+                }
+            });
+            return st;
+        } catch(e){
+            // status unreadable (e.g. the live contract is still Upgrader v1, which has no queue): never offer a v2
+            // commit that the contract would reject; the next refresh re-enables it
+            this.flowUpg.enabled = false;
+            return null;
+        }
+    },
+    flowUpgCommitted(detail){
+        this.burnList = [];
+        this.burnRarity = null;
+        this.flowUpg.request = detail.request;
+        this.flowUpg.result = null;
+        this.flowUpg.state = 'revealing';
+        this.showUpgradeFlobitModal = true;
+        this.showUpgradeFlobitModalComplete = true;
+        this.refreshClaimables();
+        // step 2 right away (a second, free-to-refuse wallet prompt): if it is refused the site's revealer or the
+        // "Reveal my Flobit" button finishes it; the outcome was fixed by the commit either way
+        window.revealFlobitUpgrades();
+        this.flowUpgPoll(true);
+    },
+    flowUpgRevealed(detail){
+        const mine = this.flowUpg.request ? '' + this.flowUpg.request.requestId : null;
+        const hit = _.find(detail.revealed || [], r => '' + r.requestId == mine);
+        const refund = _.find(detail.refunded || [], r => '' + r.requestId == mine);
+        if(hit){
+            this.flowUpgShowResult({newId: hit.newId, rarity: hit.rarity, refunded: false});
+        } else if(refund){
+            this.flowUpgShowResult({newId: null, refunded: true});
+        } else if(mine){
+            // earlier upgrades in the queue were revealed first: ours is next
+            this.flowUpg.state = 'ready';
+            this.flowUpgPoll(true);
+        }
+    },
+    flowUpgRevealFailed(){
+        if(this.flowUpg.state == 'revealing'){
+            this.flowUpg.state = 'ready';
+        }
+    },
+    flowUpgPoll(reset){
+        if(reset){
+            this.flowUpg.polls = 0;
+        }
+        if(this.flowUpg.polling){
+            return;
+        }
+        this.flowUpg.polling = true;
+        const tick = async () => {
+            this.flowUpg.polls++;
+            await this.flowUpgRefresh();
+            if(this.flowUpg.state == 'done' || this.flowUpg.state == 'refunded' || !this.flowUpg.request || this.flowUpg.polls > 60){
+                this.flowUpg.polling = false;
+                return;
+            }
+            setTimeout(tick, 4000);
+        };
+        setTimeout(tick, 3000);
+    },
+    async flowUpgShowResult(r){
+        if(this.flowUpg.state == 'done' || this.flowUpg.state == 'refunded'){
+            return;
+        }
+        const req = this.flowUpg.request;
+        if(req){
+            window.upgraderForget(this.address, '' + req.requestId);
+        }
+        if(r.refunded){
+            this.flowUpg.state = 'refunded';
+            this.refreshClaimables();
+            return;
+        }
+        let result = {id: '' + r.newId, rarity: r.rarity || '', templateId: null, name: ''};
+        try {
+            const res = await window.axios.get('/api/v2/components/' + r.newId + '/data');
+            const item = res && res.data ? (res.data.item || res.data) : null;
+            if(item){
+                result.templateId = item.templateId || null;
+                result.name = item.name || '';
+                result.rarity = item.rarity || result.rarity;
+            }
+        } catch(e){ /* not indexed yet: show the id and rarity */ }
+        this.flowUpg.result = result;
+        this.flowUpg.state = 'done';
+        this.refreshClaimables();
+    },
+    flowUpgReveal(){
+        this.flowUpg.state = 'revealing';
+        window.revealFlobitUpgrades();
+        this.flowUpgPoll(true);
+    },
+    flowUpgResume(){
+        const p = this.flowUpg.pending[0];
+        if(!p){
+            return;
+        }
+        window.upgraderRemember(this.address, '' + p.requestId);
+        this.flowUpg.request = p;
+        this.flowUpg.result = null;
+        this.flowUpg.state = 'ready';
+        this.showUpgradeFlobitModal = true;
+        this.showUpgradeFlobitModalComplete = true;
+        this.flowUpgPoll(true);
+    },
+    flowUpgClose(){
+        this.showUpgradeFlobitModal = false;
+        this.showUpgradeFlobitModalComplete = false;
+        this.flowUpg.state = '';
+        this.flowUpg.request = null;
+        this.flowUpg.result = null;
+        this.flowUpgRefresh();
     },
     refreshClaimables(){
         if(this.address) {

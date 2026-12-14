@@ -4,7 +4,7 @@
    Fallbacks: prefers-reduced-motion -> 450 ms crossfade, WebGL never created; no WebGL2 / shader error / context loss
    -> DOM-only teleport. Nothing runs between teleports (no rAF loop, canvas cleared).
    Own bundle (js/home-v2.js), loaded only by resources/views/home-v2.blade.php. Markup + data come from Blade
-   (#hv-data JSON: items = [{id, name, named, owner, fotw, svg, thumb}], rail = indexes of the line-up).
+   (#hv-data JSON: items = [{id, name, named, owner, fotw, legend, tag, svg, thumb}], rail = indexes of the line-up).
    QA hooks (window.__stage, ?autoplay=0, ?start=<id>, ?nogl, ?reduce) exist only with ?qa=1 in the URL. */
 import { clamp, CFG, PH, GLT, DOMT, BURST, AFTER, sample, createGL, glState } from './engine';
 
@@ -154,7 +154,7 @@ function setBill(i) {
   const bn = $('#hv-billName'); bn.textContent = label(it); bn.setAttribute('href', '/flovatars/' + it.id);
   $('#hv-billId').textContent = '#' + it.id;
   $('#hv-billOwner').textContent = it.owner || '';
-  $('#hv-billTag').textContent = it.fotw ? 'Flovatar of the Week' : 'Community pick';
+  $('#hv-billTag').textContent = it.tag || (it.fotw ? 'Flovatar of the Week' : 'Community pick');
   $('#hv-countNow').textContent = r >= 0 ? pad2(r + 1) : '+1';
   $('#hv-countSub').textContent = r >= 0 ? `of ${railIdx.length} on the line-up` : 'guest spot, straight off the wall';
   fvwrap.setAttribute('aria-label', `${label(it)}, Flovatar #${it.id}, owned by ${it.owner}`);

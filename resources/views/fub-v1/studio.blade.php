@@ -85,11 +85,10 @@
                                                 <div class="fub-items">
                                                     <template x-for="it in itemsOf(l.key)" :key="it.id">
                                                         <div class="fub-item" :class="{on: picks[l.key] === it.id}" @click="pick(l, it)" data-fub="studio-item">
-                                                            <div class="fub-thumb"><img :src="draftItemImg(it)" :alt="it.name" loading="lazy"></div>
+                                                            <div class="fub-thumb"><img :src="draftItemImg(it)" :alt="it.name" loading="lazy"><div class="fub-item-acts" x-show="!published || !it.chainItemId || it.chainState === 'new'"><button type="button" class="fub-ibtn" title="Edit" aria-label="Edit item" @click.stop="openItem(it)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg></button><button type="button" class="fub-ibtn danger" title="Delete" aria-label="Delete item" @click.stop="deleteItem(it)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div></div>
                                                             <b x-text="it.name"></b>
                                                             <small x-text="fmtDust(it.price) + ' · ' + fmtBytes(it.size) + (it.maxMint ? ' · max ' + it.maxMint : '') + (it.increase > 0 ? ' · curve' : '')"></small>
                                                             <small><span class="fub-badge ai" x-show="it.aiAssisted">AI</span><span class="fub-badge" x-show="it.chainState !== 'synced' && committed" x-text="it.chainState"></span></small>
-                                                            <small x-show="!published || !it.chainItemId || it.chainState === 'new'"><button class="isl-link" @click.stop="openItem(it)">Edit</button><button class="isl-link" @click.stop="deleteItem(it)">Delete</button></small>
                                                         </div>
                                                     </template>
                                                     <button class="fub-item fub-item-add" @click="openItem(null, l.key)" data-fub="add-item">+ Add item</button>
@@ -282,6 +281,31 @@
                                                         </button>
                                                     </template>
                                                 </div>
+                                                {{-- admin wallets only (the API 404s /admin/subscription for everyone else): engine switch, TEST ONLY --}}
+                                                <template x-if="assistant.sub">
+                                                    <details class="fub-vm-admin" data-fub="assistant-engine" :open="assistant.sub.pref.engine === 'subscription'">
+                                                        <summary><b>Engine (admin)</b> <span x-text="assistant.sub.pref.engine === 'subscription' ? 'Subscription · ' + ((aSubVendor() || {}).label || '') + ' ' + assistant.sub.pref.mode.toUpperCase() : 'API keys'" data-fub="assistant-engine-current"></span>
+                                                            <i class="dot" :class="assistant.sub.bridge.online ? 'on' : 'off'" :title="aSubBridgeTitle()" aria-hidden="true"></i></summary>
+                                                        <div class="fub-vm-admin-row" role="radiogroup" aria-label="Engine">
+                                                            <label><input type="radio" name="fub-vm-engine" value="api" :checked="assistant.sub.pref.engine === 'api'" @change="aSubSave({engine: 'api'})" :disabled="assistant.subBusy"> API keys</label>
+                                                            <label><input type="radio" name="fub-vm-engine" value="subscription" :checked="assistant.sub.pref.engine === 'subscription'" @change="aSubSave({engine: 'subscription'})" :disabled="assistant.subBusy || !assistant.sub.available" data-fub="assistant-engine-sub"> Subscription</label>
+                                                        </div>
+                                                        <div class="fub-vm-admin-row">
+                                                            <label>Vendor <select :value="assistant.sub.pref.vendor" @change="aSubSave({vendor: $event.target.value, mode: 'cli'})" :disabled="assistant.subBusy" data-fub="assistant-engine-vendor">
+                                                                <template x-for="v in assistant.sub.vendors" :key="v.key"><option :value="v.key" x-text="aSubOption(v)" :selected="v.key === assistant.sub.pref.vendor"></option></template>
+                                                            </select></label>
+                                                            <label>Mode <select :value="assistant.sub.pref.mode" @change="aSubSave({mode: $event.target.value})" :disabled="assistant.subBusy" data-fub="assistant-engine-mode">
+                                                                <template x-for="m in ((aSubVendor() || {}).modes || ['cli'])" :key="m"><option :value="m" x-text="m === 'cli' ? 'CLI (-p)' : 'Direct'" :selected="m === assistant.sub.pref.mode"></option></template>
+                                                            </select></label>
+                                                        </div>
+                                                        <p class="fub-vm-hint" x-show="assistant.sub.pref.engine === 'subscription'" x-text="aSubLine()" data-fub="assistant-engine-map"></p>
+                                                        <p class="fub-vm-hint warn" x-show="!assistant.sub.available" x-text="'Not available on this server (' + assistant.sub.refusal + ').'"></p>
+                                                        <p class="fub-vm-hint warn" x-show="assistant.sub.available && !assistant.sub.bridge.online" data-fub="assistant-engine-offline">Subscription engine offline: the subscription bridge is not connected. Messages on “Subscription” are refused and nothing is charged.</p>
+                                                        <p class="fub-vm-hint warn" x-show="aSubNote()" x-text="aSubNote()" data-fub="assistant-engine-vendor-note"></p>
+                                                        <p class="fub-vm-hint" x-show="assistant.subNote" x-text="assistant.subNote" role="status"></p>
+                                                        <p class="fub-vm-hint">Test only: runs on the owner's own subscriptions through a subscription bridge; charged at the API-equivalent rate (<span x-text="assistant.sub.charge"></span>).</p>
+                                                    </details>
+                                                </template>
                                                 <div class="fub-vm-coin" data-fub="assistant-refill" :class="{open: assistant.slotOpen || assistant.dry}">
                                                     <button type="button" class="fub-vm-slot" @click="assistant.slotOpen = !assistant.slotOpen" :aria-expanded="(assistant.slotOpen || assistant.dry) ? 'true' : 'false'" aria-controls="fub-vm-drawer">
                                                         <svg viewBox="0 0 34 30" aria-hidden="true"><rect x="2" y="2" width="30" height="26" rx="6" fill="#C7BCFB" stroke="#000" stroke-width="3"/><rect x="15" y="7" width="4" height="16" rx="2" fill="#000"/></svg>
@@ -305,6 +329,12 @@
                                                 <template x-if="assistant.dry">
                                                     <div class="fub-vm-alert dry" data-fub="assistant-dry"><p>Your tank ran dry. Refill to continue: your changes so far are saved, and the assistant picks up where it stopped when you say “continue”.</p>
                                                         <button class="fub-btn" @click="aRefill()" :disabled="!!aRefillError() || !!assistant.busy" x-text="'Refill ' + (aRefillError() ? '' : fmtDust(Number(String(assistant.refillAmount).replace(/[,\s_]/g, ''))))"></button></div>
+                                                </template>
+                                                {{-- work budget: one block of a bigger request is done; one click sends "continue" at the same level --}}
+                                                <template x-if="assistant.paused && !assistant.busy && !assistant.dry">
+                                                    <div class="fub-vm-alert ask" data-fub="assistant-paused"><p x-text="assistant.paused.line"></p>
+                                                        <ol x-show="assistant.paused.remaining.length" data-fub="assistant-remaining"><template x-for="(b, i) in assistant.paused.remaining" :key="i"><li x-text="b"></li></template></ol>
+                                                        <button class="fub-btn" data-fub="assistant-continue" @click="aContinue()" :disabled="!!assistant.busy">Continue</button></div>
                                                 </template>
                                                 <template x-if="assistant.confirm"><div class="fub-vm-alert ask" data-fub="assistant-confirm"><p x-text="assistant.confirm.summary"></p><button class="fub-btn" @click="aConfirm(true)">Confirm</button> <button class="fub-btn alt" @click="aConfirm(false)">Cancel</button></div></template>
                                                 {{-- voice: up to 10 min (or what the tank affords), live timer + Đ counter while recording --}}

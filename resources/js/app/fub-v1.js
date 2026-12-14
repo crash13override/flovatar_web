@@ -18,7 +18,7 @@ import Alpine from 'alpinejs';
 import * as fcl from '@onflow/fcl';
 import {mutate} from '../flow/fcl-tx';
 import * as C from '../fub/cadence.mjs';
-import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort} from '../fub/util.mjs';
+import {precheckSvg, fmtDust, fmtBytes, curvePrice, totalOf, selectionProblems, randomPicks, pickIds, txErrorText, apiErrorText, capacityOf, RARITIES, fmtDust2, mmss, refillProblem, parseDust, voiceLimit, voiceCost, receiptText, receiptShort, tankPercent, messagesLeft, fmtDustShort, subVendor, subLine, engineTag, subBridgeTitle, subVendorOption, subVendorNote, lastPaused} from '../fub/util.mjs';
 import {mdToHtml} from '../fub/md.mjs';
 import {islandLabel, islandBlockReason, refillOptions, fmtFlow, fmtPct, voucherList, islandImg} from '../fub/util.mjs';
 import {getDustSwapQuoteScript} from '../flow/get-dust-swap-quote.script';
@@ -68,7 +68,8 @@ const ISLAND_HINT_KEY = (draftId) => 'fub.island.' + draftId;
 // design-assistant panel texts / read-only tool names (the assistant's name, levels and prices come from its API)
 const A_UNREACHABLE = 'The assistant is not reachable right now. Close and reopen the panel to try again.';
 const A_SLOW = 'Still thinking\u2026 this level can take a few minutes.';
-const A_READS = ['get_draft', 'get_item_svg', 'validate_svg'];
+const A_QUEUED = 'Queued: waiting for a free slot (other requests are running).';
+const A_READS = ['get_draft', 'get_item_svg', 'validate_svg', 'plan_work'];
 
 async function sealed(txId) {
     const tx = await fcl.tx(txId).onceSealed();
@@ -584,7 +585,7 @@ Alpine.data('fubStudio', (draftId) => ({
     async openAssistant() {
         if (!CFG.assistantUrl) { return; }
         this.assistant = this.assistant || {open: true, meta: null, token: '', conv: null, messages: [], input: '', level: '', busy: '', error: '', tank: null, recording: false,
-            refillAmount: '', confirm: null, dry: false, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', stick: true, unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0};
+            refillAmount: '', confirm: null, dry: false, paused: null, convTotal: 0, live: null, recSec: 0, recLimit: 0, voiceNote: '', stick: true, unseen: 0, slotOpen: false, slotSeen: false, wide: false, peak: 0, sub: null, subBusy: false, subNote: ''};
         this.assistant.open = true;
         this.tab = 'assistant';
         const A = this.assistant;
@@ -645,9 +646,37 @@ Alpine.data('fubStudio', (draftId) => ({
             const g = (await ax().post('/api/fub/drafts/' + this.id + '/grant')).data;
             A.conv = await this.aFetch('/api/v1/conversations', {method: 'POST', body: JSON.stringify({draft_id: this.id, grant: g.grant})});
             A.messages = A.conv.messages || [];
+            A.paused = lastPaused(A.messages);
             A.convTotal = Number(A.conv.conversationTotal || 0);
         }
+        await this.aSubLoad();
     },
+    // Admin wallets only: assistant subscription-engine switch (TEST ONLY; the API 404s it for everyone else)
+    async aSubLoad() {
+        const A = this.assistant;
+        try {
+            const me = await this.aFetch('/api/v1/me');
+            A.sub = me && me.admin === true ? await this.aFetch('/api/v1/admin/subscription') : null;
+        } catch (e) { A.sub = null; }
+    },
+    async aSubSave(patch) {
+        const A = this.assistant;
+        if (!A.sub || A.subBusy) { return; }
+        A.subBusy = true; A.subNote = '';
+        try {
+            A.sub = await this.aFetch('/api/v1/admin/subscription', {method: 'POST', body: JSON.stringify({...A.sub.pref, ...patch})});
+            A.subNote = A.sub.pref.engine === 'subscription' ? 'Saved: your next messages run on the ' + ((subVendor(A.sub) || {}).label || '') + ' subscription.' : 'Saved: back on the API-key engine.';
+        } catch (e) {
+            A.subNote = String(e.message || 'Could not save.').slice(0, 300);
+            await this.aSubLoad();
+        }
+        A.subBusy = false;
+    },
+    aSubLine() { const A = this.assistant; const l = A && A.meta ? A.meta.levels.find((x) => x.key === A.level) : null; return A && A.sub ? subLine(A.sub, A.level, l ? l.name : A.level) : ''; },
+    aSubVendor() { const A = this.assistant; return A ? subVendor(A.sub) : null; },
+    aSubBridgeTitle() { const A = this.assistant; return subBridgeTitle(A && A.sub); },
+    aSubOption(v) { const A = this.assistant; return subVendorOption(v, A && A.sub ? A.sub.dailyCap : 0); },
+    aSubNote() { const A = this.assistant; return subVendorNote(A && A.sub); },
     aLevelBurn(l) { return '\u2248 ' + fmtDust(Math.round(Number(l.indicativeDust || 0))) + ' / message'; },
     // tank gauge: what is left of the last fill (the fill mark is remembered per wallet)
     aSeeTank(balance) {
@@ -709,6 +738,7 @@ Alpine.data('fubStudio', (draftId) => ({
         A.busy = 'Thinking\u2026';
         A.error = '';
         A.dry = false;
+        A.paused = null;
         A.live = {burned: 0, steps: 0};
         A.stick = true; // your own message always scrolls into view
         A.unseen = 0;
@@ -754,8 +784,17 @@ Alpine.data('fubStudio', (draftId) => ({
         if (st === 'refunded') { A.error = 'That request did not work out, so nothing was charged. Please try again.'; }
         if (st === 'failed') { A.error = 'That request stopped part-way. The changes listed in its receipt were saved; you paid only for the tokens used.'; }
         if (st === 'stopped' && rc.stopReason === 'tank') { A.dry = true; } // tank-dry state: Refill, then say "continue"
+        A.paused = lastPaused(A.messages); // work budget: one block done -> "Continue" (same level)
         await this.aTank();
         await this.load();
+    },
+    /** Work budget: send "continue" at the level of the paused message (one click). */
+    async aContinue() {
+        const A = this.assistant;
+        if (!A || !A.paused || A.busy) { return; }
+        if (A.paused.level && A.meta && A.meta.levels.some((l) => l.key === A.paused.level)) { A.level = A.paused.level; }
+        A.input = 'continue';
+        await this.aSend();
     },
     async aPoll(url) {
         const A = this.assistant;
@@ -776,7 +815,7 @@ Alpine.data('fubStudio', (draftId) => ({
             const steps = Number((r.run && r.run.steps) || (r.pending && r.pending.steps) || 0);
             A.live = {burned, steps};
             if (r.tank) { A.tank = {...(A.tank || {}), balance: r.tank.balance}; }
-            A.busy = A_SLOW + ' ' + mmss(s) + ' \u00b7 ' + fmtDust2(burned) + ' burned' + (steps ? ' \u00b7 ' + steps + (steps === 1 ? ' step' : ' steps') : '');
+            A.busy = (r.pending && r.pending.queued ? A_QUEUED : A_SLOW) + ' ' + mmss(s) + ' \u00b7 ' + fmtDust2(burned) + ' burned' + (steps ? ' \u00b7 ' + steps + (steps === 1 ? ' step' : ' steps') : '');
             const n = ((r.run && r.run.actions) || []).filter((a) => a.ok && !A_READS.includes(a.tool)).length;
             if (n !== writes) { // show new layers/items as they land
                 if (writes >= 0) { try { this.setDraft((await ax().get('/api/fub/drafts/' + this.id)).data); } catch (e) { /* next time */ } }
@@ -804,6 +843,7 @@ Alpine.data('fubStudio', (draftId) => ({
     async aTank() {
         const A = this.assistant;
         try { A.tank = await this.aFetch('/api/v1/tank'); } catch (e) { /* keep the last known value */ }
+        if (A.sub) { await this.aSubLoad(); } // admins: fresh runs-today counters + bridge status
     },
     aReceipt(rc) {
         if (!rc) { return ''; }
@@ -812,6 +852,8 @@ Alpine.data('fubStudio', (draftId) => ({
         let t = receiptText(rc, l ? l.name : rc.level);
         const n = (rc.actions || []).filter((a) => a.ok && !A_READS.includes(a.tool)).length;
         if (n) { t += ' \u00b7 ' + n + (n === 1 ? ' change' : ' changes'); }
+        const tag = engineTag(rc);
+        if (tag) { t += ' \u00b7 ' + tag; }
         return t;
     },
     aBurned(rc) { return rc && !['refunded', 'blocked', 'running'].includes(rc.status) ? fmtDust2(rc.charged) + ' burned' : ''; },

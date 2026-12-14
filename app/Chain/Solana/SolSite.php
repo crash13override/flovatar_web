@@ -73,6 +73,12 @@ class SolSite
                 'getDust' => \App\Http\Controllers\Solana\BuilderController::getDustUrl(),
                 'market' => self::marketEnabled() ? '/market' : null,
             ] : null,
+            // Flobit Upgrader (SOLANA_UPGRADER, config/solana_upgrader.php): null = off; the collection page then keeps the
+            // "not on Solana yet" note in the upgrade bar
+            'upgrader' => self::upgraderEnabled() ? [
+                'program' => (string) config('solana_upgrader.program'),
+                'flovatarProgram' => (string) config('solana_upgrader.flovatar_program'),
+            ] : null,
         ];
     }
 
@@ -93,6 +99,11 @@ class SolSite
         $frac = $dec ? rtrim(substr(str_pad($amount, $dec + 1, '0', STR_PAD_LEFT), -$dec), '0') : '';
 
         return number_format((float) $int, 0, '.', ',').($frac !== '' ? '.'.$frac : '').' '.$sym;
+    }
+
+    public static function upgraderEnabled(): bool
+    {
+        return (bool) config('solana_upgrader.enabled') && (string) config('solana_upgrader.program') !== '';
     }
 
     public static function marketEnabled(): bool

@@ -92,7 +92,7 @@ class SiteV2
     public static function loaderPicks(): array
     {
         try {
-            $picks = Cache::remember('home-v2-picks-v1', now()->addMinutes(10), fn () => HomeController::v2Picks());
+            $picks = Cache::remember('home-v2-picks-v2', now()->addMinutes(10), fn () => HomeController::v2Picks());
             $ids = array_values(array_filter(array_map(static fn ($p) => (int) ($p['id'] ?? 0), (array) $picks)));
 
             return array_slice($ids, 0, max(1, (int) config('site_v2.lineup', 12)));

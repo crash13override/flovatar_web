@@ -4,6 +4,31 @@
     display: none;
 }
 
+// Category/layer buttons on the machine's left rail (.part-btn, all builders): the face shows the rarity of the layer
+// selected in that slot, as in v1 (common grey, rare cyan, epic yellow, legendary pink; nothing selected = white).
+// The generic v2 .btn face (CTA yellow) would otherwise paint them all yellow; .btn.part-btn outranks it.
+.site-v2 .btn.part-btn {
+    .inner {
+        background: #fff;
+    }
+
+    &.common .inner {
+        background: var(--v2-common);
+    }
+
+    &.rare .inner {
+        background: var(--v2-rare);
+    }
+
+    &.epic .inner {
+        background: var(--v2-epic);
+    }
+
+    &.legendary .inner {
+        background: var(--v2-legendary);
+    }
+}
+
 // Two-line labels ("Check availability") on the fixed-width machine buttons: let them wrap like the v1 ones did.
 .site-v2 .btns-list .btn.btn-tall .inner {
     white-space: normal;

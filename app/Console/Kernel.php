@@ -36,6 +36,10 @@ class Kernel extends ConsoleKernel
             $schedule->command('flow:process --queue')->everyMinute()->withoutOverlapping();
         }
         $schedule->command('flovatar:refresh-collectible-templates')->hourly();
+        if (config('flovatar.upgraderRevealer')) {
+            // Flobit Upgrader v2: finish upgrades whose owner left the page (outcomes are fixed at commit)
+            $schedule->command('flovatar:reveal-upgrades')->everyMinute()->withoutOverlapping(5)->runInBackground();
+        }
         if (config('crm.enabled')) {
             // Email CRM: start due campaigns, safety breaker, one paced batch per sending campaign (jobs on CRM_QUEUE)
             $schedule->command('crm:tick')->everyMinute()->withoutOverlapping(5)->runInBackground();

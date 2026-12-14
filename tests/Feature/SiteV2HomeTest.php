@@ -38,6 +38,7 @@ class SiteV2HomeTest extends TestCase
                 'islands' => null, 'fub' => null, 'rewind' => null, 'site_v2' => null],
             'site_v2.fotw' => [3980, 629, 4927],
             'site_v2.community' => [1100, 629, 91],
+            'site_v2.legends' => [],
         ]);
         DB::purge();
         $this->withoutMiddleware(ThrottleRequestsPerRoute::class);
@@ -126,7 +127,7 @@ class SiteV2HomeTest extends TestCase
         $this->assertSame([0, 1, 2], $data['rail'], 'the line-up = the Flovatars of the Week');
 
         $first = $data['items'][0];
-        $this->assertSame(['id', 'name', 'named', 'owner', 'fotw', 'svg', 'thumb'], array_keys($first), 'public fields only');
+        $this->assertSame(['id', 'name', 'named', 'owner', 'fotw', 'legend', 'tag', 'svg', 'thumb'], array_keys($first), 'public fields only');
         $this->assertSame('Penny <b>Tar</b>', $first['name']);
         $this->assertSame('0x5f66…', $first['owner'], 'short owner address');
         $this->assertSame('/api/image/nobg/3980', $first['svg']);
@@ -152,6 +153,10 @@ class SiteV2HomeTest extends TestCase
         $this->assertStringNotContainsString('16 Dec', file_get_contents(resource_path('views/partials/v2/home-series.blade.php')), 'no hard-coded premiere date');
         $html = $this->get('/')->assertOk()->getContent();
         $this->assertStringContainsString('<p class="hv-series__date"><small>A Dust Odyssey</small>Season 1</p>', $html);
+        // the frame = the official trailer (Luca, 14 Dec 2026)
+        $this->assertStringContainsString('href="https://youtu.be/t6_TK5gPuJU"', $html);
+        $this->assertStringContainsString('src="/images/ado/trailer-poster.jpg"', $html);
+        $this->assertStringContainsString('<b>Trailer</b>', $html);
         $this->assertDoesNotMatchRegularExpression('#hv-series__date.{0,80}(premiere|\d{1,2} Dec)#i', $html);
 
         config(['site_v2.series_kicker' => 'Episode 1 · Part 1', 'site_v2.series_headline' => 'Out <now>']);
@@ -190,6 +195,38 @@ class SiteV2HomeTest extends TestCase
         $this->assertStringContainsString('id="hv-billTag">Community pick<', $block);
         $this->assertStringContainsString('--hv-slots: 11', $block);
         $this->assertStringNotContainsString('hv-tile__star', $block);
+    }
+
+    public function test_discord_legends_lead_the_line_up_and_the_wall_with_their_discord_name(): void
+    {
+        // Luca, 14 Dec 2026: the most present Discord members while he was away, first on the stage and on the wall
+        $this->flovatars([[3980, 'Lumen', '0x1111111111111111'], [629, null, '0x2222222222222222'], [4927, null, '0x3333333333333333'],
+            [1100, null, '0x4444444444444444'], [91, null, '0x5555555555555555'], [481, 'Cavs', '0xd2fce0c215c73c39'], [5629, null, '0x55334d046a09f2c1']]);
+        config(['site_v2.legends' => [481 => 'CAVSTHEBLOCKFAN2016', 5629 => 'throop', 777 => 'missing'], 'site_v2.fotw' => [3980, 629, 4927, 481]]);
+        $this->v2();
+
+        $picks = HomeController::v2Picks();
+        $this->assertSame([481, 5629, 3980, 629, 4927, 1100, 91], array_slice(array_column($picks, 'id'), 0, 7), 'legends first (missing id skipped), then FOTW, then community');
+        $this->assertSame(['@CAVSTHEBLOCKFAN2016', 'Discord legend', true], [$picks[0]['owner'], $picks[0]['tag'], $picks[0]['fotw']], 'a legend that was a FOTW keeps its star, tagged legend');
+        $this->assertFalse($picks[1]['fotw']);
+        $this->assertSame(['0x1111…', 'Flovatar of the Week', null], [$picks[2]['owner'], $picks[2]['tag'], $picks[2]['legend']]);
+        $this->assertSame([0, 1, 2, 3, 4], HomeController::v2Lineup($picks), 'line-up = legends, then the Flovatars of the Week');
+
+        $block = $this->block($this->get('/')->assertOk()->getContent());
+        $this->assertStringContainsString('id="hv-billTag">Discord legend<', $block);
+        $this->assertStringContainsString('<b id="hv-billOwner">@CAVSTHEBLOCKFAN2016</b>', $block);
+        $this->assertSame(2, substr_count($block, 'class="hv-tile__legend"'));
+    }
+
+    public function test_legends_env_format(): void
+    {
+        putenv('SITE_V2_LEGENDS=481:CAVSTHEBLOCKFAN2016, 5629:throop,bad,0:x,12:');
+        try {
+            $cfg = require base_path('config/site_v2.php');
+        } finally {
+            putenv('SITE_V2_LEGENDS');
+        }
+        $this->assertSame([481 => 'CAVSTHEBLOCKFAN2016', 5629 => 'throop'], $cfg['legends']);
     }
 
     public function test_an_empty_database_still_renders(): void

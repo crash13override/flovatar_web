@@ -213,7 +213,7 @@
                             <option value="flobit" x-text="'Flobits ('+flobitCountTotal()+')'"></option>
                             <option value="terrakit" x-text="'Terrakits ('+terrakitCountTotal()+')'"></option>
                             <option value="pack" x-text="'Packs ('+packCountTotal()+')'"></option>
-@if(! \App\Support\CollectionCards::isSolana())
+@if(! \App\Support\CollectionCards::isSolana() && config('flovatar.collectionSportvatarTab'))
                             <option value="sportvatar" x-text="'Sportvatar'"></option>
 @endif
 @if(\App\Support\Islands::enabled() || \App\Support\CollectionCards::isSolana())
@@ -231,7 +231,7 @@
                             <li x-bind:class="activeTab == 'flobit' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'flobit'">Flobits  <span class="count" x-text="flobitCountTotal()"></span></button></li>
                             <li x-bind:class="activeTab == 'terrakit' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'terrakit'">Terrakits  <span class="count" x-text="terrakitCountTotal()"></span></button></li>
                             <li x-bind:class="activeTab == 'pack' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'pack'">Packs  <span class="count" x-text="packCountTotal()"></span></button></li>
-@if(! \App\Support\CollectionCards::isSolana())
+@if(! \App\Support\CollectionCards::isSolana() && config('flovatar.collectionSportvatarTab'))
                             <li x-bind:class="activeTab == 'sportvatar' ? 'active' : ''"  x-show="loggedIn()"><button @click.prevent.stop="activeTab = 'sportvatar'">Sportvatars </button></li>
 @endif
 @if(\App\Support\Islands::enabled() && ! \App\Support\CollectionCards::isSolana())
@@ -268,13 +268,26 @@
                     </div>
 
                     <div class="info">
-                        <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
+                        <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10 || !flowUpg.enabled"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
                         <a href="#" class="help" x-show="false"><span class="icon-help"></span></a>
 @if(\App\Support\CollectionCards::isSolana())
-                        <p class="sol-coll-note" data-sol-collection="upgrade-note">Flobit upgrades are not on Solana yet.</p>
+                        <p class="sol-coll-note" data-sol-collection="upgrade-note" x-text="solUpgNote()">Flobit upgrades are not on Solana yet.</p>
+                        <p class="sol-coll-note" data-sol-collection="upgrade-pending" x-show="solUpg.pending.length && !showUpgradeFlobitModal" x-cloak>
+                            <span x-text="solUpg.pending.length == 1 ? 'You have an upgrade waiting to be revealed.' : 'You have ' + solUpg.pending.length + ' upgrades waiting to be revealed.'"></span>
+                            <button type="button" class="btn btn-sm btn-pink" @click.prevent.stop="solUpgResume()"><span class="inner">Reveal</span></button>
+                        </p>
 @endif
                     </div>
                 </div>
+@unless(\App\Support\CollectionCards::isSolana())
+                <div class="flow-upg-notes" data-flow-upgrader="notes" x-show="activeTab == 'flobit' && ((flowUpg.pending.length && !showUpgradeFlobitModal) || !flowUpg.enabled)" x-cloak>
+                    <p class="flow-upg-note" data-flow-upgrader="pending" x-show="flowUpg.pending.length && !showUpgradeFlobitModal">
+                        <span x-text="flowUpg.pending.length == 1 ? 'You have an upgrade waiting to be revealed.' : 'You have ' + flowUpg.pending.length + ' upgrades waiting to be revealed.'"></span>
+                        <button type="button" class="btn btn-pink" @click.prevent.stop="flowUpgResume()"><span class="inner">Reveal</span></button>
+                    </p>
+                    <p class="flow-upg-note" data-flow-upgrader="paused" x-show="!flowUpg.enabled">Flobit upgrades are paused right now.</p>
+                </div>
+@endunless
                 @endif
 
                 <div x-show="activeTab == 'flovatar'" data-grid="flovatar">
@@ -522,6 +535,7 @@
                 @include('sol-site.partials.collection-islands-funs')
 @endif
 
+@if(config('flovatar.collectionSportvatarTab'))
                 <div x-show="activeTab == 'sportvatar'" x-show="loggedIn()">
                     <div class="flovatar-card-list">
 
@@ -534,6 +548,7 @@
                         </div>
                     </div>
                 </div>
+@endif
 
 
             </div>
@@ -619,14 +634,32 @@
             <div class="modal-content">
                 <div class="modal-inner">
                     <div class="msg-box" x-show="showUpgradeFlobitModalComplete">
-                        <h2>Flobits Upgraded</h2>
-                        <p class="text-lg">
+                        <h2 x-text="flowUpg.state == 'done' ? 'Flobit upgraded!' : (flowUpg.state == 'refunded' ? 'Upgrade refunded' : (flowUpg.state ? 'Step 2 of 2: reveal' : 'Flobits Upgraded'))">Flobits Upgraded</h2>
+                        <p class="text-lg" x-show="!flowUpg.state">
                             Congratulations! <br>
                             You successfully upgraded 10 Flobits to 1 of a higher rarity tier. <br>
                             Now check in your Inbox to see what you received!
                         </p>
+                        <div class="flow-upgrade-steps" data-flow-upgrader="steps" x-show="flowUpg.state" x-cloak>
+                            <p class="text-lg" x-show="flowUpg.state == 'revealing'">Your 10 Flobits and 20Ð are committed. Revealing your new Flobit&hellip;</p>
+                            <p x-show="flowUpg.state == 'revealing' || flowUpg.state == 'ready'" x-text="flowUpg.request ? 'Upgrade #' + flowUpg.request.requestId + ' (' + flowUpg.request.inputRarity + ' → ' + flowUpg.request.outputRarity + ')' : ''"></p>
+                            <div class="flow-upgrade-spinner" x-show="flowUpg.state == 'revealing'"><span class="icon-upgrade"></span></div>
+                            <p class="text-lg" x-show="flowUpg.state == 'ready'">Your new Flobit is ready to be revealed. The result was fixed when you committed: revealing only shows it. You can also close this window and reveal it later from this page.</p>
+                            <button type="button" x-show="flowUpg.state == 'ready'" @click.prevent.stop="flowUpgReveal()" class="btn btn-pink btn-md"><span class="inner">Reveal my Flobit</span></button>
+                            <template x-if="flowUpg.state == 'done' && flowUpg.result">
+                                <div class="flovatar-card-list">
+                                    <a class="card" x-bind:class="flowUpg.result.rarity" x-bind:href="'/components/' + flowUpg.result.id">
+                                        <div class="img-hold builder-component-thumb" x-show="flowUpg.result.templateId"><img x-bind:src="'/api/image/template/' + flowUpg.result.templateId" alt=""></div>
+                                        <strong x-text="flowUpg.result.name"></strong>
+                                        <span x-text="flowUpg.result.rarity + ' · #' + flowUpg.result.id"></span>
+                                    </a>
+                                </div>
+                            </template>
+                            <p class="text-lg" x-show="flowUpg.state == 'done'">It is waiting in your Inbox: claim it from there.</p>
+                            <p class="text-lg" x-show="flowUpg.state == 'refunded'">The pool for this rarity ran out, so your 10 Flobits and 20Ð went back to your Inbox.</p>
+                        </div>
                         <div class="btn-hold">
-                            <button @click.prevent.stop="showUpgradeFlobitModal = false; showUpgradeFlobitModalComplete = false;" class="btn btn-pink btn-md"><span class="inner">Close</span></button>
+                            <button @click.prevent.stop="flowUpgClose()" class="btn btn-pink btn-md"><span class="inner">Close</span></button>
                         </div>
                     </div>
 
@@ -645,6 +678,26 @@
                         </div>
 
                         <button @click.prevent.stop="upgradeFlobits" x-show="!upgradeFlobitsStarted" class="btn btn-pink btn-md"><span class="inner">Burn 10 Flobits + 20Ð to Upgrade</span></button>
+@if(\App\Support\CollectionCards::isSolana())
+                        {{-- Solana: 2 steps (commit → oracle → reveal), resources/js/sol-collection/index.js solUpg* --}}
+                        <div class="sol-upgrade-steps" data-sol-collection="upgrade-steps" x-show="solUpg.state" x-cloak>
+                            <p class="text-lg" x-text="solUpg.text"></p>
+                            <p x-show="solUpg.sig"><a x-bind:href="solExplorer(solUpg.sig)" target="_blank" rel="noopener">Burn transaction</a></p>
+                            <div class="sol-upgrade-spinner" x-show="solUpg.state == 'revealing'"><span class="icon-upgrade"></span></div>
+                            <button type="button" x-show="solUpg.state == 'ready'" @click.prevent.stop="solUpgReveal()" class="btn btn-pink btn-md"><span class="inner">Reveal my Flobit</span></button>
+                            <button type="button" x-show="solUpg.state == 'slow'" @click.prevent.stop="solUpgWait(solUpg.request)" class="btn btn-pink btn-md"><span class="inner">Check again</span></button>
+                            <div class="flovatar-card-list" x-show="solUpg.state == 'done' && solUpg.result">
+                                <template x-if="solUpg.result">
+                                    <a class="card" x-bind:class="solUpg.result.rarity" x-bind:href="'/components/' + solUpg.result.id">
+                                        <div class="img-hold builder-component-thumb"><img x-bind:src="solUpg.result.image" alt=""></div>
+                                        <strong x-text="solUpg.result.name"></strong>
+                                        <span x-text="solUpg.result.rarity + ' · #' + solUpg.result.id"></span>
+                                    </a>
+                                </template>
+                            </div>
+                            <button type="button" x-show="solUpg.state == 'done' || solUpg.state == 'slow'" @click.prevent.stop="solUpgClose()" class="btn btn-pink btn-md"><span class="inner">Close</span></button>
+                        </div>
+@endif
                     </div>
                 </div>
             </div>

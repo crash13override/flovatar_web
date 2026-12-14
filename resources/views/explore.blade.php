@@ -235,7 +235,7 @@
                                 <img src="/images/feature-bg-swirl-dark.svg" width="504" alt="" class="rotating">
                             </div>
                             <div class="wrap">
-                                <a href="https://discord.com/invite/flovatar" target="_blank"><img src="/images/explore/explore-img13.png" width="419" alt=""></a>
+                                <a href="{{ config('flovatar.discordUrl') }}" target="_blank"><img src="/images/explore/explore-img13.png" width="419" alt=""></a>
                             </div>
                         </div>
                     </div>
@@ -247,7 +247,7 @@
                                 <a href="https://twitter.com/flovatar" target="_blank" class="icon-twitter"></a>
                             </li>
                             <li>
-                                <a href="https://discord.com/invite/flovatar" target="_blank" class="icon-discord"></a>
+                                <a href="{{ config('flovatar.discordUrl') }}" target="_blank" class="icon-discord"></a>
                             </li>
                             <li>
                                 <a href="https://www.instagram.com/flovatar_nft/" target="_blank" class="icon-instagram"></a>

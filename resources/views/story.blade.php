@@ -32,8 +32,9 @@
 
         <div class="video-wrap trailer">
             <div class="container">
-                <a href="#" class="video play-video" data-video="https://www.youtube.com/watch?v=M1X8Q4oywVo">
-                    <img src="/images/story/story-poster.png" alt="" class="video-cover">
+                {{-- the animated series' official trailer (Luca, 14 Dec 2026); the illustrated podcast episodes follow below --}}
+                <a href="#" class="video play-video" data-video="https://www.youtube.com/watch?v=t6_TK5gPuJU">
+                    <img src="/images/ado/trailer-poster.jpg" alt="A Dust Odyssey, the animated series: official trailer" class="video-cover">
                 </a>
                 <div class="icon-play">
                     <img src="/images/icon-play.svg" alt="">

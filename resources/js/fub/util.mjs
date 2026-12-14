@@ -185,9 +185,30 @@ export function receiptText(rc, levelName) {
     if (tok) { parts.push(tok.toLocaleString('en-US') + ' tokens (' + Number(t.input || 0).toLocaleString('en-US') + ' in, ' + Number(t.output || 0).toLocaleString('en-US') + ' out' + (t.cached ? ', ' + Number(t.cached).toLocaleString('en-US') + ' cached' : '') + ')'); }
     if (rc.status === 'failed') { parts.push('stopped part-way'); }
     if (rc.status === 'stopped') { parts.push(rc.stopReason === 'time' ? 'stopped at the time limit' : 'tank ran dry'); }
+    if (rc.stopReason === 'budget') { parts.push('paused, more to do'); }
     if (rc.seconds) { parts.push(Math.round(rc.seconds) + ' s'); }
     if (rc.balanceAfter !== undefined) { parts.push('tank ' + fmtDust2(rc.balanceAfter)); }
     return 'Receipt #' + rc.run + ': ' + parts.join(' \u00b7 ');
+}
+
+/**
+ * Work budget (Luca 2026-12-13): a message that did one block of a bigger request ends with stopReason "budget" and
+ * the plan left. -> {level, remaining, line} for the "Continue" notice, or null.
+ */
+export function pausedState(rc) {
+    if (!rc || rc.stopReason !== 'budget' || !['done', 'stopped'].includes(rc.status)) { return null; }
+    const remaining = Array.isArray(rc.remaining) ? rc.remaining.filter((s) => typeof s === 'string' && s.trim()).slice(0, 12) : [];
+    return {level: rc.level || '', remaining, line: 'Paused to keep it short: say \u201ccontinue\u201d for the next part.'};
+}
+
+/** The paused state of a conversation = that of its LAST assistant message (null when it finished or moved on). */
+export function lastPaused(messages) {
+    const list = Array.isArray(messages) ? messages : [];
+    for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i] && list[i].role === 'assistant') { return pausedState(list[i].receipt); }
+        if (list[i] && list[i].role === 'user') { return null; }
+    }
+    return null;
 }
 
 /** Short amount for a small button: Đ1K, Đ10K, Đ1.5K, Đ1M (whole amounts below 1,000 as they are). */
@@ -207,6 +228,7 @@ export function receiptShort(rc) {
     if (rc.status === 'blocked') { parts.push('not run, nothing charged'); }
     if (rc.status === 'failed') { parts.push('stopped part-way'); }
     if (rc.status === 'stopped') { parts.push(rc.stopReason === 'time' ? 'stopped at the time limit' : 'tank ran dry'); }
+    if (rc.stopReason === 'budget') { parts.push('paused, more to do'); }
     if (rc.steps) { parts.push(rc.steps + (rc.steps === 1 ? ' step' : ' steps')); }
     if (rc.seconds) { parts.push(Math.round(rc.seconds) + ' s'); }
     return parts.join(' \u00b7 ');
@@ -298,4 +320,49 @@ export function fmtPct(v) {
     const n = Number(v);
     if (!Number.isFinite(n)) { return '\u2014'; }
     return (n < 10 ? n.toFixed(2) : n.toFixed(1)) + '%';
+}
+
+// --- assistant subscription engine (TEST ONLY, admin wallets only; see the assistant repo docs/SUBSCRIPTIONS.md) ---
+
+/** The vendor entry currently chosen in the admin switch state (GET /api/v1/admin/subscription). */
+export function subVendor(sub) {
+    return sub && Array.isArray(sub.vendors) ? sub.vendors.find((v) => v.key === (sub.pref || {}).vendor) || null : null;
+}
+
+/** "Claude · CLI · Sip → claude-haiku-5-5 (effort default)" for the chosen vendor + level. */
+export function subLine(sub, levelKey, levelName) {
+    const v = subVendor(sub);
+    if (!v) { return ''; }
+    const m = (v.levels || {})[levelKey];
+    if (!m) { return ''; }
+    const mode = ((sub.pref || {}).mode || 'cli').toUpperCase();
+    const model = mode === 'DIRECT' && m.directModel ? m.directModel : m.model;
+    return v.label + ' \u00b7 ' + mode + ' \u00b7 ' + (levelName || levelKey) + ' \u2192 ' + model + ' (effort ' + (m.effort || 'default') + ')';
+}
+
+/** Status dot title: "subscription bridge online (host)" / "subscription bridge offline" (bridge = Mac mini or server). */
+export function subBridgeTitle(sub) {
+    const b = (sub && sub.bridge) || {};
+    if (!b.online) { return 'subscription bridge offline'; }
+    const hosts = Array.isArray(b.bridges) ? b.bridges.filter((x) => x.online).map((x) => x.host || x.id) : (b.host ? [b.host] : []);
+    return 'subscription bridge online' + (hosts.length ? ' (' + hosts.join(', ') + ')' : '');
+}
+
+/** Vendor option label; a vendor the connected bridge can't run yet says why ("Claude \u2014 not logged in on X"). */
+export function subVendorOption(v, cap) {
+    return v.label + (v.ready === false ? ' \u2014 ' + (v.status || 'not ready') : '') + ' (' + v.runsToday + '/' + cap + ' today)';
+}
+
+/** Why the chosen vendor can't run although a bridge is connected (e.g. its CLI is not logged in there), else ''. */
+export function subVendorNote(sub) {
+    const v = subVendor(sub);
+    if (!sub || !sub.available || !sub.bridge || !sub.bridge.online || !v || v.ready !== false) { return ''; }
+    return v.label + ' can\u2019t run right now: ' + (v.status || 'not ready') + '. Messages on \u201cSubscription\u201d are refused and nothing is charged.';
+}
+
+/** Engine tag of a receipt (only subscription runs carry one; only admins can have those). */
+export function engineTag(rc) {
+    const e = rc && rc.engine;
+    if (!e || e.kind !== 'subscription') { return ''; }
+    return 'subscription: ' + e.vendor + ' ' + String(e.mode || '').toUpperCase() + ' \u00b7 ' + e.model + (e.effort ? ' ' + e.effort : '') + (e.charge === 'free' ? ' \u00b7 free' : '');
 }
