@@ -6,7 +6,6 @@ Alpine.data('flobotData', (address, templates, flobotSales, flobotSaleOffer) => 
     flobotSales: flobotSales,
     flobotSaleOffer: flobotSaleOffer,
     isLoading: true,
-    fromIndex: false, // shown from our index (e.g. on Flow EVM): read-only
     flobot: null,
     sale: null,
     components: null,
@@ -54,8 +53,7 @@ Alpine.data('flobotData', (address, templates, flobotSales, flobotSaleOffer) => 
         }
         return '/builder/flobot#combination='+this.combination()+extraParams;
     },
-    loadFlobot(flobot, fromIndex){
-        this.fromIndex = !!fromIndex;
+    loadFlobot(flobot){
         this.flobot = flobot;
         this.isLoading = false;
         if(this.flobot && this.creatorAddress()){
@@ -97,9 +95,6 @@ Alpine.data('flobotData', (address, templates, flobotSales, flobotSaleOffer) => 
         return !this.isSale();
     },
     isOwned(){
-        if(this.fromIndex){
-            return false;
-        }
         if(this.user && this.address){
             return this.user.addr == this.address;
         }

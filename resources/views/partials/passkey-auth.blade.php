@@ -3,7 +3,7 @@
     Static-safe: no user data here; state comes from resources/js/passkey.js (Alpine component passkeyAuth).
 --}}
 <div x-data="passkeyAuth"
-     @open-signin.window="openSignin($event.detail)"
+     @open-signin.window="openSignin()"
      @open-passkey-account.window="openAccount()"
      @passkey-confirm.window="showConfirm($event.detail)"
      @passkey-confirm-close.window="confirmOpen = false"
@@ -20,16 +20,6 @@
                     <div x-show="step === 'choice'">
                         <div class="heading"><h2>Sign in</h2></div>
                         <ul class="btn-list">
-@if(\App\Support\SolanaPointers::enabled())
-                            <li>
-                                <a href="{{ \App\Support\SolanaPointers::signupUrl() }}" class="btn-grad btn-grad-orange" data-signin="solana">
-                                    <span class="ico-wrap passkey-ico" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9"/><circle cx="18" cy="13" r="2.5"/><path d="M18 15.5V22l1.5-1.2L18 19.5l1.5-1.2"/></svg>
-                                    </span>
-                                    <span class="lbl">Sign up on the Solana side<small>Email + Face ID · no wallet needed</small></span>
-                                </a>
-                            </li>
-@else
                             <li>
                                 <button type="button" @click.prevent.stop="step = 'passkey'; error = ''" class="btn-grad btn-grad-orange" data-signin="passkey">
                                     <span class="ico-wrap passkey-ico" aria-hidden="true">
@@ -38,7 +28,6 @@
                                     <span class="lbl">Email + passkey<small>No wallet needed · Face ID / fingerprint</small></span>
                                 </button>
                             </li>
-@endif
                             <li>
                                 <button type="button" @click.prevent.stop="useWallet()" class="btn-grad btn-grad-blue" data-signin="wallet">
                                     <span class="ico-wrap"><img src="/images/icon-flow.svg" width="56" alt=""></span>
@@ -46,11 +35,7 @@
                                 </button>
                             </li>
                         </ul>
-@if(\App\Support\SolanaPointers::enabled())
-                        <p class="passkey-note">New here? Sign up on the Solana side: email + Face ID, no wallet needed.</p>
-@else
                         <p class="passkey-note">New to Flow? Pick <b>Email + passkey</b>: we create a Flow account secured by your device, and we pay the network fees.</p>
-@endif
                     </div>
 
                     <div x-show="step === 'passkey'">
@@ -58,16 +43,14 @@
                         <template x-if="!supported">
                             <p class="passkey-error">This browser does not support passkeys. Try a recent Safari, Chrome, Edge or Firefox, or sign in with a wallet.</p>
                         </template>
-                        {{-- One button (Luca, 2 Dec 2026): "Login / Sign up" -> POST /passkey/email/check (rate-limited per IP) ->
-                             account exists: passkey prompt; new: the code field appears and the email is sent in the background. --}}
-                        <form class="passkey-form" novalidate @submit.prevent.stop="submitEmail()">
-                            <h3 class="passkey-form-title" x-text="existingEmail ? 'Welcome back' : (codeSentTo ? 'New here? Create your account' : 'Log in or sign up')">Log in or sign up</h3>
+                        <form class="passkey-form" novalidate @submit.prevent.stop="signUp()">
+                            <h3 class="passkey-form-title">New here? Create your account</h3>
                             <label for="passkey-email">Your email <span class="req">required</span></label>
                             <input id="passkey-email" x-ref="passkeyEmail" type="email" inputmode="email" required maxlength="190" x-model.trim="email" autocomplete="email" placeholder="you@example.com" :disabled="busy || !!codeSentTo"
                                    :class="{ 'is-invalid': emailError }" :aria-invalid="emailError ? 'true' : 'false'" aria-describedby="passkey-email-help passkey-email-error"
-                                   @input="emailError = ''; existingEmail = false">
+                                   @input="emailError = ''" @blur="email && !codeSentTo && validateEmail()">
                             <p id="passkey-email-error" class="passkey-field-error" x-show="emailError" x-text="emailError" role="alert"></p>
-                            <p id="passkey-email-help" class="passkey-field-help" x-show="!codeSentTo && !existingEmail">Have an account? We open your passkey. New here? We send you a 6-digit code to confirm your email (used for account updates and recovery, never shown publicly).</p>
+                            <p id="passkey-email-help" class="passkey-field-help" x-show="!codeSentTo">We send you a 6-digit code to confirm it. We use it for important account updates and to help you recover your account. It is never shown publicly.</p>
                             <template x-if="codeSentTo && !existingEmail">
                                 <div class="passkey-code">
                                     <label for="passkey-code">6-digit code from the email</label>
@@ -78,15 +61,14 @@
                                     </p>
                                 </div>
                             </template>
-                            <button type="submit" class="btn btn-pink" :disabled="busy" data-passkey="signup" x-show="!existingEmail"><span class="inner" x-text="codeSentTo ? 'Confirm & create passkey' : 'Login / Sign up'">Login / Sign up</span></button>
+                            <button type="submit" class="btn btn-pink" :disabled="busy" data-passkey="signup" x-show="!existingEmail"><span class="inner" x-text="codeSentTo ? 'Confirm & create passkey' : 'Send me a code'">Send me a code</span></button>
+                            <p class="passkey-info" x-show="existingEmail">You already have an account with this email: use <b>Sign in with my passkey</b> below. <a href="#" @click.prevent.stop="changeEmail()">Use another email</a></p>
                         </form>
-                        <div class="passkey-existing" x-show="existingEmail" data-passkey="existing">
-                            <p class="passkey-info">You already have a Flovatar account with this email. <a href="#" @click.prevent.stop="changeEmail()">Use another email</a></p>
-                            <button type="button" class="btn btn-pink" @click.prevent.stop="signIn()" :disabled="busy" data-passkey="signin"><span class="inner">Sign in with my passkey</span></button>
-                            <p class="passkey-note">Your passkey from another device works too: choose "phone or tablet" in the prompt and scan the QR code.</p>
-                        </div>
                         <p class="passkey-info" x-show="info" x-text="info"></p>
                         <p class="passkey-error" x-show="error" x-text="error"></p>
+                        <div class="passkey-or"><span>already have an account?</span></div>
+                        <button type="button" class="btn" @click.prevent.stop="signIn()" :disabled="busy" data-passkey="signin"><span class="inner">Sign in with my passkey</span></button>
+                        <p class="passkey-note">Your passkey from another device works too: choose "phone or tablet" in the prompt and scan the QR code.</p>
                         <p><a href="#" class="passkey-back" @click.prevent.stop="step = 'choice'; error = ''" x-show="!busy">&larr; Back</a></p>
                     </div>
                 </div>
@@ -132,10 +114,13 @@
                                 <dd><span x-text="fmt(account.flow_balance, 4)"></span> FLOW · <span x-text="fmt(dust)"></span> ĐUST</dd>
                             </dl>
 
+@if(\App\Support\DustQuests::enabled())
+                            @include('partials.quests-widget')
+@endif
                             <template x-if="!account.email_verified">
                                 <div class="passkey-verify" data-passkey="verify-email">
                                     <h3>Verify your email</h3>
-                                    <p class="passkey-note" x-text="account.recovered ? 'We restored your account from the blockchain. Confirm your email so we can reach you.' : 'Confirm your email with a 6-digit code: it keeps your account recoverable.'"></p>
+                                    <p class="passkey-note" x-text="account.recovered ? 'We restored your account from the blockchain. Confirm your email so we can reach you and you can join ĐUST quests.' : 'Confirm your email with a 6-digit code: it keeps your account recoverable and is needed for ĐUST quests.'"></p>
                                     <form class="passkey-form" novalidate @submit.prevent.stop="verifySentTo ? confirmVerifyCode() : sendVerifyCode()">
                                         <input type="email" inputmode="email" maxlength="190" autocomplete="email" x-model.trim="verifyEmail" placeholder="you@example.com" :disabled="busy || !!verifySentTo" aria-label="Your email" data-passkey="verify-email-input">
                                         <template x-if="verifySentTo">

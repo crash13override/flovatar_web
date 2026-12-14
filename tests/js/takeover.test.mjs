@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {burstFrames, cornerBox, cornerOrder, effectOnly, flovanTime, formatCountdown, formatFt, MASK_DEFAULTS, maskDuration, maskPlan, MIN_FRAME_MS, nextBurstDelay, nextMaskDelay, QUIET_SEGMENTS, quietPath, safeHref, stripParts} from '../../resources/js/standalone/takeover-core.mjs';
+import {burstFrames, flovanTime, formatCountdown, formatFt, MIN_FRAME_MS, nextBurstDelay, safeHref} from '../../resources/js/standalone/takeover-core.mjs';
 import {composeLayout, withSize} from '../../resources/js/standalone/pfp-core.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -45,81 +45,6 @@ test('glitch bursts: every frame >= 340 ms (<= 3 changes / s, WCAG 2.3.1), at mo
     }
     assert.ok(nextBurstDelay(1, 2, () => 0) >= 8, 'bursts never closer than 8 s');
     assert.equal(nextBurstDelay(25, 70, () => 1), 70);
-});
-
-test('strip parts: signature as sent, FT stamps only when ft === true (default off)', () => {
-    const base = { from: '2026-12-10T17:00:00Z', signature: 'SIG', labels: { next: 'next', now: 'flovan time' } };
-    // default: no ft key → signature without FT, no clock at all (no next target)
-    let p = stripParts(base);
-    assert.deepEqual(p, { sig: 'SIG', sigFt: null, clock: null });
-    for (const junk of [false, 'true', 1, null, undefined]) assert.equal(stripParts({ ...base, ft: junk }).sigFt, null);
-    // ft on → FT next to the signature + the live FT clock
-    p = stripParts({ ...base, ft: true }, new Date('2026-12-10T18:00:00Z'));
-    assert.equal(p.sigFt, 'FT ' + formatFt(new Date('2026-12-10T17:00:00Z')));
-    assert.deepEqual(p.clock, { label: 'flovan time', ft: 'FT ' + formatFt(new Date('2026-12-10T18:00:00Z')), countdown: false, live: true });
-    // next target: countdown always, target FT only with ft on
-    const nx = { ...base, next: { at: '2026-12-12T17:00:00Z', label: 'two' } };
-    assert.deepEqual(stripParts(nx).clock, { label: 'next · two', ft: null, countdown: true });
-    assert.equal(stripParts({ ...nx, ft: true }).clock.ft, 'FT ' + formatFt(new Date('2026-12-12T17:00:00Z')));
-    // no signature → nothing in the signature row
-    assert.deepEqual(stripParts({ ...base, signature: null, ft: true }).sig, null);
-    assert.equal(stripParts({ ...base, signature: null, ft: true }).sigFt, null);
-});
-
-test('effect-only phases: explicit strip flag wins; no title/lines/link = effect only (works with an older server)', () => {
-    assert.equal(effectOnly(null), false);
-    assert.equal(effectOnly({ strip: false, title: 'T', lines: ['x'] }), true);
-    assert.equal(effectOnly({ strip: true }), false);
-    // older server (no `strip` key): derived from the content
-    assert.equal(effectOnly({ title: null, lines: [], link: null, signature: null }), true);
-    assert.equal(effectOnly({ title: null, lines: [], link: null, signature: 'SIG' }), true, 'a lone signature never makes a strip');
-    assert.equal(effectOnly({ title: 'T', lines: [] }), false);
-    assert.equal(effectOnly({ title: null, lines: ['x'] }), false);
-    assert.equal(effectOnly({ title: null, lines: [], link: { url: '/x' } }), false);
-});
-
-test('mask flash: rare, short, small; off without glyph / with mask null|false / on strip phases', () => {
-    const fxo = { strip: false, glyph: '/api/v2/takeover/asset/m.svg?v=1' };
-    assert.deepEqual(maskPlan(fxo), { ...MASK_DEFAULTS });
-    assert.deepEqual(MASK_DEFAULTS, { min: 40, max: 90, msMin: 150, msMax: 300, size: 40 });
-    assert.equal(maskPlan({ ...fxo, glyph: null }), null);
-    assert.equal(maskPlan({ ...fxo, mask: null }), null);
-    assert.equal(maskPlan({ ...fxo, mask: false }), null);
-    assert.equal(maskPlan({ ...fxo, strip: true, title: 'T' }), null);
-    // clamps: ≥ 20 s apart, 80–400 ms, 24–64 px
-    assert.deepEqual(maskPlan({ ...fxo, mask: { min: 1, max: 0, msMin: 1, msMax: 9999, size: 500 } }), { min: 20, max: 20, msMin: 80, msMax: 400, size: 64 });
-    assert.deepEqual(maskPlan({ ...fxo, mask: { min: 'x', size: 2 } }), { ...MASK_DEFAULTS, size: 24 });
-    const p = maskPlan(fxo);
-    for (let i = 0; i < 500; i++) {
-        const d = nextMaskDelay(p);
-        assert.ok(d >= 40 && d <= 90);
-        const ms = maskDuration(p);
-        assert.ok(ms >= 150 && ms <= 300);
-    }
-    assert.equal(nextMaskDelay(p, () => 0), 40);
-    assert.equal(maskDuration(p, () => 1), 300);
-});
-
-test('mask spot: four corners in random order, inside the viewport, below the nav and above the env banner', () => {
-    for (let i = 0; i < 50; i++) assert.deepEqual([...cornerOrder()].sort(), ['bl', 'br', 'tl', 'tr']);
-    assert.deepEqual(cornerOrder(() => 0.99), ['tl', 'tr', 'bl', 'br']);
-    const o = { inset: 18, topBar: 72, bottomBar: 28 };
-    assert.deepEqual(cornerBox('tl', 40, 1440, 900, o), { left: 18, top: 90 });
-    assert.deepEqual(cornerBox('tr', 40, 1440, 900, o), { left: 1382, top: 90 });
-    assert.deepEqual(cornerBox('bl', 40, 1440, 900, o), { left: 18, top: 814 });
-    assert.deepEqual(cornerBox('br', 40, 390, 844, { inset: 18 }), { left: 332, top: 786 });
-    assert.equal(cornerBox('tl', 40, 50, 900, o), null, 'too narrow');
-    assert.equal(cornerBox('tl', 40, 1440, 120, o), null, 'no room under the nav');
-});
-
-test('quiet pages: wallet / transaction / sign-in flows get no effect at all', () => {
-    for (const p of ['/builder', '/builder/flobot', '/flobot/builder', '/pack', '/pack/buy', '/collection/0x2538515561c0c431', '/passkey', '/login', '/admin/x', '/swap'])
-        assert.equal(quietPath(p), true, p);
-    for (const p of ['/', '/explore', '/flovatar/1', '/marketplace', '/story', '/dust', '/portal', '/flovatars'])
-        assert.equal(quietPath(p), false, p);
-    assert.equal(quietPath('/marketplace', ['marketplace']), true, 'extra segments from the server');
-    assert.equal(quietPath('/BUILDER'), true);
-    assert.ok(QUIET_SEGMENTS.includes('collection'));
 });
 
 test('links from the runtime config: same-site paths or https only', () => {

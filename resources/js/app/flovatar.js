@@ -104,10 +104,8 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
         }
         return '/builder#combination='+this.combination()+extraParams;
     },
-    fromIndex: false, // shown from our index (not readable on chain right now, e.g. on Flow EVM): read-only
-    loadFlovatar(flovatar, fromIndex){
+    loadFlovatar(flovatar){
         this.flovatar = flovatar;
-        this.fromIndex = !!fromIndex;
         this.isLoading = false;
         if(this.flovatar && this.creatorAddress()){
             window.getAddressProfile(this.creatorAddress());
@@ -158,9 +156,6 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
         return !!(this.sale && !this.flovatar);
     },
     isOwned(){
-        if(this.fromIndex){
-            return false;
-        }
         if(this.user && this.address){
             return this.user.addr == this.address;
         }

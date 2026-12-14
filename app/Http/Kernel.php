@@ -18,12 +18,8 @@ class Kernel extends HttpKernel
         \Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks::class,
         // \App\Http\Middleware\TrustHosts::class,
         \App\Http\Middleware\TrustProxies::class,
-        // Chain of the request from its host (App\Support\Chain: SOLANA_SITE_HOST = solana, else flow) + Solana-host noindex
-        \App\Http\Middleware\ChainContext::class,
         // Visitor IP + origin-host noindex for requests proxied by the headless Worker (before any throttle)
         \App\Http\Middleware\HeadlessProxyRequest::class,
-        // Deep links with the other chain's address format -> same path on the other host (App\Support\CrossChain)
-        \App\Http\Middleware\CrossChainRedirect::class,
         // Stealth features: anonymous requests to their routes get a plain 404 before sessions/throttles (App\Support\Stealth)
         \App\Http\Middleware\StealthRoutes::class,
         \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
@@ -49,8 +45,6 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
-            // Solana host: Flow-only features render "This feature lives on Flow" (config solana_site.flow_only)
-            \App\Http\Middleware\FlowOnlyOnSolana::class,
         ],
 
         'api' => [
@@ -80,7 +74,6 @@ class Kernel extends HttpKernel
         'queueit' => \App\Http\Middleware\QueueIt::class,
         'packsales' => \App\Http\Middleware\EnsurePackSalesEnabled::class,
         'stealth' => \App\Http\Middleware\EnsureStealthVisible::class,
-        'solana.pointer' => \App\Http\Middleware\SolanaPointerPage::class,
     ];
 
 }

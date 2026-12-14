@@ -185,84 +185,6 @@ class Takeover
         return $current;
     }
 
-    /**
-     * Signature line of a phase: the phase's own `signature` when the key is present (null / "" = no signature for that
-     * phase), else the file's global `signature`. Lets the line change per beat (e.g. one line until a date, another
-     * after it) without editing the file at the switch time.
-     */
-    public static function phaseSignature(array $phase, array $raw): ?string
-    {
-        if (array_key_exists('signature', $phase)) {
-            return self::str($phase['signature'], 200);
-        }
-
-        return self::str($raw['signature'] ?? null, 200);
-    }
-
-    /**
-     * Flovan-time stamps in the strip ("FT …" next to the signature, the FT of the next target, the FT clock).
-     * Default OFF: shown only when the phase's `ft` (else the file's `ft`) is true.
-     */
-    public static function ftShown(array $phase, array $raw): bool
-    {
-        $v = array_key_exists('ft', $phase) ? $phase['ft'] : ($raw['ft'] ?? false);
-
-        return filter_var($v, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === true;
-    }
-
-    /**
-     * Does the phase show the strip? `strip` of the phase (else of the file) — false = effect-only ("glitch only": the
-     * bursts + the rare mask flash, no strip/text/buttons). A phase without title, text and link never has a strip.
-     */
-    public static function stripShown(array $phase, array $raw, bool $hasContent = true): bool
-    {
-        if (! $hasContent) {
-            return false;
-        }
-        $v = array_key_exists('strip', $phase) ? $phase['strip'] : ($raw['strip'] ?? true);
-
-        return filter_var($v, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== false;
-    }
-
-    public const MASK_DEFAULTS = ['min' => 40, 'max' => 90, 'msMin' => 150, 'msMax' => 300, 'size' => 40];
-
-    /**
-     * Mask flash of an effect-only phase: `mask` of the phase (else of the file); false/null = no flashes, missing = the
-     * defaults (every 40–90 s, 150–300 ms, 40 px). Clamped to ≥ 20 s apart, 80–400 ms, 24–64 px. The image is the
-     * file's `glyph` asset (no glyph = no flash, the client checks).
-     */
-    public static function maskSettings(array $phase, array $raw): ?array
-    {
-        $m = array_key_exists('mask', $phase) ? $phase['mask'] : ($raw['mask'] ?? []);
-        if ($m === false || $m === null || ! is_array($m)) {
-            return null;
-        }
-        $n = fn (string $k) => is_numeric($m[$k] ?? null) ? (float) $m[$k] : (float) self::MASK_DEFAULTS[$k];
-        $min = max(20, (int) round($n('min')));
-        $max = max($min, (int) round($n('max')));
-        $msMin = (int) max(80, min(400, round($n('msMin'))));
-        $msMax = (int) max($msMin, min(400, round($n('msMax'))));
-        $size = (int) max(24, min(64, round($n('size'))));
-
-        return ['min' => $min, 'max' => $max, 'msMin' => $msMin, 'msMax' => $msMax, 'size' => $size];
-    }
-
-    /**
-     * Extra path segments where the layer stays completely still (on top of the client's built-in list of wallet /
-     * transaction / sign-in pages): `quiet` in the file, lowercase [a-z0-9-] only.
-     */
-    public static function quietSegments(array $raw): array
-    {
-        $out = [];
-        foreach ((array) ($raw['quiet'] ?? []) as $s) {
-            if (is_string($s) && preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $s)) {
-                $out[] = $s;
-            }
-        }
-
-        return array_slice(array_values(array_unique($out)), 0, 30);
-    }
-
     /** Is a declared asset published at $now for a visible feature? Returns its feature or null. */
     public static function assetAllowed(string $file, Carbon $now, ?Request $request = null): bool
     {
@@ -321,33 +243,22 @@ class Takeover
                 $pg = (array) ($phase['glitch'] ?? []);
                 $min = max(8, (int) ($pg['min'] ?? $g['min'] ?? 25));
                 $max = max($min, (int) ($pg['max'] ?? $g['max'] ?? 70));
-                $title = self::str($phase['title'] ?? null, 120);
-                $link = self::link($phase['link'] ?? null);
-                $strip = self::stripShown($phase, $raw, $title !== null || $lines !== [] || $link !== null);
                 $overlay = [
                     'active' => true,
                     'id' => self::str($phase['id'] ?? $phase['key'] ?? null, 40) ?? 'p'.$phase['_from']->getTimestamp(),
                     'style' => $style,
                     'from' => $phase['_from']->toIso8601ZuluString(),
-                    // effect-only phase (glitch only): no strip, so no words leave the server at all
-                    'strip' => $strip,
-                    'title' => $strip ? $title : null,
-                    'lines' => $strip ? $lines : [],
-                    'link' => $strip ? $link : null,
-                    'next' => $strip || ! $next ? $next : ['at' => $next['at'], 'label' => null],
+                    'title' => self::str($phase['title'] ?? null, 120),
+                    'lines' => $lines,
+                    'link' => self::link($phase['link'] ?? null),
+                    'next' => $next,
                     'glitch' => ['min' => $min, 'max' => $max, 'intensity' => max(0, min(1, (float) ($pg['intensity'] ?? $g['intensity'] ?? 0.6)))],
                     'glyph' => self::assetAllowed((string) ($raw['glyph'] ?? ''), $now, $request) ? self::assetUrl($raw['glyph']) : null,
-                    'signature' => $strip ? self::phaseSignature($phase, $raw) : null,
-                    'ft' => $strip && self::ftShown($phase, $raw),
-                    'mask' => $strip ? null : self::maskSettings($phase, $raw),
-                    'labels' => $strip ? array_filter(array_map(fn ($v) => self::str($v, 60), array_intersect_key((array) ($raw['labels'] ?? []), array_flip(['next', 'dismiss', 'calm', 'open', 'now'])))) : [],
+                    'signature' => self::str($raw['signature'] ?? null, 200),
+                    'labels' => array_filter(array_map(fn ($v) => self::str($v, 60), array_intersect_key((array) ($raw['labels'] ?? []), array_flip(['next', 'dismiss', 'calm', 'open', 'now'])))),
                     // re-read at the next target (the client adds jitter) or every 10 minutes
                     'refresh' => 600,
                 ];
-                $quiet = self::quietSegments($raw);
-                if ($quiet !== []) {
-                    $overlay['quiet'] = $quiet;
-                }
                 // phase ends at `until` → also refresh then
                 $until = self::time($raw['until'] ?? null);
                 if ($until && $until->gt($now)) {

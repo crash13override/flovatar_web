@@ -17,10 +17,9 @@ use Throwable;
  *  - max 5 wrong attempts per code, then it is burnt; only the newest code of an address is valid.
  *  - resend cooldown 60 s per address, max 5 sends per address per hour, max 20 per IP (IPv6: per /64) per hour,
  *    verify attempts per IP limited too.
- *  - start() answers generically (same "we sent a code" for every valid address). Since 2 Dec 2026 (Luca) the sign-up
- *    form asks check() first ("does this email have an account?") to show either "Sign in with my passkey" or
- *    "Send me a code": that lookup reveals existence by design, so it is rate-limited per IP (IPv6 per /64):
- *    passkey.email.checks_per_ip_per_minute / _per_hour.
+ *  - Responses are generic: the same "we sent a code" for every valid address (also when it already has an account),
+ *    so the endpoint can't be used to find out who has an account. Account existence is only revealed AFTER the code
+ *    was entered (= the caller controls the mailbox).
  *  - TESTNET AUTOMATION: with passkey.email.test_read on testnet, the plaintext code of @resend.dev sink addresses is
  *    kept 10 min (encrypted, cache) for `php artisan passkey:test-otp` — never on mainnet or for other domains.
  */
@@ -115,35 +114,6 @@ class EmailVerification
         Log::info('passkey-otp: code sent', ['purpose' => $purpose, 'email_sha' => substr(hash('sha256', $email), 0, 12), 'ip' => self::ipBucket($ip)]);
 
         return ['ok' => true, 'cooldown' => (int) $cfg['resend_cooldown'], 'expires_in' => (int) $cfg['code_ttl']];
-    }
-
-    /**
-     * Does an active passkey account use this (normalised, valid) email? Rate-limited per IP.
-     * Returns ['ok' => true, 'exists' => bool] or ['ok' => false, 'status' => 429, 'error' => msg, 'retry_after' => s].
-     */
-    public function check(string $email, string $ip): array
-    {
-        $cfg = (array) config('passkey.email');
-        $bucket = self::ipBucket($ip);
-        $limits = [
-            [self::key('check-ip-m', $bucket), max(1, (int) ($cfg['checks_per_ip_per_minute'] ?? 10)), 60],
-            [self::key('check-ip-h', $bucket), max(1, (int) ($cfg['checks_per_ip_per_hour'] ?? 60)), 3600],
-        ];
-        foreach ($limits as [$key, $max]) {
-            if (RateLimiter::tooManyAttempts($key, $max)) {
-                $wait = RateLimiter::availableIn($key);
-                Log::info('passkey-otp: email check limited', ['ip' => $bucket]);
-
-                return ['ok' => false, 'status' => 429, 'retry_after' => $wait, 'error' => 'Too many tries. Please wait '
-                    .($wait <= 120 ? $wait.' seconds' : ceil($wait / 60).' minutes').' and try again.'];
-            }
-        }
-        foreach ($limits as [$key, , $decay]) {
-            RateLimiter::hit($key, $decay);
-        }
-        $exists = \App\Models\PasskeyAccount::whereRaw('LOWER(email) = ?', [$email])->where('status', 'active')->exists();
-
-        return ['ok' => true, 'exists' => $exists];
     }
 
     /** Check a code. Returns ['ok' => true] or ['ok' => false, 'status' => 422|429, 'error' => msg]. */

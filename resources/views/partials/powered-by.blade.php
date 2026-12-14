@@ -1,5 +1,3 @@
-@if(! \App\Support\SiteV2::active())
-{{-- Site v2: this band is part of the v2 footer (partials/v2/footer.blade.php) --}}
 <div class="powered-by">
     <div class="container">
         <h2><img src="/images/text-powered-by.svg" width="157" alt="powered by"></h2>
@@ -22,4 +20,3 @@
         </ul>
     </div>
 </div>
-@endif

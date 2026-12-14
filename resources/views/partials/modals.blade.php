@@ -2,7 +2,6 @@
 
 
 
-@if(! \App\Support\Chain::isSolana())
 <div id="init-account-modal" class="modal-wrapper jshidden" x-show="showInitPopup">
     <div class="modal-content">
         <div class="modal-inner">
@@ -36,7 +35,6 @@
         </div>
     </div>
 </div>
-@endif
 
 <div id="transaction-error-modal" x-show="showTransactionError" class="modal-wrapper jshidden">
     <div class="modal-content">
@@ -63,7 +61,6 @@
 
 
 
-@if(! \App\Support\Chain::isSolana())
 <div id="transaction-error-modal" x-show="showMaintenance" class="modal-wrapper jshidden">
     <div class="modal-content">
         <div class="modal-inner">
@@ -116,7 +113,6 @@
         </div>
     </div>
 </div>
-@endif
 
 
 

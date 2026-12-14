@@ -1,8 +1,8 @@
 <div class="col">
-    <a x-bind:href="{!! \App\Support\CollectionCards::x('collectible.href', "window.itemUrl('collectibles', collectible.id, address)") !!}" class="card" x-bind:class="getCollectibleRarityText(collectible, templatesDust)">
+    <a x-bind:href="window.itemUrl('collectibles', collectible.id, address)" class="card" x-bind:class="getCollectibleRarityText(collectible, templatesDust)">
         <div class="img-hold">
             <div>
-                <img x-bind:src="{!! \App\Support\CollectionCards::x('collectible.img', "'/api/image/collectible/'+collectible.id") !!}">
+                <img x-bind:src="'/api/image/collectible/'+collectible.id">
             </div>
             <div class="side-items">
                 <span class="item" x-show="collectible.price"><i class="icon-cart"></i></span>
@@ -18,7 +18,7 @@
                 <dt>Rarity Score</dt>
                 <dd x-text="getCollectibleRarityScore(collectible, templatesDust)"></dd>
                 <dt>Sale Price</dt>
-                <dd x-html="collectible.price ? formatPrice(collectible.price)+' <span>{!! \App\Support\CollectionCards::x('unit', 'Flow', 'collectible') !!}</span>' : 'Not for sale'" x-bind:class="collectible.price ? '' : 'text-red'"></dd>
+                <dd x-html="collectible.price ? formatPrice(collectible.price)+' <span>Flow</span>' : 'Not for sale'" x-bind:class="collectible.price ? '' : 'text-red'"></dd>
             </dl>
         </div>
     </a>

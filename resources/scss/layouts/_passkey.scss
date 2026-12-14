@@ -97,7 +97,7 @@
 
   // Buttons: one full-width column. The site's .btn face (.inner) is drawn 5px right of the box (3D edge),
   // so the box is 5px narrower: 3D edge flush with the inputs' left edge, face flush with their right edge.
-  .passkey-form .btn, .msg-box > div > .btn, .passkey-existing .btn, .passkey-fallback .btn {
+  .passkey-form .btn, .msg-box > div > .btn {
     display: block;
     width: calc(100% - 5px);
     margin-left: 0 !important;
@@ -123,7 +123,7 @@
   }
 
   @include media('<tablet') {
-    .passkey-form .btn .inner, .msg-box > div > .btn .inner, .passkey-existing .btn .inner, .passkey-fallback .btn .inner { font-size: 19px; line-height: 1.15; }
+    .passkey-form .btn .inner, .msg-box > div > .btn .inner { font-size: 19px; line-height: 1.15; }
   }
 
   .passkey-verify {
@@ -143,16 +143,6 @@
   .btn[disabled] {
     opacity: .5;
     pointer-events: none;
-  }
-
-  // fixed width for the sign-in modal: the email-first form must not grow when its next step appears
-  &#signin-modal .msg-box { width: min(614px, calc(100vw - 72px)); max-width: none; }
-
-  // email-first form: the one next step after the lookup (existing account -> sign in)
-  .passkey-existing {
-    margin-top: 14px;
-    .passkey-info { margin: 0 0 4px; text-align: left; }
-    .btn { margin-top: 14px; }
   }
 
   // "already have an account?" divider with rules on both sides

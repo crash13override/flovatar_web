@@ -45,8 +45,6 @@ function errorText(e) {
         if (d.error) { return d.error; }
         if (d.message) { return d.message; }
     }
-    if (e && e.response && e.response.status >= 500) { return 'Something went wrong on our side. Please try again in a minute.'; }
-    if (e && e.response && e.response.status === 429) { return 'Too many tries. Please wait a minute and try again.'; }
     const n = e && e.name;
     if (n === 'NotAllowedError') { return 'The passkey prompt was cancelled or timed out. Nothing was signed.'; }
     if (n === 'InvalidStateError') { return 'This device already has a passkey for your account (synced via iCloud Keychain / Google Password Manager). You can just sign in here.'; }
@@ -184,22 +182,6 @@ window.extEnsureStorage = async function () {
     return api('post', '/passkey/storage/ensure', {});
 };
 
-// Testnet starting FLOW for new passkey accounts (App\Services\Passkey\FlowGrant). Emits `passkey-flow-grant`
-// on window with {state, txId, amount} or {error}; pages (e.g. /pack-rewind) listen and refresh balances.
-window.extFlowGrant = async function () {
-    if (!(window.extSession && window.extSession.active)) { return null; }
-    window.dispatchEvent(new CustomEvent('passkey-flow-grant', {detail: {state: 'pending'}}));
-    try {
-        const out = await api('post', '/passkey/flow-grant', {});
-        window.dispatchEvent(new CustomEvent('passkey-flow-grant', {detail: out}));
-        return out;
-    } catch (e) {
-        const detail = {state: 'failed', error: errorText(e)};
-        window.dispatchEvent(new CustomEvent('passkey-flow-grant', {detail}));
-        throw new Error(detail.error);
-    }
-};
-
 window.extMutate = async function (opts) {
     const template = await sha256hex(opts.cadence);
     const prep = await api('post', '/passkey/tx/template', {template, args: argsToJson(opts)}).catch((e) => { throw new Error(errorText(e)); });
@@ -330,23 +312,13 @@ Alpine.data('passkeyAuth', () => ({
     dust: null,
     supported: !!(window.PublicKeyCredential && navigator.credentials),
 
-    // detail.step === 'passkey' opens the Email + passkey form directly (v2 nav "Sign up"); default = the chooser
-    openSignin(detail) {
-        // SOLANA_POINTERS: new accounts (email + Face ID / passkey) are made on the Solana side
-        const solanaSignup = window.PASSKEY_LOGIN && window.PASSKEY_LOGIN.solanaSignup;
-        if (solanaSignup && detail && detail.step === 'passkey') {
-            window.location.href = solanaSignup;
-            return;
-        }
-        this.step = (detail && detail.step === 'passkey') ? 'passkey' : 'choice';
+    openSignin() {
+        this.step = 'choice';
         this.error = '';
         this.emailError = '';
         this.info = '';
         this.existingEmail = false;
         this.signinOpen = true;
-        if (this.step === 'passkey' && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
-            this.$nextTick(() => this.$refs.passkeyEmail && this.$refs.passkeyEmail.focus());
-        }
         relatedOriginProblem().then((m) => { if (m) { this.error = m; } });
     },
     startCooldown(seconds) {
@@ -375,35 +347,6 @@ Alpine.data('passkeyAuth', () => ({
         this.error = '';
         try { await fn(); } catch (e) { this.error = errorText(e); console.log(e); } finally { this.busy = false; }
     },
-    /**
-     * The one button under the email field ("Login / Sign up", Luca 2 Dec 2026): ask the server whether the email has
-     * an account (POST /passkey/email/check, rate-limited per IP) -> yes: passkey sign-in prompt; no: show the code
-     * field right away and send the verification email in the background.
-     */
-    async submitEmail() {
-        this.error = '';
-        if (this.existingEmail) { return this.signIn(); }
-        if (this.codeSentTo) { return this.signUp(); }
-        if (!this.validateEmail() || this.busy) { return; }
-        if (!this.supported) { this.error = 'This browser does not support passkeys.'; return; }
-        const em = this.email.trim().toLowerCase();
-        let out = null;
-        this.busy = true;
-        this.info = '';
-        try {
-            out = await api('post', '/passkey/email/check', {email: em});
-        } catch (e) {
-            if (e && e.response && e.response.status === 422) { this.emailError = errorText(e); } else { this.error = errorText(e); }
-            return;
-        } finally {
-            this.busy = false;
-        }
-        if (out && out.exists) {
-            this.existingEmail = true;
-            return this.signIn();
-        }
-        return this.sendCode(true);
-    },
     validateEmail() {
         const v = (this.email || '').trim();
         if (!v) { this.emailError = 'Please enter your email address.'; }
@@ -413,38 +356,20 @@ Alpine.data('passkeyAuth', () => ({
         return !this.emailError;
     },
     /** Sign-up step 1: email -> we send a 6-digit code (generic answer, cooldown 60 s). */
-    sendCode(background) {
+    sendCode() {
         this.error = '';
         if (!this.validateEmail()) { return Promise.resolve(); }
-        const em = this.email.trim().toLowerCase();
-        if (background) {
-            // new account: the code field shows at once, the email goes out in the background
+        return this.run(async () => {
+            if (!this.supported) { throw new Error('This browser does not support passkeys.'); }
+            const em = this.email.trim().toLowerCase();
+            const out = await api('post', '/passkey/email/start', {email: em, purpose: 'signup'});
             this.codeSentTo = em;
             this.code = '';
             this.existingEmail = false;
-            this.info = 'Sending a 6-digit code to ' + em + '…';
-            this.$nextTick(() => this.$refs.passkeyCode && this.$refs.passkeyCode.focus());
-        }
-        const send = async () => {
-            if (!this.supported) { throw new Error('This browser does not support passkeys.'); }
-            const out = await api('post', '/passkey/email/start', {email: em, purpose: 'signup'});
-            if (background && this.codeSentTo !== em) { return; } // the person already chose another email
-            this.codeSentTo = em;
-            if (!background) { this.code = ''; }
-            this.existingEmail = false;
             this.startCooldown(out.cooldown);
             this.info = 'We sent a 6-digit code to ' + em + '. It works for 10 minutes.';
-            if (!background) { this.$nextTick(() => this.$refs.passkeyCode && this.$refs.passkeyCode.focus()); }
-        };
-        if (background) {
-            // not via run(): the code field stays usable while the email is on its way
-            send().catch((e) => {
-                if (this.codeSentTo === em) { this.codeSentTo = ''; this.info = ''; }
-                this.error = errorText(e);
-            });
-            return Promise.resolve();
-        }
-        return this.run(send);
+            this.$nextTick(() => this.$refs.passkeyCode && this.$refs.passkeyCode.focus());
+        });
     },
     /** Sign-up step 2: code -> (existing account? -> sign in) -> step 3: passkey + Flow account. */
     signUp() {
@@ -475,10 +400,6 @@ Alpine.data('passkeyAuth', () => ({
             this.code = '';
             this.signinOpen = false;
             await startSession(out.address);
-            // Testnet: new accounts get their starting FLOW from the sponsor (server-guarded, once per account).
-            if (out.flowGrant && out.flowGrant.enabled && out.flowGrant.state === 'none') {
-                window.extFlowGrant().catch(() => null);
-            }
         }).finally(() => { if (this.error && !this.codeSentTo) { this.info = ''; } });
     },
     signIn() {
@@ -496,7 +417,7 @@ Alpine.data('passkeyAuth', () => ({
             } else if (out.email_verified === false) {
                 // accounts created before email codes existed: nudge once per sign-in (the panel shows the form on top)
                 await this.openAccount();
-                this.info = 'One quick thing: confirm your email with a 6-digit code (form above). It keeps your account recoverable.';
+                this.info = 'One quick thing: confirm your email with a 6-digit code (form above). It keeps your account recoverable and unlocks ĐUST quests.';
             }
         });
     },

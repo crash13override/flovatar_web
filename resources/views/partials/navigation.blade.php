@@ -9,6 +9,9 @@
                 <li x-show="!loggedIn() && !userCheckLoading" class="jshidden show-mobile">
                     <button @click.prevent.stop="{!! \App\Support\PasskeyLogin::connectAction() !!}" class="btn"><span class="inner">{{ \App\Support\PasskeyLogin::enabled() ? 'Sign in' : 'Connect Wallet' }}</span></button>
                 </li>
+                <!--
+                <li class="{{request()->routeIs('getstarted') ? 'active ' : ''}}"><a href="{{ route('getstarted') }}">Get Started</a></li>
+                -->
                 <li class="{{request()->routeIs('builder') ? 'active ' : ''}}" id="nav-builder">
                     <a href="{{ route('builder') }}">Builder</a>
                     <div class="sub-menu menu-drop" id="sub-nav-builder">
@@ -16,25 +19,11 @@
                             <li><a href="{{ route('builder') }}">Flovatars</a></li>
                             <li><a href="{{ route('builder.flobot') }}">Flobots</a></li>
                             <li><a href="{{ route('builder.dust') }}">Psyche Likee</a></li>
+                            <li><a href="{{ route('builder.asteroid') }}">Asteroid</a></li>
                         </ul>
                     </div>
                 </li>
                 <li class="{{request()->routeIs('marketplace') ? 'active ' : ''}}"><a href="{{ route('marketplace') }}">Marketplace</a></li>
-@if(\App\Support\Islands::enabled())
-                <li class="{{ request()->routeIs('islands.*') ? 'active ' : '' }}" id="nav-islands" data-islands="nav">
-                    <a href="/islands">Islands</a>
-                    <div class="sub-menu menu-drop" id="sub-nav-islands">
-                        <ul class="sub-nav">
-                            <li><a href="/islands">Asteroid belt</a></li>
-                            <li><a href="/islands#mine">My islands</a></li>
-                            <li><a href="/islands/build">Redeem TerraKits</a></li>
-                        </ul>
-                    </div>
-                </li>
-@endif
-@if(\App\Support\PortalPage::enabled())
-                <li class="{{ request()->routeIs('portal.page') ? 'active ' : '' }}" id="nav-portal" data-portal-page="nav"><a href="{{ route('portal.page') }}">The Portal</a></li>
-@endif
                 <li class="{{request()->routeIs('showroom') ? 'active ' : ''}}" id="nav-showroom">
                     <a href="{{ route('showroom') }}">Showroom</a>
                     <div class="sub-menu menu-drop" id="sub-nav-showroom">
@@ -63,13 +52,15 @@
                     </div>
                 </li>
 
+@if(\App\Support\DustSwap::enabled())
+                <li class="dust-rate-chip-li" x-data="dustRateChip()" x-show="chipVisible()" x-cloak>
+                    <a href="/dust#swap" class="dust-rate-chip" x-bind:class="{'is-low': chipLow()}" x-bind:title="chipTitle()"><span x-text="chipLabel()"></span><em x-show="chipLow()">low liquidity</em></a>
+                </li>
+@endif
                 <li x-show="!loggedIn() && !userCheckLoading" class="jshidden hide-mobile">
                     <button @click.prevent.stop="{!! \App\Support\PasskeyLogin::connectAction() !!}" class="btn"><span class="inner">{{ \App\Support\PasskeyLogin::enabled() ? 'Sign in' : 'Connect Wallet' }}</span></button>
                 </li>
             </ul>
-@if(\App\Support\SolanaPointers::showPill())
-            @include('partials.v2.chain-pill')
-@endif
             <div class="user-menu" x-show="loggedIn() || userCheckLoading">
                 <button class="menu-opener"><i class="icon-user"></i></button>
                 <div class="menu-drop">
@@ -94,6 +85,14 @@
                         <li class="{{request()->routeIs('transactions') ? 'active ' : ''}}"><a x-bind:href="'/transactions/'+address()">My Transactions</a></li>
 @if(\App\Support\PasskeyLogin::enabled())
                         <li x-show="user && user.authType == 'passkey'"><a href="#" @click.prevent.stop="$dispatch('open-passkey-account')">Passkey account &amp; devices</a></li>
+@endif
+@if(\App\Support\DustQuests::enabled())
+                        <li x-show="user && user.authType == 'passkey'" class="{{ request()->routeIs('quests.page') ? 'active ' : '' }}"><a href="/quests" data-quests="nav">ĐUST Quests</a></li>
+@endif
+@if(\App\Support\DustSwap::enabled())
+                        <li x-show="!isDapperWallet()"><a href="/dust#swap">Swap ÐUST</a></li>
+@else
+                        <li x-show="!isDapperWallet()"><a href="https://app.increment.fi/swap?in=A.1654653399040a61.FlowToken&out=A.921ea449dffec68a.FlovatarDustToken" target="_blank">Buy ÐUST</a></li>
 @endif
                         @if(config('flovatar.isTest'))
                             <li><a href="https://testnet-faucet.onflow.org/fund-account" target="_blank" data-modal >Top up wallet</a></li>

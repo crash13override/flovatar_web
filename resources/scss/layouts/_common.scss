@@ -44,7 +44,487 @@ main {
 }
 
 
-@import 'buttons'; // .btn and its skins (layouts/_buttons.scss)
+.btn {
+  font: 24px/1 $staatliches;
+  z-index: 1;
+  position: relative;
+  height: 52px;
+  display: inline-block;
+
+  &:before {
+    content: '';
+    border-radius: 4px;
+    background: #CCBB1D;
+    width: 40px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border: 2px solid #000;
+    z-index: -1;
+  }
+
+  &:after {
+    content: '';
+    height: 20px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .2);
+    position: absolute;
+    left: 0;
+    right: 5px;
+    bottom: -9px;
+    z-index: -2;
+    transition: bottom 0.1s linear;
+  }
+
+  .inner {
+    padding: 0 25px;
+    height: 100%;
+    width: 100%;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: color(yellow, 1);
+    border: 2px solid color(black, 1);
+    color: color(black, 1);
+    position: relative;
+    z-index: 1;
+    transform: translateX(5px);
+    transition: transform 0.1s linear, background .2s linear, color .2s linear;
+  }
+
+
+  &.active,
+  &:active {
+
+    &:after {
+      bottom: 2px;
+    }
+
+    .inner {
+      transform: translateX(0);
+    }
+  }
+
+  &.btn-sm {
+    height: 40px;
+    font-size: 18px;
+
+    &:after {
+      right: 4px;
+    }
+
+    &.active,
+    &:active {
+      .inner {
+        transform: translateX(0);
+      }
+    }
+
+    .inner {
+      transform: translateX(5px);
+      padding: 0 17px;
+    }
+  }
+
+  &.btn-lg {
+
+    @include media('>=desktop') {
+      font-size: 38px;
+      height: 75px;
+      min-width: 300px;
+      font-family: $korolev-condensed;
+      text-transform: uppercase;
+    }
+
+    &:after {
+      right: 4px;
+    }
+
+    &.active,
+    &:active {
+      .inner {
+        transform: translateX(0);
+      }
+    }
+
+    .inner {
+      padding: 0 17px;
+
+      @include media('>=desktop') {
+        transform: translateX(15px);
+      }
+    }
+  }
+
+  &.btn-md {
+
+    @include media('>=desktop') {
+      height: 62px;
+      min-width: 252px;
+    }
+
+    &:after {
+      right: 4px;
+    }
+
+    &.active,
+    &:active {
+      .inner {
+        transform: translateX(0);
+      }
+    }
+
+    .inner {
+      padding: 0 17px;
+
+      @include media('>=desktop') {
+        transform: translateX(10px);
+      }
+    }
+  }
+
+  &.btn-tall {
+    height: 50px;
+    font-size: 18px;
+
+    .inner {
+      width: 114px;
+      padding: 0 15px;
+    }
+  }
+    &.btn-zoom svg {
+        width: 20px;
+        height: 20px;
+        margin-right: 5px;
+    }
+
+  &.btn-icon {
+    height: 40px;
+    font-size: 30px;
+
+    .inner {
+      padding: 0 5px;
+    }
+  }
+
+  //btn colors
+
+  &.btn-lilac {
+    .inner {
+      background: #C7BCFB;
+    }
+
+    &:hover {
+      .inner {
+        background: #E1DBFF;
+      }
+    }
+
+    &:active,
+    &.active {
+      .inner {
+        background: #B5A8F1;
+      }
+    }
+
+    &:before {
+      background: #9082D7;
+    }
+
+  }
+
+  &.btn-green {
+    .inner {
+      background: #52F618;
+    }
+
+    &:hover {
+      .inner {
+        background: #80FF53;
+      }
+    }
+
+    &:active,
+    &.active {
+      .inner {
+        background: #49E412;
+      }
+    }
+
+    &:before {
+      background: #2FA405;
+    }
+  }
+
+  &.btn-red {
+    .inner {
+      background: #F84F64;
+    }
+
+    &:hover {
+      .inner {
+        background: #FF6678;
+      }
+    }
+
+    &:active,
+    &.active {
+      .inner {
+        background: #D83448;
+      }
+    }
+
+    &:before {
+      background: #B22234;
+    }
+  }
+
+  &.btn-orange {
+    .inner {
+      background: #FF6D03;
+    }
+
+    &:hover {
+      .inner {
+        background: #FF8B36;
+      }
+    }
+
+    &:active,
+    &.active {
+      .inner {
+        background: #E96201;
+      }
+    }
+
+    &:before {
+      background: #BB550B;
+    }
+  }
+
+  &.btn-gray {
+
+    .inner {
+      background: #6E769C;
+    }
+
+    &:hover {
+      .inner {
+        background: #848CB1;
+      }
+    }
+
+    &.active {
+      .inner {
+        color: white;
+        background: #929ABF;
+      }
+    }
+
+    &:before {
+      background: #515879;
+    }
+  }
+
+  &.btn-pressable{
+      &.active {
+          .inner {
+              color: white;
+              background: #929ABF;
+          }
+      }
+  }
+
+  &.btn-pink {
+
+    .inner {
+      color: #fff;
+      background: #EF2AC1;
+    }
+
+    &:hover {
+      .inner {
+        background: #f33dc8;
+      }
+    }
+
+    &:active,
+    &.active {
+      .inner {
+        background: #f33dc8;
+      }
+    }
+
+    &:before {
+      background: #AE148A;
+    }
+  }
+
+  &.btn-purple {
+
+    .inner {
+      color: #fff;
+      background: #8179E8;
+    }
+
+    &:hover {
+      .inner {
+        background: lighten(#8179E8, 5%);
+      }
+    }
+
+    &:active,
+    &.active {
+      .inner {
+        background: lighten(#8179E8, 5%);
+      }
+    }
+
+    &:before {
+      background: #6657D3;
+    }
+  }
+}
+
+.btn-outline {
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 4px;
+  border: 2px solid #fff;
+  font: 16px/1 $staatliches;
+  color: #fff;
+  padding: 8px 13px;
+  background: color(black, 2);
+  min-width: 139px;
+  text-align: center;
+
+  &.has-arrow {
+    &:hover {
+      &:after {
+        transform: translateX(4px);
+      }
+    }
+
+    &:after {
+      content: "\e921";
+      display: inline-block;
+      vertical-align: middle;
+      font: 13px/1 icomoon;
+      margin-left: 14px;
+      @include animate(transform);
+    }
+  }
+
+  &:not(.has-arrow):hover {
+    background: white;
+    color: black;
+  }
+}
+
+.btn-plain {
+  background: color(pink, 3);
+  color: white;
+  height: 65px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  min-width: 320px;
+  border-radius: 8px;
+  font-size: 26px;
+  font-weight: 500;
+
+  @include media('<tablet') {
+    font-size: 20px;
+    min-width: 260px;
+  }
+
+  &:hover {
+    background: lighten(color(pink, 3), 10%);
+  }
+
+  img {
+    margin-right: 15px;
+  }
+}
+
+.btn-o {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 65px;
+  border-radius: 8px;
+  font-size: 26px;
+  font-weight: 700;
+  padding: 0 15px;
+  background-color: transparent;
+  border: 2px solid color(blue, 4);
+  color: color(blue, 4);
+  min-width: 125px;
+
+  @include media('<tablet') {
+    font-size: 20px;
+  }
+
+  &.active,
+  &:hover {
+    background-color: color(blue, 4);
+    color: white;
+  }
+
+  img {
+    margin-right: 12px;
+  }
+
+  &.btn-pink {
+    border-color: color(pink, 4);
+    color: color(pink, 4);
+
+    &.active,
+    &:hover {
+      background-color: lighten(color(pink, 4), 40%);
+    }
+  }
+}
+
+.btn-grad {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 73px;
+  border-radius: 6px;
+  font: 400 28px/1.14 $staatliches;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 15px;
+  position: relative;
+
+  &-blue {
+    background: linear-gradient(180deg, #84CDEE 0%, #5671E2 100%);
+
+    &:hover {
+      background: linear-gradient(180deg, #5671E2 0%, #84CDEE 100%);
+    }
+  }
+
+  &-purple {
+    background: linear-gradient(180deg, #DE78D2 0%, #C075E7 100%);
+
+    &:hover {
+      background: linear-gradient(180deg, #C075E7 0%, #DE78D2 100%);
+    }
+  }
+
+  &-orange {
+    background: linear-gradient(180deg, #ECB379 0%, #EE8C6D 100%);;
+
+    &:hover {
+      background: linear-gradient(180deg, #EE8C6D 0%, #ECB379 100%);
+    }
+  }
+}
 
 .text-highlight {
   color: color(yellow, 1);

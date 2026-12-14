@@ -233,10 +233,10 @@ class PublicController extends FilteredController
             + $this->currencyField($row) + ['item' => $this->trimItem($row->item)];
     }
 
-    /** No `currency` field in list rows (the Flow ĐUST market was removed; prod JSON unchanged). */
+    /** ĐUST marketplace: `currency` (FLOW | DUC | DUST) in list rows, only while DUST_MARKET_ENABLED (prod JSON unchanged). */
     private function currencyField($row): array
     {
-        return [];
+        return DustMarket::enabled() ? ['currency' => DustMarket::currencyOf($row)] : [];
     }
 
     /** The sold/listed item: what the cards read (name, ids, rarity counts / template id, mint). */
@@ -305,7 +305,7 @@ class PublicController extends FilteredController
             return [];
         }
 
-        $offers = $row->saleOffers->filter(fn ($o) => DustMarket::currencyOf($o) !== DustMarket::CURRENCY);
+        $offers = DustMarket::enabled() ? $row->saleOffers : $row->saleOffers->filter(fn ($o) => DustMarket::currencyOf($o) !== DustMarket::CURRENCY);
 
         return $offers->map(fn ($o) => ['price' => (float) $o->price, 'is_dapper' => (bool) $o->is_dapper] + $this->currencyField($o))->values()->all();
     }

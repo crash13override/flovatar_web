@@ -55,38 +55,6 @@ Styles: `glitch` (bursts + strip), `liberated` (calm strip, no bursts), `calm` (
 https only. Stealth testers can preview any moment with `GET /api/v2/takeover?at=<ISO time>`, or on any page with
 `?tk_at=<ISO time>` (the scripts forward it; the server ignores it for everyone else).
 
-Signature + Flovan time (since Dec 2026):
-- `signature` per phase: a phase's own `"signature"` wins over the file's global one (`null` / `""` in the phase = no
-  line for that phase). So a line that changes on a date is two phases, not an edit at the switch time.
-- `"ft": true|false` (file-wide, a phase may override): the "FT …" stamps in the strip — next to the signature, under
-  the next-target label, and the live FT clock. **Default OFF** (key missing or not a boolean true). With FT off and no
-  `next`, the right-hand clock block is not drawn at all.
-
-Effect-only phases — "glitch only" (Dec 2026, Luca: "just keep the video effect, remove the banner and the text"):
-- A phase with `"strip": false` (or the file-wide `"strip": false`), or simply without `title`, `text` and `link`, has
-  NO strip: no text, no buttons, no signature, no FT, nothing in the layout (the spacer stays 0). The API then sends
-  `strip:false`, `title:null`, `lines:[]`, `link:null`, `signature:null`, `labels:[]` (no words leave the server) and
-  `next` without its label. Only the glitch bursts run (`style: glitch`, timing from `glitch`).
-- Mask flash: the file's `glyph` asset (e.g. `mask-glyph-light.svg`) shows for a moment in a random free corner —
-  `"mask": {"min": 40, "max": 90, "msMin": 150, "msMax": 300, "size": 40}` = defaults (key missing = defaults; `false`
-  / `null` = no flashes; clamped to ≥ 20 s apart, 80–400 ms, 24–64 px). Opacity 0.6, `pointer-events:none`, below the
-  site nav and above the env banner, never on a link/button/field/nav (9-point `elementsFromPoint` check; no free
-  corner = skip this one). Not within 1.5 s of user input.
-- Quiet pages: nothing at all (no bursts, no mask) on wallet / transaction / sign-in pages — any path segment in
-  `QUIET_SEGMENTS` (`takeover-core.mjs`: builder, pack(s), collection, passkey, login, admin, checkout, sign, claim, swap,
-  wallet, …) or in the file's `"quiet": ["segment", …]`; and while a dialog / wallet popup / tx loader (`.txl`) is open.
-- `prefers-reduced-motion: reduce` = no bursts and no mask. The strip's Calm/× preferences don't apply (no strip).
-- Older servers (prod before the site-v2 release) don't send `strip`/`mask`: the script derives effect-only from the
-  empty title/text/link and uses the mask defaults, so the same `k.js` + config work on both.
-
-```json
-{"until": "2026-12-24T00:00:00Z", "glyph": "mask-glyph-light.svg",
- "assets": {"mask-glyph-light.svg": {"for": ["takeover"]}},
- "glitch": {"min": 25, "max": 70, "intensity": 0.6},
- "phases": [{"id": "g01", "from": "2026-12-10T15:00:00Z", "style": "glitch", "strip": false,
-             "mask": {"min": 40, "max": 90, "msMin": 150, "msMax": 300, "size": 40}}]}
-```
-
 ## Overlay guarantees
 
 - No wallet interaction: the script never calls FCL, login/nonce or signing code; its UI is in a closed shadow root, so
@@ -109,9 +77,10 @@ canvas with the overlay image (or a clearly marked placeholder while the config 
 ## Hidden code page + code quest
 
 The page exists only at the exact code path while `PUZZLE_MODE` is visible (`StaticSiteBuilder::configuredShells()`
-builds/removes the object; never in the sitemap). No claim box since 2026-12-07: the ĐUST Quests pages and endpoints
-were removed from the Flow site (they needed Flow passkey accounts, which are on hold). The `quests:create-code` CLI and
-the quest tables stay.
+builds/removes the object; never in the sitemap). Its claim button posts the code to the normal ĐUST Quests endpoint.
+The quest is created in `/quests/admin` → "New code quest" (verify type `code`, only the sha256 of the normalised code is
+stored, `hidden` = listed to a player only after they claimed it, optional `max_claims_total`). All normal quest rules
+apply: passkey account with verified email, once per account, per-account cap, season budget, per-IP review.
 
 ## Checks
 

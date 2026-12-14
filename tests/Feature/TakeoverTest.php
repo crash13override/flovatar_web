@@ -43,7 +43,7 @@ class TakeoverTest extends TestCase
             'session.driver' => 'array', 'cache.default' => 'array', 'headless.enabled' => false,
             'services.flow.network' => 'testnet',
             'stealth.secret' => self::SECRET, 'stealth.admin_addresses' => ['0x989eaeed9ce94cd2'],
-            'stealth.features' => ['passkey' => null, 'swap' => null, 'takeover' => null, 'pfp' => null, 'puzzle' => null],
+            'stealth.features' => ['passkey' => null, 'dust_market' => null, 'quests' => null, 'swap' => null, 'terrakit' => null, 'takeover' => null, 'pfp' => null, 'puzzle' => null],
             'flovatar.dustSwap.enabled' => false, 'terrakit.check_enabled' => false,
             'takeover.config_path' => $this->dir.'/config.json', 'takeover.assets_dir' => $this->dir.'/assets',
             'takeover.tool_path' => 'tooltest', 'takeover.puzzle_code' => self::CODE, 'takeover.puzzle_quest' => 'code_reward',
@@ -227,110 +227,6 @@ class TakeoverTest extends TestCase
         $this->assertFalse($this->getJson('/api/v2/takeover')->assertOk()->json('overlay.active'));
     }
 
-    public function test_signature_per_phase_and_ft_switch_default_off(): void
-    {
-        $this->mode('takeover', 'on');
-        $this->routes();
-        $cfg = json_decode(file_get_contents($this->dir.'/config.json'), true);
-        // p1 inherits the global line; p2 has its own; p3 has none (explicit null)
-        $cfg['phases'][1]['signature'] = 'DM-ONLY-LINE';
-        $cfg['phases'][2]['signature'] = null;
-        file_put_contents($this->dir.'/config.json', json_encode($cfg));
-        Takeover::flushMemo();
-
-        $at = function (string $t) {
-            Carbon::setTestNow($t);
-
-            return $this->withoutCookies()->getJson('/api/v2/takeover')->assertOk();
-        };
-        $r = $at('2030-01-02T00:00:00Z');
-        $this->assertSame('SIGNATURE-LINE', $r->json('overlay.signature'));
-        $this->assertFalse($r->json('overlay.ft'), 'FT stamps default OFF (no ft key in the file)');
-        $r = $at('2030-01-04T00:00:00Z');
-        $this->assertSame('DM-ONLY-LINE', $r->json('overlay.signature'));
-        $this->assertStringNotContainsString('SIGNATURE-LINE', $r->getContent(), 'the global line does not leak next to a phase line');
-        $this->assertNull($at('2030-01-06T00:00:00Z')->json('overlay.signature'), 'explicit null = no signature');
-
-        // global switch on; a phase can turn it off again; junk = off
-        $cfg['ft'] = true;
-        $cfg['phases'][1]['ft'] = false;
-        file_put_contents($this->dir.'/config.json', json_encode($cfg));
-        Takeover::flushMemo();
-        $this->assertTrue($at('2030-01-02T00:00:00Z')->json('overlay.ft'));
-        $this->assertFalse($at('2030-01-04T00:00:00Z')->json('overlay.ft'));
-        $cfg['ft'] = 'maybe';
-        unset($cfg['phases'][1]['ft']);
-        file_put_contents($this->dir.'/config.json', json_encode($cfg));
-        Takeover::flushMemo();
-        $this->assertFalse($at('2030-01-02T00:00:00Z')->json('overlay.ft'));
-    }
-
-    public function test_effect_only_phase_sends_no_words_only_the_glitch_and_the_mask(): void
-    {
-        $this->mode('takeover', 'on');
-        $this->routes();
-        $cfg = json_decode(file_get_contents($this->dir.'/config.json'), true);
-        // g0: no title/text/link at all (= effect only by itself); p1 keeps its strip; p2: explicit strip:false with text
-        array_unshift($cfg['phases'], ['id' => 'g0', 'from' => '2029-12-31T00:00:00Z', 'style' => 'glitch']);
-        $cfg['phases'][2]['strip'] = false;
-        $cfg['phases'][2]['next'] = ['at' => '2030-01-05T17:00:00Z', 'label' => 'SECRET-NEXT-LABEL'];
-        $cfg['quiet'] = ['market', 'BAD SEG', 'market', '../x'];
-        file_put_contents($this->dir.'/config.json', json_encode($cfg));
-        Takeover::flushMemo();
-        $at = function (string $t) {
-            Carbon::setTestNow($t);
-
-            return $this->withoutCookies()->getJson('/api/v2/takeover')->assertOk();
-        };
-
-        $r = $at('2029-12-31T12:00:00Z');
-        $this->assertTrue($r->json('overlay.active'));
-        $this->assertFalse($r->json('overlay.strip'));
-        $this->assertSame('glitch', $r->json('overlay.style'));
-        $this->assertNull($r->json('overlay.title'));
-        $this->assertSame([], $r->json('overlay.lines'));
-        $this->assertNull($r->json('overlay.signature'), 'no signature either (the global line stays on the server)');
-        $this->assertFalse($r->json('overlay.ft'));
-        $this->assertSame([], $r->json('overlay.labels'));
-        $this->assertSame(Takeover::MASK_DEFAULTS, $r->json('overlay.mask'));
-        $this->assertStringStartsWith('/api/v2/takeover/asset/glyph.svg?v=', $r->json('overlay.glyph'), 'the mask image = the glyph asset');
-        $this->assertSame(['market'], $r->json('overlay.quiet'));
-        foreach (['SIGNATURE', 'NEXT-LABEL', 'FIRST', 'Hide'] as $n) {
-            $this->assertStringNotContainsString($n, $r->getContent());
-        }
-
-        // a normal phase still has its strip and no mask
-        $r = $at('2030-01-02T00:00:00Z');
-        $this->assertTrue($r->json('overlay.strip'));
-        $this->assertSame('FIRST-TITLE', $r->json('overlay.title'));
-        $this->assertNull($r->json('overlay.mask'));
-
-        // explicit strip:false wins over the phase's own words; next keeps only its time
-        $r = $at('2030-01-04T00:00:00Z');
-        $this->assertFalse($r->json('overlay.strip'));
-        $this->assertSame(['at' => '2030-01-05T17:00:00Z', 'label' => null], $r->json('overlay.next'));
-        foreach (['SECOND', 'SECRET-NEXT-LABEL', 'SIGNATURE'] as $n) {
-            $this->assertStringNotContainsString($n, $r->getContent());
-        }
-
-        // mask settings: clamped; false/null = no flashes; file-level default
-        $this->assertSame(['min' => 20, 'max' => 20, 'msMin' => 80, 'msMax' => 80, 'size' => 24],
-            Takeover::maskSettings(['mask' => ['min' => 1, 'max' => 2, 'msMin' => 5, 'msMax' => 1, 'size' => 3]], []));
-        $this->assertSame(['min' => 60, 'max' => 120, 'msMin' => 400, 'msMax' => 400, 'size' => 64],
-            Takeover::maskSettings([], ['mask' => ['min' => 60, 'max' => 120, 'msMin' => 900, 'msMax' => 999, 'size' => 99]]));
-        $this->assertNull(Takeover::maskSettings(['mask' => false], []));
-        $this->assertNull(Takeover::maskSettings(['mask' => null], ['mask' => ['min' => 40]]));
-        $this->assertNull(Takeover::maskSettings([], ['mask' => false]));
-
-        // file-level strip:false turns every phase into effect-only
-        $cfg['strip'] = false;
-        file_put_contents($this->dir.'/config.json', json_encode($cfg));
-        Takeover::flushMemo();
-        $r = $at('2030-01-02T00:00:00Z');
-        $this->assertFalse($r->json('overlay.strip'));
-        $this->assertStringNotContainsString('FIRST', $r->getContent());
-    }
-
     public function test_assets_only_when_declared_published_and_visible(): void
     {
         Carbon::setTestNow('2030-01-02T00:00:00Z');
@@ -422,6 +318,8 @@ class TakeoverTest extends TestCase
             $t->rememberToken();
             $t->timestamps();
         });
+        Route::middleware('web')->group(base_path('routes/quests.php'));
+        app('router')->getRoutes()->refreshNameLookups();
         Cache::flush();
     }
 
@@ -438,6 +336,47 @@ class TakeoverTest extends TestCase
         $user = User::firstOrCreate(['email' => $a->address], ['name' => $a->address, 'password' => 'x', 'auth_type' => 'passkey']);
 
         return $this->actingAs($user)->withSession([PasskeyLogin::SESSION_ACCOUNT => $a->id, PasskeyLogin::SESSION_CREDENTIAL => PasskeyCredential::where('passkey_account_id', $a->id)->value('id')]);
+    }
+
+    public function test_code_quest_created_in_admin_hidden_once_per_account_hash_only(): void
+    {
+        $this->questSetup();
+        $admin = User::create(['email' => '0xc327c7079fd1b4a3', 'name' => 'a', 'password' => 'x']);
+        $this->actingAs($admin)->postJson('/quests/admin/challenges', ['key' => 'code_reward', 'title' => 'Code', 'amount' => 500, 'verify' => 'code', 'code' => 'short'])->assertStatus(422);
+        $this->actingAs($admin)->postJson('/quests/admin/challenges', ['key' => 'code_reward', 'title' => 'Code', 'amount' => 500, 'verify' => 'code', 'code' => self::CODE, 'max_claims_total' => 2])->assertOk();
+        $this->actingAs($admin)->postJson('/quests/admin/challenges', ['key' => 'code_reward', 'title' => 'Dup', 'amount' => 1, 'verify' => 'code', 'code' => self::CODE])->assertStatus(422);
+        $c = QuestChallenge::where('key', 'code_reward')->firstOrFail();
+        $this->assertTrue($c->hidden);
+        $this->assertSame(QuestChallenge::codeHash(self::CODE), $c->secret_hash);
+        $this->assertStringNotContainsString(self::CODE, json_encode(DB::table('quest_challenges')->get()), 'the code itself is never stored');
+        $data = $this->actingAs($admin)->getJson('/quests/admin/data')->assertOk()->json('challenges');
+        $row = collect($data)->firstWhere('key', 'code_reward');
+        $this->assertTrue($row['has_code']);
+        $this->assertArrayNotHasKey('secret_hash', $row);
+
+        $a = $this->passkeyAccount(1);
+        $state = $this->as($a)->getJson('/quests/state')->assertOk()->json();
+        $this->assertNull(collect($state['challenges'])->firstWhere('key', 'code_reward'), 'hidden until claimed');
+        $this->as($a)->postJson('/quests/code_reward/claim', ['code' => 'nope-nope-nope'])->assertStatus(422);
+        $this->as($a)->postJson('/quests/code_reward/claim', [])->assertStatus(422);
+        $ok = $this->as($a)->postJson('/quests/code_reward/claim', ['code' => ' abc123 def456 ghi7 '])->assertOk(); // case/separators ignored
+        $this->assertSame('verified', $ok->json('status'));
+        $this->assertEquals(500, $ok->json('amount'));
+        $this->assertNotNull(collect($ok->json('state.challenges'))->firstWhere('key', 'code_reward'), 'listed once claimed');
+        $this->as($a)->postJson('/quests/code_reward/claim', ['code' => self::CODE])->assertStatus(409);
+
+        // wallet sessions can't claim; max_claims_total holds
+        $wallet = User::create(['email' => '0x1111111111111111', 'name' => 'w', 'password' => 'x']);
+        $this->actingAs($wallet)->postJson('/quests/code_reward/claim', ['code' => self::CODE])->assertStatus(401);
+        $this->as($this->passkeyAccount(2))->postJson('/quests/code_reward/claim', ['code' => self::CODE])->assertOk();
+        $this->as($this->passkeyAccount(3))->postJson('/quests/code_reward/claim', ['code' => self::CODE])->assertStatus(409);
+        $this->assertSame(2, QuestClaim::where('challenge_key', 'code_reward')->count());
+
+        // admin can rotate the code / unhide
+        $this->actingAs($admin)->postJson('/quests/admin/challenges/'.$c->id, ['code' => 'another-code-999', 'hidden' => false])->assertOk();
+        $c->refresh();
+        $this->assertSame(QuestChallenge::codeHash('another-code-999'), $c->secret_hash);
+        $this->assertFalse($c->hidden);
     }
 
     public function test_cli_code_quest_stores_only_the_hash(): void

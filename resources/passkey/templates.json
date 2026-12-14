@@ -355,6 +355,60 @@
       "customSigners": false,
       "cadence": "\nimport FungibleToken from 0xFungible\nimport NonFungibleToken from 0xNonFungible\nimport Flovatar, FlovatarComponent from 0xFlovatar\n\ntransaction(\n    componentId: UInt64,\n    address: Address) {\n\n    let flovatarComponentCollection: auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection\n    let flovatarComponentReceiverCollection: Capability<&{FlovatarComponent.CollectionPublic}>\n\n    prepare(account: auth(Storage) &Account) {\n        self.flovatarComponentCollection = account.storage.borrow<auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath)!\n\n        let receiverAccount = getAccount(address)\n        self.flovatarComponentReceiverCollection = receiverAccount.capabilities.get<&{FlovatarComponent.CollectionPublic}>(FlovatarComponent.CollectionPublicPath)\n    }\n\n    execute {\n        let component <- self.flovatarComponentCollection.withdraw(withdrawID: componentId)\n        if(component == nil){\n            panic(\"Component not found!\")\n        }\n        self.flovatarComponentReceiverCollection.borrow()!.deposit(token: <-component)\n    }\n}\n"
     },
+    "dust-sale-buy": {
+      "id": "dust-sale-buy",
+      "file": "resources/js/flow/dust-sale-buy.tx.js",
+      "function": "dustSaleBuyTx",
+      "sha256": "340f3ec7e942ef07b508d45f7b1e9d91c6b907e7d765b93891199bde7e77bb6f",
+      "argTypes": [
+        "Address",
+        "UInt64",
+        "UFix64"
+      ],
+      "limit": 9999,
+      "customSigners": false,
+      "cadence": "\nimport FungibleToken from 0xFungible\nimport NonFungibleToken from 0xNonFungible\nimport NFTStorefrontV2 from 0xStorefront2\nimport Flovatar, FlovatarComponent, Flobot, FlovatarDustCollectible, FlovatarDustCollectibleAccessory, FlovatarDustToken from 0xFlovatar\n\ntransaction(storefrontAddress: Address, listingResourceID: UInt64, expectedPrice: UFix64) {\n    let storefront: &{NFTStorefrontV2.StorefrontPublic}\n    let listing: &{NFTStorefrontV2.ListingPublic}\n    let listingID: UInt64\n    let payment: @{FungibleToken.Vault}\n    let collection: &{NonFungibleToken.Collection}\n\n    prepare(buyer: auth(Storage, Capabilities) &Account) {\n        assert(storefrontAddress != buyer.address, message: \"This is your own listing\")\n        self.storefront = getAccount(storefrontAddress).capabilities.borrow<&{NFTStorefrontV2.StorefrontPublic}>(NFTStorefrontV2.StorefrontPublicPath)\n            ?? panic(\"The seller has no Storefront\")\n        self.listingID = listingResourceID\n        self.listing = self.storefront.borrowListing(listingResourceID: listingResourceID) ?? panic(\"This listing is no longer available\")\n        let details = self.listing.getDetails()\n        assert(details.salePaymentVaultType == Type<@FlovatarDustToken.Vault>(), message: \"This is not a DUST listing\")\n        assert(!details.purchased, message: \"This item has already been sold\")\n        assert(details.salePrice == expectedPrice, message: \"The price of this listing has changed\")\n        assert(details.expiry > UInt64(getCurrentBlock().timestamp), message: \"This listing has expired\")\n        assert(self.listing.hasListingBecomeGhosted(), message: \"The seller no longer holds this item\")\n\n        // Buyer collection for the listed NFT type (created if missing, same capabilities as init-account-dust)\n        var path: StoragePath? = nil\n        if details.nftType == Type<@Flovatar.NFT>() {\n            if buyer.storage.borrow<&Flovatar.Collection>(from: Flovatar.CollectionStoragePath) == nil {\n                buyer.storage.save<@{NonFungibleToken.Collection}>(<-Flovatar.createEmptyCollection(nftType: Type<@Flovatar.Collection>()), to: Flovatar.CollectionStoragePath)\n            }\n            if !buyer.capabilities.get<&Flovatar.Collection>(Flovatar.CollectionPublicPath).check() {\n                buyer.capabilities.unpublish(Flovatar.CollectionPublicPath)\n                buyer.capabilities.publish(buyer.capabilities.storage.issue<&Flovatar.Collection>(Flovatar.CollectionStoragePath), at: Flovatar.CollectionPublicPath)\n            }\n            path = Flovatar.CollectionStoragePath\n        } else if details.nftType == Type<@FlovatarComponent.NFT>() {\n            if buyer.storage.borrow<&FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath) == nil {\n                buyer.storage.save<@{NonFungibleToken.Collection}>(<-FlovatarComponent.createEmptyCollection(nftType: Type<@FlovatarComponent.Collection>()), to: FlovatarComponent.CollectionStoragePath)\n            }\n            if !buyer.capabilities.get<&FlovatarComponent.Collection>(FlovatarComponent.CollectionPublicPath).check() {\n                buyer.capabilities.unpublish(FlovatarComponent.CollectionPublicPath)\n                buyer.capabilities.publish(buyer.capabilities.storage.issue<&FlovatarComponent.Collection>(FlovatarComponent.CollectionStoragePath), at: FlovatarComponent.CollectionPublicPath)\n            }\n            path = FlovatarComponent.CollectionStoragePath\n        } else if details.nftType == Type<@Flobot.NFT>() {\n            if buyer.storage.borrow<&Flobot.Collection>(from: Flobot.CollectionStoragePath) == nil {\n                buyer.storage.save<@{NonFungibleToken.Collection}>(<-Flobot.createEmptyCollection(nftType: Type<@Flobot.Collection>()), to: Flobot.CollectionStoragePath)\n            }\n            if !buyer.capabilities.get<&Flobot.Collection>(Flobot.CollectionPublicPath).check() {\n                buyer.capabilities.unpublish(Flobot.CollectionPublicPath)\n                buyer.capabilities.publish(buyer.capabilities.storage.issue<&Flobot.Collection>(Flobot.CollectionStoragePath), at: Flobot.CollectionPublicPath)\n            }\n            path = Flobot.CollectionStoragePath\n        } else if details.nftType == Type<@FlovatarDustCollectible.NFT>() {\n            if buyer.storage.borrow<&FlovatarDustCollectible.Collection>(from: FlovatarDustCollectible.CollectionStoragePath) == nil {\n                buyer.storage.save<@{NonFungibleToken.Collection}>(<-FlovatarDustCollectible.createEmptyCollection(nftType: Type<@FlovatarDustCollectible.Collection>()), to: FlovatarDustCollectible.CollectionStoragePath)\n            }\n            if !buyer.capabilities.get<&FlovatarDustCollectible.Collection>(FlovatarDustCollectible.CollectionPublicPath).check() {\n                buyer.capabilities.unpublish(FlovatarDustCollectible.CollectionPublicPath)\n                buyer.capabilities.publish(buyer.capabilities.storage.issue<&FlovatarDustCollectible.Collection>(FlovatarDustCollectible.CollectionStoragePath), at: FlovatarDustCollectible.CollectionPublicPath)\n            }\n            path = FlovatarDustCollectible.CollectionStoragePath\n        } else if details.nftType == Type<@FlovatarDustCollectibleAccessory.NFT>() {\n            if buyer.storage.borrow<&FlovatarDustCollectibleAccessory.Collection>(from: FlovatarDustCollectibleAccessory.CollectionStoragePath) == nil {\n                buyer.storage.save<@{NonFungibleToken.Collection}>(<-FlovatarDustCollectibleAccessory.createEmptyCollection(nftType: Type<@FlovatarDustCollectibleAccessory.Collection>()), to: FlovatarDustCollectibleAccessory.CollectionStoragePath)\n            }\n            if !buyer.capabilities.get<&FlovatarDustCollectibleAccessory.Collection>(FlovatarDustCollectibleAccessory.CollectionPublicPath).check() {\n                buyer.capabilities.unpublish(FlovatarDustCollectibleAccessory.CollectionPublicPath)\n                buyer.capabilities.publish(buyer.capabilities.storage.issue<&FlovatarDustCollectibleAccessory.Collection>(FlovatarDustCollectibleAccessory.CollectionStoragePath), at: FlovatarDustCollectibleAccessory.CollectionPublicPath)\n            }\n            path = FlovatarDustCollectibleAccessory.CollectionStoragePath\n        }\n        let storagePath = path ?? panic(\"This item type is not sold on Flovatar\")\n        self.collection = buyer.storage.borrow<&{NonFungibleToken.Collection}>(from: storagePath) ?? panic(\"Could not borrow your collection\")\n\n        // Buyer DUST vault (created if missing; then the balance check fails with a clear message)\n        if buyer.storage.borrow<&FlovatarDustToken.Vault>(from: FlovatarDustToken.VaultStoragePath) == nil {\n            buyer.storage.save(<-FlovatarDustToken.createEmptyVault(vaultType: Type<@FlovatarDustToken.Vault>()), to: FlovatarDustToken.VaultStoragePath)\n        }\n        if !buyer.capabilities.get<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultReceiverPath).check() {\n            buyer.capabilities.unpublish(FlovatarDustToken.VaultReceiverPath)\n            buyer.capabilities.publish(buyer.capabilities.storage.issue<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultStoragePath), at: FlovatarDustToken.VaultReceiverPath)\n        }\n        if !buyer.capabilities.get<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultBalancePath).check() {\n            buyer.capabilities.unpublish(FlovatarDustToken.VaultBalancePath)\n            buyer.capabilities.publish(buyer.capabilities.storage.issue<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultStoragePath), at: FlovatarDustToken.VaultBalancePath)\n        }\n        let vault = buyer.storage.borrow<auth(FungibleToken.Withdraw) &FlovatarDustToken.Vault>(from: FlovatarDustToken.VaultStoragePath)\n            ?? panic(\"Could not borrow your DUST vault\")\n        assert(vault.balance >= details.salePrice, message: \"Not enough DUST for this purchase\")\n        self.payment <- vault.withdraw(amount: details.salePrice)\n    }\n\n    execute {\n        let item <- self.listing.purchase(payment: <-self.payment, commissionRecipient: nil)\n        self.collection.deposit(token: <-item)\n        // remove the sold listing from the seller's Storefront right away (no \"sold, waiting for clean-up\" leftovers)\n        self.storefront.cleanupPurchasedListings(listingResourceID: self.listingID)\n    }\n}\n"
+    },
+    "dust-sale-cancel": {
+      "id": "dust-sale-cancel",
+      "file": "resources/js/flow/dust-sale-cancel.tx.js",
+      "function": "dustSaleCancelTx",
+      "sha256": "dbfd2ce3ea2c22a3579ac392758b581ba98e37a8dd3da8bb2e6e03605c91c6df",
+      "argTypes": [
+        "UInt64"
+      ],
+      "limit": 9999,
+      "customSigners": false,
+      "cadence": "\nimport NFTStorefrontV2 from 0xStorefront2\n\ntransaction(listingResourceID: UInt64) {\n    let storefront: auth(NFTStorefrontV2.RemoveListing) &NFTStorefrontV2.Storefront\n\n    prepare(acct: auth(Storage) &Account) {\n        self.storefront = acct.storage.borrow<auth(NFTStorefrontV2.RemoveListing) &NFTStorefrontV2.Storefront>(from: NFTStorefrontV2.StorefrontStoragePath)\n            ?? panic(\"You have no Storefront\")\n    }\n\n    execute {\n        if self.storefront.borrowListing(listingResourceID: listingResourceID) != nil {\n            self.storefront.removeListing(listingResourceID: listingResourceID)\n        }\n    }\n}\n"
+    },
+    "dust-sale-cleanup": {
+      "id": "dust-sale-cleanup",
+      "file": "resources/js/flow/dust-sale-cleanup.tx.js",
+      "function": "dustSaleCleanupTx",
+      "sha256": "c86c1c3121ae14bc3e44053bde306f9e0cba64c1369fea499fce5c46d80051c2",
+      "argTypes": [
+        "Address",
+        "UInt64"
+      ],
+      "limit": 9999,
+      "customSigners": false,
+      "cadence": "\nimport NFTStorefrontV2 from 0xStorefront2\n\ntransaction(storefrontAddress: Address, listingResourceID: UInt64) {\n    let storefront: &{NFTStorefrontV2.StorefrontPublic}\n\n    prepare(acct: &Account) {\n        self.storefront = getAccount(storefrontAddress).capabilities.borrow<&{NFTStorefrontV2.StorefrontPublic}>(NFTStorefrontV2.StorefrontPublicPath)\n            ?? panic(\"No Storefront at this address\")\n    }\n\n    execute {\n        if let listing = self.storefront.borrowListing(listingResourceID: listingResourceID) {\n            let details = listing.getDetails()\n            if details.purchased {\n                self.storefront.cleanupPurchasedListings(listingResourceID: listingResourceID)\n            } else if !listing.hasListingBecomeGhosted() {\n                self.storefront.cleanupGhostListings(listingResourceID: listingResourceID)\n            } else if details.expiry <= UInt64(getCurrentBlock().timestamp) {\n                let ids = self.storefront.getListingIDs()\n                let index = UInt64(ids.firstIndex(of: listingResourceID)!)\n                self.storefront.cleanupExpiredListings(fromIndex: index, toIndex: index)\n            } else {\n                panic(\"This listing is still valid\")\n            }\n        }\n    }\n}\n"
+    },
+    "dust-sale-create": {
+      "id": "dust-sale-create",
+      "file": "resources/js/flow/dust-sale-create.tx.js",
+      "function": "dustSaleCreateTx",
+      "sha256": "20c5abf0797c909d7a0f86e17d5314dde8260ce36585081dca6916ceed4fd9c1",
+      "argTypes": [
+        "String",
+        "UInt64",
+        "UFix64",
+        "UInt64"
+      ],
+      "limit": 9999,
+      "customSigners": false,
+      "cadence": "\nimport FungibleToken from 0xFungible\nimport NonFungibleToken from 0xNonFungible\nimport MetadataViews from 0xMetadataViews\nimport NFTStorefrontV2 from 0xStorefront2\nimport Flovatar, FlovatarComponent, Flobot, FlovatarDustCollectible, FlovatarDustCollectibleAccessory, FlovatarDustToken, FlovatarMarketplace from 0xFlovatar\n\ntransaction(kind: String, saleItemID: UInt64, saleItemPrice: UFix64, expiry: UInt64) {\n    let storefront: auth(NFTStorefrontV2.CreateListing, NFTStorefrontV2.RemoveListing) &NFTStorefrontV2.Storefront\n    let provider: Capability<auth(NonFungibleToken.Withdraw) &{NonFungibleToken.Collection}>\n    let nftType: Type\n    let saleCuts: [NFTStorefrontV2.SaleCut]\n\n    prepare(acct: auth(Storage, Capabilities) &Account) {\n        assert(saleItemPrice > 0.0 && saleItemPrice <= 999999.0, message: \"The price must be between 0 and 999,999 DUST\")\n        assert(expiry > UInt64(getCurrentBlock().timestamp), message: \"The expiry must be in the future\")\n\n        // Seller DUST vault + public receiver/balance (same capabilities as init-account-dust)\n        if acct.storage.borrow<&FlovatarDustToken.Vault>(from: FlovatarDustToken.VaultStoragePath) == nil {\n            acct.storage.save(<-FlovatarDustToken.createEmptyVault(vaultType: Type<@FlovatarDustToken.Vault>()), to: FlovatarDustToken.VaultStoragePath)\n        }\n        if !acct.capabilities.get<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultReceiverPath).check() {\n            acct.capabilities.unpublish(FlovatarDustToken.VaultReceiverPath)\n            acct.capabilities.publish(acct.capabilities.storage.issue<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultStoragePath), at: FlovatarDustToken.VaultReceiverPath)\n        }\n        if !acct.capabilities.get<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultBalancePath).check() {\n            acct.capabilities.unpublish(FlovatarDustToken.VaultBalancePath)\n            acct.capabilities.publish(acct.capabilities.storage.issue<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultStoragePath), at: FlovatarDustToken.VaultBalancePath)\n        }\n\n        var path: StoragePath? = nil\n        var itemType: Type? = nil\n        if kind == \"flovatar\" {\n            path = Flovatar.CollectionStoragePath\n            itemType = Type<@Flovatar.NFT>()\n        } else if kind == \"flobit\" {\n            path = FlovatarComponent.CollectionStoragePath\n            itemType = Type<@FlovatarComponent.NFT>()\n        } else if kind == \"flobot\" {\n            path = Flobot.CollectionStoragePath\n            itemType = Type<@Flobot.NFT>()\n        } else if kind == \"collectible\" {\n            path = FlovatarDustCollectible.CollectionStoragePath\n            itemType = Type<@FlovatarDustCollectible.NFT>()\n        } else if kind == \"accessory\" {\n            path = FlovatarDustCollectibleAccessory.CollectionStoragePath\n            itemType = Type<@FlovatarDustCollectibleAccessory.NFT>()\n        }\n        let storagePath = path ?? panic(\"Unknown item kind\")\n        self.nftType = itemType!\n\n        // Listed for FLOW on FlovatarMarketplace (the NFT sits in the sale collection): take it back first\n        if kind == \"flovatar\" || kind == \"flobit\" {\n            if let market = acct.storage.borrow<auth(FlovatarMarketplace.Withdraw) &FlovatarMarketplace.SaleCollection>(from: FlovatarMarketplace.CollectionStoragePath) {\n                if kind == \"flovatar\" && market.getFlovatarIDs().contains(saleItemID) {\n                    let collection = acct.storage.borrow<&Flovatar.Collection>(from: Flovatar.CollectionStoragePath) ?? panic(\"Missing Flovatar collection\")\n                    collection.deposit(token: <-market.withdrawFlovatar(tokenId: saleItemID))\n                }\n                if kind == \"flobit\" && market.getFlovatarComponentIDs().contains(saleItemID) {\n                    let collection = acct.storage.borrow<&FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath) ?? panic(\"Missing Flobit collection\")\n                    collection.deposit(token: <-market.withdrawFlovatarComponent(tokenId: saleItemID))\n                }\n            }\n        }\n\n        // Storefront (created on first use)\n        if acct.storage.borrow<&NFTStorefrontV2.Storefront>(from: NFTStorefrontV2.StorefrontStoragePath) == nil {\n            acct.storage.save(<-NFTStorefrontV2.createStorefront(), to: NFTStorefrontV2.StorefrontStoragePath)\n            acct.capabilities.unpublish(NFTStorefrontV2.StorefrontPublicPath)\n            acct.capabilities.publish(acct.capabilities.storage.issue<&NFTStorefrontV2.Storefront>(NFTStorefrontV2.StorefrontStoragePath), at: NFTStorefrontV2.StorefrontPublicPath)\n        }\n        self.storefront = acct.storage.borrow<auth(NFTStorefrontV2.CreateListing, NFTStorefrontV2.RemoveListing) &NFTStorefrontV2.Storefront>(from: NFTStorefrontV2.StorefrontStoragePath)\n            ?? panic(\"Could not borrow your Storefront\")\n\n        // One listing per item: remove older listings of this NFT (any currency). NFTStorefrontV2.cleanupGhostListings\n        // destroys a listing but leaves its id in the storefront index (getExistingListingIDs), and removeListing panics\n        // \"missing Listing\" on such an id: only remove listings that can still be borrowed.\n        for listingID in self.storefront.getExistingListingIDs(nftType: self.nftType, nftID: saleItemID) {\n            if self.storefront.borrowListing(listingResourceID: listingID) != nil {\n                self.storefront.removeListing(listingResourceID: listingID)\n            }\n        }\n\n        // Reuse an existing withdraw capability for the collection instead of issuing a new controller per listing\n        let providerType = Type<auth(NonFungibleToken.Withdraw) &{NonFungibleToken.Collection}>()\n        var existing: Capability<auth(NonFungibleToken.Withdraw) &{NonFungibleToken.Collection}>? = nil\n        for controller in acct.capabilities.storage.getControllers(forPath: storagePath) {\n            if controller.borrowType == providerType {\n                existing = controller.capability as! Capability<auth(NonFungibleToken.Withdraw) &{NonFungibleToken.Collection}>\n                break\n            }\n        }\n        self.provider = existing ?? acct.capabilities.storage.issue<auth(NonFungibleToken.Withdraw) &{NonFungibleToken.Collection}>(storagePath)\n        let collectionRef = self.provider.borrow() ?? panic(\"Could not borrow your collection\")\n        let nft = collectionRef.borrowNFT(saleItemID) ?? panic(\"This item is not in your collection\")\n        assert(nft.isInstance(self.nftType), message: \"Wrong item type\")\n\n        // Sale cuts\n        let marketplace = getAccount(0xFlovatar).capabilities.get<&{FungibleToken.Receiver}>(FlovatarDustToken.VaultReceiverPath)\n        assert(marketplace.check(), message: \"Marketplace DUST receiver missing\")\n        let seller = acct.capabilities.get<&{FungibleToken.Receiver}>(FlovatarDustToken.VaultReceiverPath)\n        assert(seller.check(), message: \"Your DUST receiver is missing\")\n\n        let fee = saleItemPrice * Flovatar.getMarketplaceCut()\n        var creatorShare = 0.0\n        var creatorCuts: [NFTStorefrontV2.SaleCut] = []\n        if let royalties = nft.resolveView(Type<MetadataViews.Royalties>()) as! MetadataViews.Royalties? {\n            for royalty in royalties.getRoyalties() {\n                let creator = royalty.receiver.address\n                if creator != 0xFlovatar && creator != acct.address && royalty.cut > 0.0 && creatorShare + royalty.cut <= 0.1 {\n                    let receiver = getAccount(creator).capabilities.get<&{FungibleToken.Receiver}>(FlovatarDustToken.VaultReceiverPath)\n                    if receiver.check() {\n                        creatorShare = creatorShare + royalty.cut\n                        creatorCuts.append(NFTStorefrontV2.SaleCut(receiver: receiver, amount: saleItemPrice * royalty.cut))\n                    }\n                }\n            }\n        }\n        var creatorTotal = 0.0\n        for cut in creatorCuts {\n            creatorTotal = creatorTotal + cut.amount\n        }\n        var cuts: [NFTStorefrontV2.SaleCut] = [NFTStorefrontV2.SaleCut(receiver: seller, amount: saleItemPrice - fee - creatorTotal)]\n        cuts.appendAll(creatorCuts)\n        if fee > 0.0 {\n            cuts.append(NFTStorefrontV2.SaleCut(receiver: marketplace, amount: fee))\n        }\n        self.saleCuts = cuts\n    }\n\n    execute {\n        self.storefront.createListing(\n            nftProviderCapability: self.provider,\n            nftType: self.nftType,\n            nftID: saleItemID,\n            salePaymentVaultType: Type<@FlovatarDustToken.Vault>(),\n            saleCuts: self.saleCuts,\n            marketplacesCapability: nil,\n            customID: \"flovatar-dust\",\n            commissionAmount: 0.0,\n            expiry: expiry\n        )\n    }\n}\n"
+    },
     "dust-swap-buy-dust-listing": {
       "id": "dust-swap-buy-dust-listing",
       "file": "resources/js/flow/dust-swap-buy-dust-listing.tx.js",
@@ -889,118 +943,6 @@
       "customSigners": false,
       "cadence": "\nimport Flovatar, FlovatarComponent, FlovatarComponentTemplate, FlovatarPack, FlovatarMarketplace from 0xFlovatar\nimport FungibleToken from 0xFungible\nimport NonFungibleToken from 0xNonFungible\nimport FlowToken from 0xFlowToken\nimport MetadataViews from 0xMetadataViews\n\n\ntransaction {\n  // We want the account's address for later so we can verify if the account was initialized properly\n  let address: Address\n\n  prepare(account: auth(Capabilities) &Account) {\n    // save the address for the post check\n    self.address = account.address\n\n    let flovatarCapMeta = account.capabilities.get<&Flovatar.Collection>(Flovatar.CollectionPublicPath)\n    if(!flovatarCapMeta.check()) {\n        account.capabilities.unpublish(Flovatar.CollectionPublicPath)\n        account.capabilities.publish(\n            account.capabilities.storage.issue<&Flovatar.Collection>(Flovatar.CollectionStoragePath),\n            at: Flovatar.CollectionPublicPath\n        )\n    }\n\n    let flovatarComponentCapMeta = account.capabilities.get<&FlovatarComponent.Collection>(FlovatarComponent.CollectionPublicPath)\n    if(!flovatarComponentCapMeta.check()) {\n        account.capabilities.unpublish(FlovatarComponent.CollectionPublicPath)\n        account.capabilities.publish(\n            account.capabilities.storage.issue<&FlovatarComponent.Collection>(FlovatarComponent.CollectionStoragePath),\n            at: FlovatarComponent.CollectionPublicPath\n        )\n    }\n\n\n  }\n\n}\n"
     },
-    "island-clear-residents": {
-      "id": "island-clear-residents",
-      "file": "resources/js/flow/island-clear-residents.tx.js",
-      "function": "islandClearResidentsTx",
-      "sha256": "28637b9cea1f4f34072261ea039a683b03fc15cffbcdeed7926ccc75005043d2",
-      "argTypes": [
-        "UInt64",
-        "Array(String)"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(islandId: UInt64, slots: [String]) {\n    let island: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.NFT\n    prepare(signer: auth(BorrowValue) &Account) {\n        let col = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)\n            ?? panic(\"No island collection\")\n        self.island = col.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n    }\n    execute {\n        if slots.length == 0 {\n            self.island.clearAllResidents()\n        } else {\n            for s in slots { self.island.clearResident(slot: s) }\n        }\n    }\n}\n"
-    },
-    "island-move-resident": {
-      "id": "island-move-resident",
-      "file": "resources/js/flow/island-move-resident.tx.js",
-      "function": "islandMoveResidentTx",
-      "sha256": "85e1d324a09284724d1c2cba9a5de9a7540e06bc4717fce230bc64d9d160b24c",
-      "argTypes": [
-        "UInt64",
-        "String",
-        "String"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(islandId: UInt64, fromSlot: String, toSlot: String) {\n    let island: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.NFT\n    prepare(signer: auth(BorrowValue) &Account) {\n        let col = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)\n            ?? panic(\"No island collection\")\n        self.island = col.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n    }\n    execute { self.island.moveResident(fromSlot: fromSlot, toSlot: toSlot) }\n}\n"
-    },
-    "island-open-pack": {
-      "id": "island-open-pack",
-      "file": "resources/js/flow/island-open-pack.tx.js",
-      "function": "islandOpenPackTx",
-      "sha256": "ffc5190b4d46f0cb8abbfb3a00fe6e6bbc64bc5d60dea8825f1378c91b520147",
-      "argTypes": [
-        "UInt64"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarComponent, FlovatarPack from 0xFlovatar\n\ntransaction(packId: UInt64) {\n    let packs: auth(FlovatarPack.WithdrawEnt) &FlovatarPack.Collection\n\n    prepare(signer: auth(Storage, Capabilities) &Account) {\n        if signer.storage.type(at: FlovatarComponent.CollectionStoragePath) == nil {\n            signer.storage.save(<-FlovatarComponent.createEmptyCollection(nftType: Type<@FlovatarComponent.NFT>()), to: FlovatarComponent.CollectionStoragePath)\n        }\n        if !signer.capabilities.get<&{FlovatarComponent.CollectionPublic}>(FlovatarComponent.CollectionPublicPath).check() {\n            signer.capabilities.unpublish(FlovatarComponent.CollectionPublicPath)\n            signer.capabilities.publish(signer.capabilities.storage.issue<&FlovatarComponent.Collection>(FlovatarComponent.CollectionStoragePath), at: FlovatarComponent.CollectionPublicPath)\n        }\n        self.packs = signer.storage.borrow<auth(FlovatarPack.WithdrawEnt) &FlovatarPack.Collection>(from: FlovatarPack.CollectionStoragePath)\n            ?? panic(\"No pack collection\")\n    }\n\n    execute {\n        self.packs.openPack(id: packId)\n    }\n}\n"
-    },
-    "island-set-layer": {
-      "id": "island-set-layer",
-      "file": "resources/js/flow/island-set-layer.tx.js",
-      "function": "islandSetLayerTx",
-      "sha256": "5a437e231be00e1e2caae08a4e9ca1b4fa2de28e105e8ec27e6cce4befe9f80d",
-      "argTypes": [
-        "UInt64",
-        "String",
-        "Optional(UInt64)"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(islandId: UInt64, layer: String, templateId: UInt64?) {\n    let island: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.NFT\n    prepare(signer: auth(BorrowValue) &Account) {\n        let col = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)\n            ?? panic(\"No island collection\")\n        self.island = col.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n    }\n    execute {\n        self.island.setLayer(layer: layer, templateId: templateId)\n    }\n}\n"
-    },
-    "island-set-name-description": {
-      "id": "island-set-name-description",
-      "file": "resources/js/flow/island-set-name-description.tx.js",
-      "function": "islandSetNameDescriptionTx",
-      "sha256": "c2ba2948379c2b9243684300c3d443644ce9b27bdefa8b4da2d0bf8ee1e710d1",
-      "argTypes": [
-        "UInt64",
-        "Optional(String)",
-        "Optional(String)"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(islandId: UInt64, name: String?, description: String?) {\n    let island: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.NFT\n    prepare(signer: auth(BorrowValue) &Account) {\n        let col = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)\n            ?? panic(\"No island collection\")\n        self.island = col.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n    }\n    execute {\n        if name != nil { self.island.setName(name!, payment: nil) }\n        if description != nil { self.island.setDescription(description!, payment: nil) }\n    }\n}\n"
-    },
-    "island-set-residents": {
-      "id": "island-set-residents",
-      "file": "resources/js/flow/island-set-residents.tx.js",
-      "function": "islandSetResidentsTx",
-      "sha256": "8ef4d0d53f6c9e3faba6d1e0bb58c0433d21cba38f79ce4eda8cba9146f30d61",
-      "argTypes": [
-        "UInt64",
-        "Array(String)",
-        "Array(String)",
-        "Array(UInt64)"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(islandId: UInt64, slots: [String], nftTypes: [String], nftIds: [UInt64]) {\n    let island: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.NFT\n    prepare(signer: auth(BorrowValue) &Account) {\n        assert(slots.length == nftTypes.length && slots.length == nftIds.length, message: \"length mismatch\")\n        let col = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)\n            ?? panic(\"No island collection\")\n        self.island = col.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n    }\n    execute {\n        var i = 0\n        while i < slots.length {\n            let t = CompositeType(nftTypes[i]) ?? panic(\"Unknown NFT type\")\n            self.island.setResident(slot: slots[i], nftType: t, nftId: nftIds[i], collectionPath: nil, metadata: {})\n            i = i + 1\n        }\n    }\n}\n"
-    },
-    "island-terraform": {
-      "id": "island-terraform",
-      "file": "resources/js/flow/island-terraform.tx.js",
-      "function": "islandTerraformTx",
-      "sha256": "416b426583bbb8779b75d4d38c78b24a69d0427c121a65ca17ea68a0b7629885",
-      "argTypes": [
-        "Array(UInt64)",
-        "Dictionary(String,UInt64)",
-        "Optional(String)"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport NonFungibleToken from 0xNonFungible\nimport FlovatarComponent from 0xFlovatar\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(deedIds: [UInt64], layers: {String: UInt64}, tint: String?) {\n    let deeds: @[FlovatarComponent.NFT]\n    let collection: &FlovatarAsteroidIsland.Collection\n\n    prepare(signer: auth(Storage, Capabilities) &Account) {\n        if signer.storage.type(at: FlovatarAsteroidIsland.CollectionStoragePath) == nil {\n            signer.storage.save(<-FlovatarAsteroidIsland.createEmptyCollection(nftType: Type<@FlovatarAsteroidIsland.NFT>()), to: FlovatarAsteroidIsland.CollectionStoragePath)\n        }\n        if !signer.capabilities.get<&FlovatarAsteroidIsland.Collection>(FlovatarAsteroidIsland.CollectionPublicPath).check() {\n            signer.capabilities.unpublish(FlovatarAsteroidIsland.CollectionPublicPath)\n            signer.capabilities.publish(\n                signer.capabilities.storage.issue<&FlovatarAsteroidIsland.Collection>(FlovatarAsteroidIsland.CollectionStoragePath),\n                at: FlovatarAsteroidIsland.CollectionPublicPath)\n        }\n        self.collection = signer.storage.borrow<&FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)!\n\n        let components = signer.storage.borrow<auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath)\n            ?? panic(\"No FlovatarComponent collection\")\n        self.deeds <- []\n        for id in deedIds {\n            self.deeds.append(<-(components.withdraw(withdrawID: id) as! @FlovatarComponent.NFT))\n        }\n    }\n\n    execute {\n        FlovatarAsteroidIsland.terraform(deeds: <-self.deeds, layers: layers, tint: tint, collection: self.collection, payment: nil)\n    }\n}\n"
-    },
-    "island-update-residents": {
-      "id": "island-update-residents",
-      "file": "resources/js/flow/island-update-residents.tx.js",
-      "function": "islandUpdateResidentsTx",
-      "sha256": "2749a5f8f2918a4c5e07334f62b500c644b6a9f4b77a1ba36d164ef650d5bf91",
-      "argTypes": [
-        "UInt64",
-        "Array(String)",
-        "Array(String)",
-        "Array(String)",
-        "Array(UInt64)"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(islandId: UInt64, clearSlots: [String], slots: [String], nftTypes: [String], nftIds: [UInt64]) {\n    let island: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.NFT\n    prepare(signer: auth(BorrowValue) &Account) {\n        assert(slots.length == nftTypes.length && slots.length == nftIds.length, message: \"length mismatch\")\n        let col = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)\n            ?? panic(\"No island collection\")\n        self.island = col.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n    }\n    execute {\n        let residents = self.island.getResidents()\n        for slot in clearSlots {\n            if residents[slot] != nil { self.island.clearResident(slot: slot) }\n        }\n        var i = 0\n        while i < slots.length {\n            let t = CompositeType(nftTypes[i]) ?? panic(\"Unknown NFT type\")\n            self.island.setResident(slot: slots[i], nftType: t, nftId: nftIds[i], collectionPath: nil, metadata: {})\n            i = i + 1\n        }\n    }\n}\n"
-    },
     "pack-buy-dapper-v2": {
       "id": "pack-buy-dapper-v2",
       "file": "resources/js/flow/pack-buy-dapper-v2.tx.js",
@@ -1073,48 +1015,6 @@
       "limit": 9999,
       "customSigners": false,
       "cadence": "\nimport Flovatar, FlovatarComponent, FlovatarComponentTemplate, FlovatarPack, FlovatarMarketplace from 0xFlovatar\nimport FungibleToken from 0xFungible\nimport NonFungibleToken from 0xNonFungible\nimport FlowToken from 0xFlowToken\n\ntransaction(packId: UInt64) {\n\n    let flovatarPackCollection: auth(FlovatarPack.WithdrawEnt) &FlovatarPack.Collection\n\n    prepare(account: auth(Storage) &Account) {\n        self.flovatarPackCollection = account.storage.borrow<auth(FlovatarPack.WithdrawEnt) &FlovatarPack.Collection>(from: FlovatarPack.CollectionStoragePath)!\n    }\n\n    execute {\n        self.flovatarPackCollection.openPack(id: packId)\n    }\n\n}\n"
-    },
-    "rewind-buy-flow": {
-      "id": "rewind-buy-flow",
-      "file": "resources/js/flow/rewind-buy-flow.tx.js",
-      "function": "rewindBuyFlowTx",
-      "sha256": "5386576b5442e4cf11cd60f77f5c9e486fb89fd91c44539c87e33d27cfd30f98",
-      "argTypes": [
-        "UInt64",
-        "UFix64",
-        "UInt64",
-        "String"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport FlovatarComponent, FlovatarPack from 0xFlovatar\nimport FungibleToken from 0xFungible\nimport FlowToken from 0xFlowToken\n\ntransaction(tokenId: UInt64, amount: UFix64, expiry: UInt64, signature: String) {\n    let collectionCap: Capability<&{FlovatarPack.CollectionPublic}>\n    let payment: @{FungibleToken.Vault}\n\n    prepare(account: auth(Storage, Capabilities) &Account) {\n        assert(amount <= account.availableBalance, message: \"Not enough FLOW (the storage reserve can't be spent)\")\n        if account.storage.borrow<&FlovatarPack.Collection>(from: FlovatarPack.CollectionStoragePath) == nil {\n            let wallet = account.capabilities.get<&FlowToken.Vault>(/public/flowTokenReceiver)\n            account.storage.save<@FlovatarPack.Collection>(<- FlovatarPack.createEmptyCollection(ownerVault: wallet), to: FlovatarPack.CollectionStoragePath)\n        }\n        if !account.capabilities.get<&FlovatarPack.Collection>(FlovatarPack.CollectionPublicPath).check() {\n            account.capabilities.unpublish(FlovatarPack.CollectionPublicPath)\n            account.capabilities.publish(account.capabilities.storage.issue<&FlovatarPack.Collection>(FlovatarPack.CollectionStoragePath), at: FlovatarPack.CollectionPublicPath)\n        }\n        if account.storage.type(at: FlovatarComponent.CollectionStoragePath) == nil {\n            account.storage.save(<-FlovatarComponent.createEmptyCollection(nftType: Type<@FlovatarComponent.NFT>()), to: FlovatarComponent.CollectionStoragePath)\n        }\n        if !account.capabilities.get<&{FlovatarComponent.CollectionPublic}>(FlovatarComponent.CollectionPublicPath).check() {\n            account.capabilities.unpublish(FlovatarComponent.CollectionPublicPath)\n            account.capabilities.publish(account.capabilities.storage.issue<&FlovatarComponent.Collection>(FlovatarComponent.CollectionStoragePath), at: FlovatarComponent.CollectionPublicPath)\n        }\n        self.collectionCap = account.capabilities.get<&{FlovatarPack.CollectionPublic}>(FlovatarPack.CollectionPublicPath)\n        let vault = account.storage.borrow<auth(FungibleToken.Withdraw) &FlowToken.Vault>(from: /storage/flowTokenVault)\n            ?? panic(\"Could not borrow your FLOW vault\")\n        self.payment <- vault.withdraw(amount: amount)\n    }\n\n    execute {\n        FlovatarPack.purchasePack(tokenId: tokenId, recipientCap: self.collectionCap, buyTokens: <- self.payment, expiry: expiry, signature: signature, expectedPrice: amount)\n    }\n}\n"
-    },
-    "rewind-sv-buy-flow": {
-      "id": "rewind-sv-buy-flow",
-      "file": "resources/js/flow/rewind-sv-buy-flow.tx.js",
-      "function": "rewindSvBuyFlowTx",
-      "sha256": "26eba0aa9edadc9428c88587e10f002f23b575e866ed30bec452a94324aaba96",
-      "argTypes": [
-        "UInt64",
-        "UFix64",
-        "UInt64",
-        "String"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport Sportbit, SportvatarPack from 0xSportvatar\nimport NonFungibleToken from 0xNonFungible\nimport FungibleToken from 0xFungible\nimport FlowToken from 0xFlowToken\n\ntransaction(tokenId: UInt64, amount: UFix64, expiry: UInt64, signature: String) {\n    let collectionCap: Capability<&{SportvatarPack.CollectionPublic}>\n    let payment: @FlowToken.Vault\n\n    prepare(account: auth(Storage, Capabilities) &Account) {\n        assert(amount <= account.availableBalance, message: \"Not enough FLOW (the storage reserve can't be spent)\")\n        if account.storage.borrow<&SportvatarPack.Collection>(from: SportvatarPack.CollectionStoragePath) == nil {\n            account.storage.save<@SportvatarPack.Collection>(<- SportvatarPack.createEmptyCollection(), to: SportvatarPack.CollectionStoragePath)\n        }\n        if !account.capabilities.get<&SportvatarPack.Collection>(SportvatarPack.CollectionPublicPath).check() {\n            account.capabilities.unpublish(SportvatarPack.CollectionPublicPath)\n            account.capabilities.publish(account.capabilities.storage.issue<&SportvatarPack.Collection>(SportvatarPack.CollectionStoragePath), at: SportvatarPack.CollectionPublicPath)\n        }\n        if account.storage.borrow<&Sportbit.Collection>(from: Sportbit.CollectionStoragePath) == nil {\n            account.storage.save<@{NonFungibleToken.Collection}>(<- Sportbit.createEmptyCollection(nftType: Type<@Sportbit.Collection>()), to: Sportbit.CollectionStoragePath)\n        }\n        if !account.capabilities.get<&Sportbit.Collection>(Sportbit.CollectionPublicPath).check() {\n            account.capabilities.unpublish(Sportbit.CollectionPublicPath)\n            account.capabilities.publish(account.capabilities.storage.issue<&Sportbit.Collection>(Sportbit.CollectionStoragePath), at: Sportbit.CollectionPublicPath)\n        }\n        self.collectionCap = account.capabilities.get<&{SportvatarPack.CollectionPublic}>(SportvatarPack.CollectionPublicPath)\n        let vault = account.storage.borrow<auth(FungibleToken.Withdraw) &FlowToken.Vault>(from: /storage/flowTokenVault)\n            ?? panic(\"Could not borrow your FLOW vault\")\n        self.payment <- vault.withdraw(amount: amount) as! @FlowToken.Vault\n    }\n\n    execute {\n        SportvatarPack.purchasePackFlow(tokenId: tokenId, recipientCap: self.collectionCap, buyTokens: <- self.payment, expiry: expiry, signature: signature, expectedPrice: amount)\n    }\n}\n"
-    },
-    "rewind-sv-open": {
-      "id": "rewind-sv-open",
-      "file": "resources/js/flow/rewind-sv-open.tx.js",
-      "function": "rewindSvOpenTx",
-      "sha256": "74f3858a62a0595914df1268564ce741e08f79b6a33be88a59b7a44395e54c2e",
-      "argTypes": [
-        "UInt64"
-      ],
-      "limit": 9999,
-      "customSigners": false,
-      "cadence": "\nimport Sportbit, SportvatarPack from 0xSportvatar\nimport NonFungibleToken from 0xNonFungible\n\ntransaction(packId: UInt64) {\n    let packs: auth(SportvatarPack.WithdrawEnt) &SportvatarPack.Collection\n\n    prepare(account: auth(Storage, Capabilities) &Account) {\n        if account.storage.borrow<&Sportbit.Collection>(from: Sportbit.CollectionStoragePath) == nil {\n            account.storage.save<@{NonFungibleToken.Collection}>(<- Sportbit.createEmptyCollection(nftType: Type<@Sportbit.Collection>()), to: Sportbit.CollectionStoragePath)\n        }\n        if !account.capabilities.get<&Sportbit.Collection>(Sportbit.CollectionPublicPath).check() {\n            account.capabilities.unpublish(Sportbit.CollectionPublicPath)\n            account.capabilities.publish(account.capabilities.storage.issue<&Sportbit.Collection>(Sportbit.CollectionStoragePath), at: Sportbit.CollectionPublicPath)\n        }\n        self.packs = account.storage.borrow<auth(SportvatarPack.WithdrawEnt) &SportvatarPack.Collection>(from: SportvatarPack.CollectionStoragePath)\n            ?? panic(\"No Sportvatar pack collection\")\n    }\n\n    execute {\n        self.packs.openPack(id: packId)\n    }\n}\n"
     },
     "send-dust-to-address": {
       "id": "send-dust-to-address",

@@ -1,10 +1,8 @@
 <?php
 
 /*
- * Flow EVM metadata (EVM-A, 2026-11): the ERC-721 tokenURI / contractURI JSON documents served by JsonController +
- * App\Support\EvmMetadata (/flovatars/json/{id}, /evm/collections/{slug}.json, ...). The mainnet contracts point at
- * them and items are already bridged on mainnet, so they stay. The bridge UI (item-page panel, profile holdings, /evm
- * gallery) was removed in Dec 2026 (EVM_BRIDGE_UI is gone). Everything is derived from FLOW_NETWORK.
+ * Flow EVM / cross-VM bridge settings (EVM-A, 2026-11). Everything is derived from FLOW_NETWORK so the same code
+ * runs on testnet.flovatar.com and flovatar.com; EVM_BRIDGE_UI=false hides the bridge buttons + gallery.
  */
 $network = env('FLOW_NETWORK', 'emulator');
 $mainnet = $network === 'mainnet';
@@ -13,10 +11,18 @@ $spv = env('EVM_SPORTVATAR_ADDRESS', $mainnet ? '0xca5c31c0c03e11be' : '0xc80df5
 $id = fn ($addr, $name) => 'A.'.preg_replace('/^0x/', '', $addr).'.'.$name.'.NFT';
 
 return [
+    'ui' => (bool) env('EVM_BRIDGE_UI', ! $mainnet),
+    'network' => $network,
+    'chain_id' => $mainnet ? 747 : 545,
+    'chain_name' => $mainnet ? 'Flow EVM' : 'Flow EVM Testnet',
+    'rpc' => env('EVM_RPC_URL', $mainnet ? 'https://mainnet.evm.nodes.onflow.org' : 'https://testnet.evm.nodes.onflow.org'),
+    'explorer' => $mainnet ? 'https://evm.flowscan.io' : 'https://evm-testnet.flowscan.io',
+    'bridge_address' => $mainnet ? '0x1e4aa0b87d10b141' : '0xdfc20aee650fcbdf',
+    'evm_contract' => $mainnet ? '0xe467b9dd11fa00df' : '0x8c5303eaa26202d6',
     // image for wallets: CDN PNG renders exist on mainnet; testnet uses the live SVG endpoints of this site
     'image_cdn' => (bool) env('EVM_IMAGE_CDN', $mainnet),
     'royalty_bps' => 500,
-    // collections, keyed by the slug used in /evm/collections/{slug}.json
+    // collections shown in the EVM gallery / bridge UI, keyed by the slug used in /evm/collections/{slug}.json
     'collections' => [
         'flovatar' => ['type' => $id($flv, 'Flovatar'), 'name' => 'Flovatar', 'symbol' => 'FLVT', 'path' => 'flovatars', 'json' => 'flovatars/json'],
         'flobits' => ['type' => $id($flv, 'FlovatarComponent'), 'name' => 'Flovatar Component (Flobits)', 'symbol' => 'FLVC', 'path' => 'components', 'json' => 'components/json'],

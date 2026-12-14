@@ -115,11 +115,7 @@
                                             </template>
                                         </ul>
                                         <div x-show="flovatars.length == 0 && flovatarSales.length == 0" class="meme-connect-wallet">
-@if(\App\Support\Chain::isSolana())
-                                            <button @click.prevent.stop="window.FlovatarWallet && window.FlovatarWallet.connect().catch(() => null)" class="btn" data-sol-meme="connect"><span class="inner">Connect Solana wallet</span></button>
-@else
                                             <button @click.prevent.stop="{!! \App\Support\PasskeyLogin::connectAction('fcl.signUp()') !!}" class="btn"><span class="inner">Connect Wallet</span></button>
-@endif
                                         </div>
                                     </div>
                                 </div>
@@ -176,27 +172,5 @@
     </div>
 
     @include('partials/powered-by')
-@if(\App\Support\Chain::isSolana())
-    {{-- Solana host: "Add Flovatar" lists the Flovatars of the connected site wallet (W2's /sol/api/wallet, data pages on);
-         the meme uses the Flovatar's face without background (/api/image/nobg/{id}, the Flow-side art). --}}
-    <script>
-        (function () {
-            var last = '';
-            function load(s) {
-                var a = (s && s.address) || '';
-                if (a === last) { return; }
-                last = a;
-                var send = function (list) { window.dispatchEvent(new CustomEvent('flovatars-and-sales-loaded', {detail: {collections: {flovatars: list, flovatarSales: []}}})); };
-                if (!a) { send([]); return; }
-                fetch('/sol/api/wallet/' + encodeURIComponent(a), {headers: {Accept: 'application/json'}, credentials: 'same-origin'})
-                    .then(function (r) { return r.ok ? r.json() : null; })
-                    .then(function (w) { if (a === last) { send(((w && w.items && w.items.flovatar) || []).map(function (f) { return {id: String(f.flow_id)}; })); } })
-                    .catch(function () {});
-            }
-            window.addEventListener('sol-wallet-change', function (e) { load(e.detail); });
-            document.addEventListener('alpine:initialized', function () { if (window.FlovatarWallet) { load(window.FlovatarWallet.snapshot()); } });
-        })();
-    </script>
-@endif
 
 </x-guest-layout>

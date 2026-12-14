@@ -6,7 +6,6 @@
     @elseif(\App\Support\Blocklist::isBlocked($address ?? null))
         <div class="container">@include('partials.incident-notice')</div>
     @endif
-@php($xcLock = ! $headlessShell && \App\Support\PortalLocks::isLock($address ?? null))
     <script>
         @if(isset($templates))
             window.templates = @json($templates);
@@ -51,13 +50,10 @@
         @sportack-loaded.window="loadSportpacks($event.detail.packs)"
     >
         <!-- My collection Page -->
-        <div class="my-collection{{ $xcLock ? ' xc-lock-collection' : '' }}">
+        <div class="my-collection">
             <div class="container">
 
-@if($xcLock)
-                @include('partials.crossed-collection', ['lock' => strtolower($address)])
-@endif
-                @if(config('flovatar.dustEnabled') && !$xcLock)
+                @if(config('flovatar.dustEnabled'))
                 <div class="info-box-hold">
                     <div class="info-box">
                         <div class="left-infos">
@@ -78,9 +74,6 @@
                             <div class="content-r">
                                 <strong class="title">Current balance</strong>
                                 <strong class="count" x-text="'Ð '+formatPrice(dustBalance())"></strong>
-@if(\App\Support\CollectionCards::isSolana())
-                                <template x-for="t in solDustExtra" x-bind:key="t.mint"><small class="sol-coll-extra" data-sol-collection="dust-extra" x-text="t.text + ' ' + t.label"></small></template>
-@endif
                             </div>
                         </div>
                     </div>
@@ -94,16 +87,10 @@
                         <div class="btn-wrap">
 
                             <button x-show="isCollectionOwner()" @click.prevent.stop="showAirdropModal = true; refreshFlowWallet()" class="btn pink-alt" x-bind:disabled="airdropFlobits() <= 0"><span class="inner" x-text="airdropFlobits() > 0 ? 'Claim all' : 'No airdrops'"><span class="long-label">Claim all Airdrops</span><span class="short-label">Claim</span></span></button>
-@if(\App\Support\CollectionCards::isSolana())
-                            <p class="sol-coll-note" data-sol-collection="airdrop-note">Inbox airdrops are not on Solana yet.</p>
-@endif
                         </div>
                     </div>
                 </div>
 
-@if(\App\Support\CollectionCards::isSolana())
-                <p class="sol-coll-status" data-sol-collection="claim-status" x-show="solClaimText()" x-cloak role="status"><span x-text="solClaimText()"></span> <a x-show="solClaim.sig" x-bind:href="solExplorer(solClaim.sig)" target="_blank" rel="noopener" class="underline">View transaction</a></p>
-@endif
                 <div class="info-box-hold" x-show="isCollectionOwner() && listedFlobits().flobits > 0" style="display: none">
                     <div class="info-box no-wrap">
                         <div class="panel-left">
@@ -132,7 +119,7 @@
                                 <strong class="title">Wallet Address</strong>
                                 <div class="input-wrap">
                                     <div>
-                                        <input type="text" placeholder="{!! \App\Support\CollectionCards::x('send.placeholder', '0x0000000000000000') !!}" x-model="sendDustAddress">
+                                        <input type="text" placeholder="0x0000000000000000" x-model="sendDustAddress">
                                     </div>
                                 </div>
 
@@ -179,7 +166,7 @@
                                     <p x-show="claimRun.kind == 'child' && (claimRun.active || claimRun.failed || claimRun.finished)" style="display: none" x-text="claimRun.finished ? ('Delivered ' + claimRun.flobits + ' Flobits to your linked wallets.') : claimProgressText()"></p>
                                     <div class="claim-flow-notice" x-show="isCollectionOwner() && flowNoticeText('child')" style="display: none">
                                         <p x-text="flowNoticeText('child')"></p>
-                                        <a href="https://wallet.flow.com" target="_blank" rel="noopener" class="btn btn-sm pink-alt"><span class="inner">Get FLOW</span></a>
+                                        <a href="/get-started#flow" target="_blank" rel="noopener" class="btn btn-sm pink-alt"><span class="inner">Get FLOW</span></a>
                                         <button type="button" @click.prevent.stop="copyClaimAddress()" class="btn btn-sm pink-alt"><span class="inner" x-text="flowAddressCopied ? 'Address copied' : 'Copy wallet address'"></span></button>
                                     </div>
                                 </div>
@@ -196,10 +183,30 @@
                 </div>
                 @endif
 
-@if(\App\Support\CollectionCards::isSolana() && ! \App\Support\PortalMode::rehearsal())
-                @include('sol-site.partials.collection-still-on-flow')
-@endif
-
+                @if(\App\Support\DustMarket::enabled())
+                {{-- ĐUST marketplace: this wallet's ĐUST storefront listings, read on chain --}}
+                <div class="dust-listings-section" x-data="dustListings('')" x-show="dustRows.length > 0" x-cloak>
+                    <div class="title-row">
+                        <h2>Listed for ĐUST</h2>
+                    </div>
+                    <table>
+                        <thead><tr><th>Item</th><th>Price</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                        <template x-for="row in dustRows" :key="row.listingId">
+                            <tr x-bind:class="row.valid ? '' : 'dust-dead'">
+                                <td><a x-bind:href="row.url" x-text="row.label"></a></td>
+                                <td class="currency-dust" x-text="fmt(row.price)"></td>
+                                <td x-text="row.valid ? 'For sale' : (row.purchased ? 'Sold' : (row.expired ? 'Expired' : 'Item moved'))"></td>
+                                <td>
+                                    <button x-show="row.valid && mine() && !dapper()" @click.prevent.stop="cancel(row)" class="btn btn-sm btn-red"><span class="inner">Cancel</span></button>
+                                    <button x-show="!row.valid && user && !dapper()" @click.prevent.stop="cleanup(row)" class="btn btn-sm btn-lilac"><span class="inner">Clean up</span></button>
+                                </td>
+                            </tr>
+                        </template>
+                        </tbody>
+                    </table>
+                </div>
+                @endif
                 <div class="collection">
                     <div class="title-row">
                         <h2>Your Collection</h2>
@@ -213,15 +220,7 @@
                             <option value="flobit" x-text="'Flobits ('+flobitCountTotal()+')'"></option>
                             <option value="terrakit" x-text="'Terrakits ('+terrakitCountTotal()+')'"></option>
                             <option value="pack" x-text="'Packs ('+packCountTotal()+')'"></option>
-@if(! \App\Support\CollectionCards::isSolana() && config('flovatar.collectionSportvatarTab'))
                             <option value="sportvatar" x-text="'Sportvatar'"></option>
-@endif
-@if(\App\Support\Islands::enabled() || \App\Support\CollectionCards::isSolana())
-                            <option value="islands">Asteroid Islands</option>
-@endif
-@if(\App\Support\CollectionCards::isSolana())
-                            <option value="funs" x-text="'F.U.N.s ('+solFuns.length+')'"></option>
-@endif
                         </select>
                         <ul class="collection-list">
                             <li x-bind:class="activeTab == 'flovatar' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'flovatar'">Flovatars  <span class="count" x-text="flovatarCountTotal()"></span></button></li>
@@ -231,21 +230,12 @@
                             <li x-bind:class="activeTab == 'flobit' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'flobit'">Flobits  <span class="count" x-text="flobitCountTotal()"></span></button></li>
                             <li x-bind:class="activeTab == 'terrakit' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'terrakit'">Terrakits  <span class="count" x-text="terrakitCountTotal()"></span></button></li>
                             <li x-bind:class="activeTab == 'pack' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'pack'">Packs  <span class="count" x-text="packCountTotal()"></span></button></li>
-@if(! \App\Support\CollectionCards::isSolana() && config('flovatar.collectionSportvatarTab'))
                             <li x-bind:class="activeTab == 'sportvatar' ? 'active' : ''"  x-show="loggedIn()"><button @click.prevent.stop="activeTab = 'sportvatar'">Sportvatars </button></li>
-@endif
-@if(\App\Support\Islands::enabled() && ! \App\Support\CollectionCards::isSolana())
-                            <li x-bind:class="activeTab == 'islands' ? 'active' : ''" data-islands="collection-tab"><button @click.prevent.stop="activeTab = 'islands'">Islands</button></li>
-@endif
-@if(\App\Support\CollectionCards::isSolana())
-                            <li x-bind:class="activeTab == 'islands' ? 'active' : ''" data-islands="collection-tab"><button @click.prevent.stop="activeTab = 'islands'">Islands  <span class="count" x-text="solIslands.length"></span></button></li>
-                            <li x-bind:class="activeTab == 'funs' ? 'active' : ''" data-sol-collection="funs-tab"><button @click.prevent.stop="activeTab = 'funs'">F.U.N.s  <span class="count" x-text="solFuns.length"></span></button></li>
-@endif
                         </ul>
                     </div>
                 </div>
 
-                @if(config('flovatar.dustEnabled') && !$xcLock)
+                @if(config('flovatar.dustEnabled'))
                 <div class="upgrade-bar" x-show="activeTab == 'flobit'">
                     <div class="files">
                         <div class="custom-scroll">
@@ -268,26 +258,10 @@
                     </div>
 
                     <div class="info">
-                        <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10 || !flowUpg.enabled"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
+                        <button @click.prevent.stop="showUpgradeFlobitModal = true" class="btn pink-alt" x-bind:disabled="burnList.length < 10"><span class="inner"><span class="upgradeBtnText" x-text="(burnList.length == 10) ? 'Upgrade Flobits' : 'Upgrade '+burnList.length+' / 10'"></span>  <span class="icon-upgrade"></span></span></button>
                         <a href="#" class="help" x-show="false"><span class="icon-help"></span></a>
-@if(\App\Support\CollectionCards::isSolana())
-                        <p class="sol-coll-note" data-sol-collection="upgrade-note" x-text="solUpgNote()">Flobit upgrades are not on Solana yet.</p>
-                        <p class="sol-coll-note" data-sol-collection="upgrade-pending" x-show="solUpg.pending.length && !showUpgradeFlobitModal" x-cloak>
-                            <span x-text="solUpg.pending.length == 1 ? 'You have an upgrade waiting to be revealed.' : 'You have ' + solUpg.pending.length + ' upgrades waiting to be revealed.'"></span>
-                            <button type="button" class="btn btn-sm btn-pink" @click.prevent.stop="solUpgResume()"><span class="inner">Reveal</span></button>
-                        </p>
-@endif
                     </div>
                 </div>
-@unless(\App\Support\CollectionCards::isSolana())
-                <div class="flow-upg-notes" data-flow-upgrader="notes" x-show="activeTab == 'flobit' && ((flowUpg.pending.length && !showUpgradeFlobitModal) || !flowUpg.enabled)" x-cloak>
-                    <p class="flow-upg-note" data-flow-upgrader="pending" x-show="flowUpg.pending.length && !showUpgradeFlobitModal">
-                        <span x-text="flowUpg.pending.length == 1 ? 'You have an upgrade waiting to be revealed.' : 'You have ' + flowUpg.pending.length + ' upgrades waiting to be revealed.'"></span>
-                        <button type="button" class="btn btn-pink" @click.prevent.stop="flowUpgResume()"><span class="inner">Reveal</span></button>
-                    </p>
-                    <p class="flow-upg-note" data-flow-upgrader="paused" x-show="!flowUpg.enabled">Flobit upgrades are paused right now.</p>
-                </div>
-@endunless
                 @endif
 
                 <div x-show="activeTab == 'flovatar'" data-grid="flovatar">
@@ -338,7 +312,7 @@
                         <div class="col" x-show="groupCategory('spark', 'common') && sparkCount>0">
                             <a href="#" @click.prevent.stop="groupSpark = false" class="card stack">
                                 <div class="img-hold">
-                                    <img x-bind:src="tplImg('spark', 458)" alt="spark" />
+                                    <img src="/api/image/template/458" alt="spark" />
                                 </div>
                                 <div class="wrap">
                                     <dl>
@@ -358,7 +332,7 @@
                         <div class="col" x-show="groupCategory('boost', 'rare') && rareCount>0">
                             <a href="#" @click.prevent.stop="groupBoosterRare = false" class="card stack rare">
                                 <div class="img-hold">
-                                    <img x-bind:src="tplImg('rare', 75)" alt="rare booster"  />
+                                    <img src="/api/image/template/75" alt="rare booster"  />
                                 </div>
                                 <div class="wrap">
                                     <dl>
@@ -378,7 +352,7 @@
                         <div class="col" x-show="groupCategory('boost', 'epic') && epicCount>0">
                             <a href="#" @click.prevent.stop="groupBoosterEpic = false" class="card stack epic">
                                 <div class="img-hold">
-                                    <img x-bind:src="tplImg('epic', 73)" alt="epic booster" />
+                                    <img src="/api/image/template/73" alt="epic booster" />
                                 </div>
                                 <div class="wrap">
                                     <dl>
@@ -398,7 +372,7 @@
                         <div class="col" x-show="groupCategory('boost', 'legendary') && legendaryCount>0">
                             <a href="#" @click.prevent.stop="groupBoosterLegendary = false" class="card stack legendary">
                                 <div class="img-hold">
-                                    <img x-bind:src="tplImg('legendary', 74)" alt="legendary booster" />
+                                    <img src="/api/image/template/74" alt="legendary booster" />
                                 </div>
                                 <div class="wrap">
                                     <dl>
@@ -485,57 +459,12 @@
                         <template x-for="pack in packs" :key="pack">
                             @include('partials.pack')
                         </template>
-                        {{-- Pack Rewind (testnet): Sportvatar packs next to the Flovatar ones; opened on /pack-rewind --}}
-                        <template x-for="sp in sportPacks" :key="'sv' + sp.packId">
-                            <div class="col" data-rewind="sv-pack">
-                                <a x-bind:href="isCollectionOwner() ? sportPackUrl(sp) : '#'" @click="if(!isCollectionOwner()){ $event.preventDefault(); }" class="card" x-bind:class="sportPackClass(sp)">
-                                    <div class="img-hold">
-                                        <img x-bind:src="sp.art || '/images/pack-rewind/sv-common.svg'" x-bind:alt="sp.title || 'Sportvatar pack'" />
-                                    </div>
-                                    <div class="wrap">
-                                        <dl>
-                                            <dt>Mint</dt>
-                                            <dd x-text="'#' + sp.packId"></dd>
-                                            <dt>Type</dt>
-                                            <dd x-text="sp.title ? sp.title.replace(/ Pack$/, '') : 'Sportvatar'"></dd>
-                                        </dl>
-                                    </div>
-                                </a>
-                            </div>
-                        </template>
                     </div>
-                    <div x-show="packCountTotal() == 0">
+                    <div x-show="packs.length == 0">
                         <span class="no-results-msg">No Packs yet. Please wait for our next drop to buy some!</span>
                     </div>
                 </div>
 
-@if(\App\Support\Islands::enabled() && ! \App\Support\CollectionCards::isSolana())
-                {{-- Asteroid Islands of this address (resources/js/app/islands.js islandsCollection; indexer DB) --}}
-                <div x-show="activeTab == 'islands'" x-data="islandsCollection()" data-islands="collection">
-                    <div class="flovatar-card-list isl-collection">
-                        <template x-for="i in isl" :key="i.id">
-                            <div class="col">
-                                <a :href="i.url" class="card isl-card" :class="'isl-r-' + i.rarity">
-                                    <span class="isl-card-img"><img loading="lazy" :src="i.image" :alt="i.name"></span>
-                                    <span class="isl-card-body">
-                                        <span class="isl-designation" x-text="i.designation"></span>
-                                        <span class="isl-card-name" x-text="i.name"></span>
-                                        <span class="isl-card-meta"><span class="isl-chip" :class="'isl-r-' + i.rarity" x-text="i.rarity"></span><span x-text="i.residents + '/' + i.capacity + ' residents'"></span></span>
-                                    </span>
-                                </a>
-                            </div>
-                        </template>
-                    </div>
-                    <div x-show="islStatus === 'done' && !isl.length">
-                        <span class="no-results-msg">No Asteroid Islands here. <a href="/islands/build" class="underline">Redeem a TerraKit</a>.</span>
-                    </div>
-                </div>
-@endif
-@if(\App\Support\CollectionCards::isSolana())
-                @include('sol-site.partials.collection-islands-funs')
-@endif
-
-@if(config('flovatar.collectionSportvatarTab'))
                 <div x-show="activeTab == 'sportvatar'" x-show="loggedIn()">
                     <div class="flovatar-card-list">
 
@@ -548,7 +477,6 @@
                         </div>
                     </div>
                 </div>
-@endif
 
 
             </div>
@@ -618,7 +546,7 @@
                             <p class="claim-progress" x-show="claimRun.kind != 'child' && ((claimRun.total > 1 && claimRun.active) || claimRun.failed)" style="display: none" x-text="claimProgressText()"></p>
                             <div class="claim-flow-notice" x-show="!showPackAnimation && isCollectionOwner() && flowNoticeText('own')" style="display: none">
                                         <p x-text="flowNoticeText('own')"></p>
-                                        <a href="https://wallet.flow.com" target="_blank" rel="noopener" class="btn btn-sm pink-alt"><span class="inner">Get FLOW</span></a>
+                                        <a href="/get-started#flow" target="_blank" rel="noopener" class="btn btn-sm pink-alt"><span class="inner">Get FLOW</span></a>
                                         <button type="button" @click.prevent.stop="copyClaimAddress()" class="btn btn-sm pink-alt"><span class="inner" x-text="flowAddressCopied ? 'Address copied' : 'Copy wallet address'"></span></button>
                                     </div>
                             <button x-show="!hidePackOpenBtn && !showPackAnimation && !showPackOpening && !fadePackOpening" @click.prevent.stop="claimAirdropFlobits()" class="btn btn-pink btn-lg"><span class="inner">Open Airdrop Pack</span></button>
@@ -634,32 +562,14 @@
             <div class="modal-content">
                 <div class="modal-inner">
                     <div class="msg-box" x-show="showUpgradeFlobitModalComplete">
-                        <h2 x-text="flowUpg.state == 'done' ? 'Flobit upgraded!' : (flowUpg.state == 'refunded' ? 'Upgrade refunded' : (flowUpg.state ? 'Step 2 of 2: reveal' : 'Flobits Upgraded'))">Flobits Upgraded</h2>
-                        <p class="text-lg" x-show="!flowUpg.state">
+                        <h2>Flobits Upgraded</h2>
+                        <p class="text-lg">
                             Congratulations! <br>
                             You successfully upgraded 10 Flobits to 1 of a higher rarity tier. <br>
                             Now check in your Inbox to see what you received!
                         </p>
-                        <div class="flow-upgrade-steps" data-flow-upgrader="steps" x-show="flowUpg.state" x-cloak>
-                            <p class="text-lg" x-show="flowUpg.state == 'revealing'">Your 10 Flobits and 20Ð are committed. Revealing your new Flobit&hellip;</p>
-                            <p x-show="flowUpg.state == 'revealing' || flowUpg.state == 'ready'" x-text="flowUpg.request ? 'Upgrade #' + flowUpg.request.requestId + ' (' + flowUpg.request.inputRarity + ' → ' + flowUpg.request.outputRarity + ')' : ''"></p>
-                            <div class="flow-upgrade-spinner" x-show="flowUpg.state == 'revealing'"><span class="icon-upgrade"></span></div>
-                            <p class="text-lg" x-show="flowUpg.state == 'ready'">Your new Flobit is ready to be revealed. The result was fixed when you committed: revealing only shows it. You can also close this window and reveal it later from this page.</p>
-                            <button type="button" x-show="flowUpg.state == 'ready'" @click.prevent.stop="flowUpgReveal()" class="btn btn-pink btn-md"><span class="inner">Reveal my Flobit</span></button>
-                            <template x-if="flowUpg.state == 'done' && flowUpg.result">
-                                <div class="flovatar-card-list">
-                                    <a class="card" x-bind:class="flowUpg.result.rarity" x-bind:href="'/components/' + flowUpg.result.id">
-                                        <div class="img-hold builder-component-thumb" x-show="flowUpg.result.templateId"><img x-bind:src="'/api/image/template/' + flowUpg.result.templateId" alt=""></div>
-                                        <strong x-text="flowUpg.result.name"></strong>
-                                        <span x-text="flowUpg.result.rarity + ' · #' + flowUpg.result.id"></span>
-                                    </a>
-                                </div>
-                            </template>
-                            <p class="text-lg" x-show="flowUpg.state == 'done'">It is waiting in your Inbox: claim it from there.</p>
-                            <p class="text-lg" x-show="flowUpg.state == 'refunded'">The pool for this rarity ran out, so your 10 Flobits and 20Ð went back to your Inbox.</p>
-                        </div>
                         <div class="btn-hold">
-                            <button @click.prevent.stop="flowUpgClose()" class="btn btn-pink btn-md"><span class="inner">Close</span></button>
+                            <button @click.prevent.stop="showUpgradeFlobitModal = false; showUpgradeFlobitModalComplete = false;" class="btn btn-pink btn-md"><span class="inner">Close</span></button>
                         </div>
                     </div>
 
@@ -678,26 +588,6 @@
                         </div>
 
                         <button @click.prevent.stop="upgradeFlobits" x-show="!upgradeFlobitsStarted" class="btn btn-pink btn-md"><span class="inner">Burn 10 Flobits + 20Ð to Upgrade</span></button>
-@if(\App\Support\CollectionCards::isSolana())
-                        {{-- Solana: 2 steps (commit → oracle → reveal), resources/js/sol-collection/index.js solUpg* --}}
-                        <div class="sol-upgrade-steps" data-sol-collection="upgrade-steps" x-show="solUpg.state" x-cloak>
-                            <p class="text-lg" x-text="solUpg.text"></p>
-                            <p x-show="solUpg.sig"><a x-bind:href="solExplorer(solUpg.sig)" target="_blank" rel="noopener">Burn transaction</a></p>
-                            <div class="sol-upgrade-spinner" x-show="solUpg.state == 'revealing'"><span class="icon-upgrade"></span></div>
-                            <button type="button" x-show="solUpg.state == 'ready'" @click.prevent.stop="solUpgReveal()" class="btn btn-pink btn-md"><span class="inner">Reveal my Flobit</span></button>
-                            <button type="button" x-show="solUpg.state == 'slow'" @click.prevent.stop="solUpgWait(solUpg.request)" class="btn btn-pink btn-md"><span class="inner">Check again</span></button>
-                            <div class="flovatar-card-list" x-show="solUpg.state == 'done' && solUpg.result">
-                                <template x-if="solUpg.result">
-                                    <a class="card" x-bind:class="solUpg.result.rarity" x-bind:href="'/components/' + solUpg.result.id">
-                                        <div class="img-hold builder-component-thumb"><img x-bind:src="solUpg.result.image" alt=""></div>
-                                        <strong x-text="solUpg.result.name"></strong>
-                                        <span x-text="solUpg.result.rarity + ' · #' + solUpg.result.id"></span>
-                                    </a>
-                                </template>
-                            </div>
-                            <button type="button" x-show="solUpg.state == 'done' || solUpg.state == 'slow'" @click.prevent.stop="solUpgClose()" class="btn btn-pink btn-md"><span class="inner">Close</span></button>
-                        </div>
-@endif
                     </div>
                 </div>
             </div>
@@ -710,24 +600,17 @@
         <div class="modal-wrapper pack-modal-wrapper jshidden" x-show="showPackModal">
             <div class="modal-content">
                 <div class="modal-inner">
-                    <div class="modal-pack-box" x-bind:class="showGenesis ? 'is-genesis' : ''">
+                    <div class="modal-pack-box">
                         <button x-show="!fadePackOpening" @click.prevent.stop="showPackModal = false" class="close"><i class="icon-cross02"></i></button>
                         <div class="open-pack">
                             <div class="img-pack" x-show="!fadePackCompleted" x-bind:class="fadePackOpening ? 'fade-out' : ''">
-                                {{-- Genesis Standard / Deluxe: the original 2021 loop + opening animations (mp4 from the 2021 GIFs) --}}
-                                <template x-if="showGenesis">
-                                    <div class="genesis-pack" data-pack="genesis">
-                                        <video x-show="!genesisOpening" x-bind:src="'/images/pack-genesis/' + showGenesis + '-loop.mp4?v=2'" autoplay loop muted playsinline></video>
-                                        <video x-ref="genesisOpen" x-show="genesisOpening" x-bind:src="'/images/pack-genesis/' + showGenesis + '-open.mp4?v=2'" preload="auto" muted playsinline></video>
-                                    </div>
-                                </template>
-                                <template x-if="!showGenesis && showTerraKit">
+                                <template x-if="showTerraKit">
                                     @include('partials.pack-terrakit-svg')
                                 </template>
-                                <template x-if="!showGenesis && !showTerraKit && showDustPack">
+                                <template x-if="!showTerraKit && showDustPack">
                                     @include('partials.pack-dust-svg')
                                 </template>
-                                <template x-if="!showGenesis && !showTerraKit && !showDustPack">
+                                <template x-if="!showTerraKit && !showDustPack">
                                     @include('partials.pack-svg')
                                 </template>
                             </div>

@@ -52,8 +52,6 @@ class FilteredController extends Controller
     /** $lean: web pages (no svg blobs); the JSON API keeps its full output. */
     protected function getFilteredSales(Request $req, $lean = false){
         $salesQuery = SaleOffer::query()->notBlocked();
-        // items that crossed through the Portal (held by a lock, SOLANA_POINTERS) are never for sale on Flow
-        \App\Support\PortalLocks::excludeCrossedSales($salesQuery);
 
         if(!$req->get('nosvg')){
             $salesQuery->with($lean ? ['item' => $this->leanItemConstraints()] : 'item');
@@ -134,7 +132,8 @@ class FilteredController extends Controller
         } else {
             $salesQuery->where('is_dapper', false);
         }
-        $salesQuery->notDust(); // ĐUST rows (removed Flow ĐUST market, testnet) never show
+        // ĐUST marketplace: currency=all|flow|dust (ĐUST rows never shown while DUST_MARKET_ENABLED is off)
+        $salesQuery->currencyFilter($req->get('currency', 'all'), $req->get('dapper') == 'true');
 
         if($req->get('pricemin')){
             $salesQuery->where('price', '>=', intval($req->get('pricemin')));

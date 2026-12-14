@@ -208,35 +208,6 @@ class HeadlessTest extends TestCase
         $this->assertStringNotContainsString('<svg', $r->getContent());
     }
 
-    public function test_item_chain_data_fallback_keeps_the_cadence_shape(): void
-    {
-        // Flovatar locked in the Flow VM bridge (on Flow EVM): the page falls back to the indexed FlovatarData
-        $r = $this->get('/api/v2/flovatars/3/data');
-        $this->assertPublic($r);
-        $r->assertJsonPath('source', 'index')->assertJsonPath('item.id', '3')->assertJsonPath('item.hatId', '581')
-            ->assertJsonPath('item.metadata.svg', '<svg>BIG</svg>');
-        $this->get('/api/v2/flovatars/999/data')->assertNotFound();
-        $this->get('/api/v2/flobots/999/data')->assertNotFound();
-    }
-
-    public function test_item_chain_data_fallback_for_flobots_and_likees(): void
-    {
-        $now = now();
-        DB::table('flobots')->insert(['name' => null, 'svg' => '<g>BOT</g>', 'flow_id' => 7, 'flow_address' => '0x2538515561c0c431',
-            'flow_metadata' => json_encode(['id' => '7', 'bio' => [], 'name' => '', 'backgroundId' => null,
-                'metadata' => ['mint' => '7', 'rarity' => 'common', 'combination' => 'B1H2', 'creatorAddress' => '0x2a0eccae942667be']]),
-            'created_at' => $now, 'updated_at' => $now]);
-        DB::table('dust_collectibles')->insert(['name' => 'Paffi', 'svg' => null, 'flow_id' => 9, 'flow_address' => '0x2538515561c0c431', 'mint' => 9,
-            'flow_metadata' => json_encode(['id' => '9', 'svg' => '<svg>LIKEE</svg>', 'mint' => '9', 'name' => 'Paffi',
-                'layers' => ['2' => ['type' => 'UInt64', 'value' => '23'], '3' => ['type' => 'UInt64', 'value' => '52']], 'combination' => 'S1-L2_23-L3_52']),
-            'created_at' => $now, 'updated_at' => $now]);
-
-        $this->get('/api/v2/flobots/7/data')->assertOk()->assertJsonPath('item.id', '7')
-            ->assertJsonPath('item.metadata.svg', '<g>BOT</g>')->assertJsonPath('item.metadata.mint', '7');
-        $this->get('/api/v2/collectibles/9/data')->assertOk()->assertJsonPath('item.svg', '<svg>LIKEE</svg>')
-            ->assertJsonPath('item.layers.2', '23')->assertJsonPath('item.layers.3', '52')->assertJsonPath('item.bio', []);
-    }
-
     public function test_unknown_item_is_json_404(): void
     {
         $r = $this->get('/api/v2/flovatars/999');

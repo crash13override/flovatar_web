@@ -34,15 +34,16 @@ require('./app/asteroid-builder');
 
 window.Alpine = Alpine;
 
-// Feature bundles (passkey sign-in, Islands, FUB, Pack Rewind) are lazy webpack chunks served by the
+// Feature bundles (passkey sign-in, ĐUST market/swap/quests, TerraKit check) are lazy webpack chunks served by the
 // origin only to requests that may see the feature (App\Support\Stealth: mode on, or stealth + stealth gate). The
 // layout lists them in window.__FX; without it (every public/static page while a feature is off or stealth) nothing
 // is loaded and Alpine starts exactly as before.
 const FX = {
     p: () => import(/* webpackChunkName: "p" */ './passkey'),
-    i: () => import(/* webpackChunkName: "i" */ './app/islands'),
-    u: () => import(/* webpackChunkName: "u" */ './app/fub-v1'),
-    r: () => import(/* webpackChunkName: "r" */ './app/pack-rewind'),
+    m: () => import(/* webpackChunkName: "m" */ './app/dust-market'),
+    s: () => import(/* webpackChunkName: "s" */ './app/dust-swap'),
+    q: () => import(/* webpackChunkName: "q" */ './quests'),
+    t: () => import(/* webpackChunkName: "t" */ './app/terrakit-check'),
 };
 const fx = (Array.isArray(window.__FX) ? window.__FX : []).filter((k) => FX[k]);
 if (fx.length) {

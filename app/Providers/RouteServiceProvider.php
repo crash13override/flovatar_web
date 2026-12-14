@@ -58,8 +58,5 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
-        // Solana relays (/sol/api/send, /islands/api/send, /market/api/send): new transactions per IP, re-broadcasts of
-        // an accepted transaction per signature (App\Chain\Solana\SendRelay)
-        RateLimiter::for('sol-send', fn (Request $request) => \App\Chain\Solana\SendRelay::limit($request));
     }
 }

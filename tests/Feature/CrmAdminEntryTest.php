@@ -19,8 +19,9 @@ class CrmAdminEntryTest extends CrmTestCase
         parent::setUp();
         config([
             'flovatar.dustSwap.enabled' => false,
+            'terrakit.check_enabled' => false,
             'stealth.secret' => 'test-stealth-secret-0123456789abcdef-XYZ',
-            'stealth.features' => ['passkey' => null, 'swap' => null],
+            'stealth.features' => ['passkey' => null, 'dust_market' => null, 'quests' => null, 'swap' => null, 'terrakit' => null],
         ]);
     }
 

@@ -94,11 +94,6 @@ async function connectedAddress(){
     }
 }
 
-// Indexed on-chain data in the Cadence-read shape (fallback while the item is locked in the Flow VM bridge / on Flow EVM)
-window.fetchItemData = async function(type, id){
-    const r = await window.axios.get((H ? (H.apiBase || '') : '') + '/api/v2/' + SEGMENTS[type] + '/' + id + '/data');
-    return r.data && r.data.item ? r.data.item : null;
-};
 window.fetchItemSnapshot = async function(type, id){
     const r = await window.axios.get((H ? (H.apiBase || '') : '') + '/api/v2/' + SEGMENTS[type] + '/' + id);
     return r.data;

@@ -45,14 +45,6 @@ class FlowEventTypes
 
     const STANDARD_DEPOSIT_NFTS = ['Flobot.NFT'];
 
-    /** Asteroid Islands (FlovatarAsteroidIsland, own contract; indexed only while App\Support\Islands::active()). */
-    const ISLAND_EVENTS = [
-        'Terraformed', 'IslandLayersChanged', 'IslandLayerChanged', 'IslandNameChanged', 'IslandDescriptionChanged', 'IslandMetadataChanged',
-        'ResidentSet', 'ResidentCleared', 'ResidentMoved',
-        'TemplateCreated', 'TemplateSvgAppended', 'TemplateSvgReplaced', 'TemplateEnabled', 'TemplateMetadataChanged',
-        'SettingChanged', 'TypeRuleChanged', 'LayerConfigured', 'SceneOrderChanged', 'PauseChanged',
-    ];
-
     const NFT_CONTRACTS = ['Flovatar.NFT', 'FlovatarComponent.NFT', 'FlovatarDustCollectible.NFT',
         'FlovatarDustCollectibleAccessory.NFT', 'Flobot.NFT', 'FlovatarPack.Pack'];
 
@@ -71,40 +63,6 @@ class FlowEventTypes
         $a = static::contractAddress();
 
         return array_map(fn ($e) => "A.$a.$e", self::CONTRACT_EVENTS);
-    }
-
-    /** A.<islands>.FlovatarAsteroidIsland.<event> while the islands feature is active (else []). */
-    public static function islandTypes(): array
-    {
-        if (! \App\Support\Islands::active()) {
-            return [];
-        }
-
-        return array_map(fn ($e) => \App\Support\Islands::typeId($e), self::ISLAND_EVENTS);
-    }
-
-    /** A.<fub>.FlovatarUniverseBuilder.<event> while the FUB feature is active (else []). */
-    public static function fubTypes(): array
-    {
-        return \App\Services\Fub\FubEventProcessor::types();
-    }
-
-    public static function isIsland(string $type): bool
-    {
-        return \App\Support\Islands::active() && str_starts_with($type, 'A.'.\App\Support\Islands::contractHex().'.FlovatarAsteroidIsland.');
-    }
-
-    /** Extra contract addresses the stream must follow (the island contract when it lives elsewhere). */
-    public static function extraAddresses(): array
-    {
-        $out = [];
-        foreach ([\App\Support\Islands::active() ? \App\Support\Islands::contractHex() : '', \App\Support\Fub::active() ? \App\Support\Fub::contractHex() : ''] as $hex) {
-            if ($hex !== '' && $hex !== static::contractAddress() && ! in_array('0x'.$hex, $out, true)) {
-                $out[] = '0x'.$hex;
-            }
-        }
-
-        return $out;
     }
 
     public static function storefrontTypes(): array
@@ -135,15 +93,8 @@ class FlowEventTypes
     public static function standardDepositNftTypes(): array
     {
         $a = static::contractAddress();
-        $types = array_map(fn ($c) => "A.$a.$c", self::STANDARD_DEPOSIT_NFTS);
-        if (\App\Support\Islands::active()) {
-            $types[] = \App\Support\Islands::typeId('NFT'); // island transfers (the contract has no own Deposit event)
-        }
-        if (\App\Support\Fub::active()) {
-            $types[] = \App\Support\Fub::typeId('NFT'); // F.U.N. transfers
-        }
 
-        return $types;
+        return array_map(fn ($c) => "A.$a.$c", self::STANDARD_DEPOSIT_NFTS);
     }
 
     /** Global event types that need a server-side filter (stream subscription by type, not by address). */
@@ -154,7 +105,7 @@ class FlowEventTypes
 
     public static function all(): array
     {
-        return array_merge(static::contractTypes(), static::islandTypes(), static::fubTypes(), static::storefrontTypes(), static::standardTypes());
+        return array_merge(static::contractTypes(), static::storefrontTypes(), static::standardTypes());
     }
 
     public static function isStorefront(string $type): bool

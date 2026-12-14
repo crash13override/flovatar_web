@@ -3,14 +3,28 @@
 namespace App\Support;
 
 /**
- * ĐUST listing currency helpers. The Flow ĐUST marketplace was removed from the site (2026-12-07, Luca: the ĐUST
- * market lives on Solana): no ĐUST UI, the indexer ignores ĐUST storefront listings (DustStorefrontProcessor) and every
- * public query excludes rows in currency DUST (Sale/SaleOffer::scopeNotDust), so rows written while it was on
- * (testnet) never show up as FLOW listings. The DB columns stay.
+ * ĐUST marketplace switch + helpers (KB notes/dust-marketplace.md).
+ *
+ * Mode DUST_MARKET_MODE (off|stealth|on; legacy DUST_MARKET_ENABLED). enabled() = visible to this request (App\Support\Stealth),
+ * active() = indexing runs (stealth collects data, nothing is shown publicly). Off: the indexer skips ĐUST storefront events, public queries
+ * exclude currency DUST (scopeNotDust / currencyFilter), Blade prints no ĐUST markup and window.DUST_MARKET is absent,
+ * so prod behaves exactly as before.
  */
 class DustMarket
 {
     public const CURRENCY = 'DUST';
+
+    /** Visible to THIS request (mode on, or stealth + stealth gate): UI, public queries, API fields. */
+    public static function enabled(): bool
+    {
+        return Stealth::visible('dust_market');
+    }
+
+    /** Running on the server (mode stealth or on): indexer, reconcile, backfill. Never request-based. */
+    public static function active(): bool
+    {
+        return Stealth::active('dust_market');
+    }
 
     /** A.<flovatar>.FlovatarDustToken.Vault on this network (exact contract address, never a substring match). */
     public static function vaultTypeId(): string
@@ -40,6 +54,30 @@ class DustMarket
     public static function isDustVault($vault): bool
     {
         return self::currencyFromVault($vault) === self::CURRENCY;
+    }
+
+    /** NFT type id => site kind used by the dust-sale-* transactions. */
+    public static function kinds(): array
+    {
+        $a = self::contractHex();
+
+        return [
+            "A.$a.Flovatar.NFT" => 'flovatar',
+            "A.$a.FlovatarComponent.NFT" => 'flobit',
+            "A.$a.Flobot.NFT" => 'flobot',
+            "A.$a.FlovatarDustCollectible.NFT" => 'collectible',
+            "A.$a.FlovatarDustCollectibleAccessory.NFT" => 'accessory',
+        ];
+    }
+
+    /** Static-safe runtime config for the browser (window.DUST_MARKET): same for every visitor. */
+    public static function bootstrap(): array
+    {
+        return [
+            'enabled' => true,
+            'listingTtl' => (int) config('flovatar.dustMarket.listingTtl'),
+            'feeAddress' => '0x'.self::contractHex(),
+        ];
     }
 
     /** Model currency with the legacy fallback for rows written before the column existed. */

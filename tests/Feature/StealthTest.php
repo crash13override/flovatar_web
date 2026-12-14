@@ -32,9 +32,10 @@ class StealthTest extends TestCase
             'headless.enabled' => false,
             'services.flow.network' => 'testnet',
             'flovatar.dustSwap.enabled' => false,
+            'terrakit.check_enabled' => false,
             'stealth.secret' => self::SECRET,
             'stealth.admin_addresses' => [self::ADMIN, '0x2a0eccae942667be'],
-            'stealth.features' => ['passkey' => null, 'swap' => null, 'rewind' => null],
+            'stealth.features' => ['passkey' => null, 'dust_market' => null, 'quests' => null, 'swap' => null, 'terrakit' => null],
         ]);
         DB::purge();
         $this->withoutMiddleware(ThrottleRequestsPerRoute::class);
@@ -105,7 +106,7 @@ class StealthTest extends TestCase
     public function test_stealth_page_parity_for_anonymous_and_visible_with_cookie(): void
     {
         $offHtml = $this->get('/dust')->assertOk()->getContent();
-        $this->mode('rewind', 'stealth');
+        $this->mode('swap', 'stealth');
         $anon = $this->get('/dust')->assertOk();
         $this->assertSame($offHtml, $anon->getContent(), 'stealth = byte-identical to off for anonymous visitors');
         $this->assertStringContainsString('s-maxage', (string) $anon->headers->get('Cache-Control'));
@@ -118,16 +119,10 @@ class StealthTest extends TestCase
         $this->flushHeaders();
         $gated = $this->withUnencryptedCookie('fl_s', $this->cookieValue())->get('/dust')->assertOk();
         $html = $gated->getContent();
-        $this->assertStringContainsString('window.__FX = ["r"]', $html);
-        $this->assertStringContainsString('/fx/r.css', $html);
-        $this->assertStringContainsString('no-store', (string) $gated->headers->get('Cache-Control'), 'stealth render never shared');
-
-        // the ĐUST swap has no bundle any more (widget UI removed, Dec 2026): config only, no /fx/s.*
-        $this->mode('swap', 'stealth');
-        $this->flushHeaders();
-        $html = $this->withUnencryptedCookie('fl_s', $this->cookieValue())->get('/dust')->assertOk()->getContent();
         $this->assertStringContainsString('window.DUST_SWAP', $html);
-        $this->assertStringNotContainsString('/fx/s.', $html);
+        $this->assertStringContainsString('window.__FX = ["s"]', $html);
+        $this->assertStringContainsString('/fx/s.css', $html);
+        $this->assertStringContainsString('no-store', (string) $gated->headers->get('Cache-Control'), 'stealth render never shared');
     }
 
     public function test_admin_wallet_session_sees_stealth_but_passkey_session_and_others_do_not(): void
@@ -152,34 +147,24 @@ class StealthTest extends TestCase
 
     public function test_stealth_routes_404_before_session_and_open_with_cookie(): void
     {
-        $this->mode('rewind', 'stealth');
-        (require base_path('database/migrations/2026_11_28_100001_create_pack_rewind_tables.php'))->up();
-        Route::middleware(['web', 'stealth:rewind'])->group(base_path('routes/pack-rewind.php'));
+        $this->mode('terrakit', 'stealth');
+        config(['terrakit.pack_ranges' => '13-15']);
+        Route::middleware(['web', 'stealth:terrakit'])->group(base_path('routes/terrakit.php'));
 
-        $anon = $this->get('/pack-rewind');
+        $anon = $this->get('/terrakit/check');
         $anon->assertNotFound();
         $this->assertCount(0, $anon->headers->getCookies(), 'no session cookie for anonymous probes');
-        $this->withUnencryptedCookie('fl_s', 'x.y')->get('/pack-rewind')->assertNotFound();
+        $this->withUnencryptedCookie('fl_s', 'x.y')->get('/terrakit/check')->assertNotFound();
         $this->flushHeaders();
-        $ok = $this->withUnencryptedCookie('fl_s', $this->cookieValue())->get('/pack-rewind');
+        $ok = $this->withUnencryptedCookie('fl_s', $this->cookieValue())->get('/terrakit/check');
         $ok->assertOk();
         $this->assertStringContainsString('no-store', (string) $ok->headers->get('Cache-Control'));
 
-        $this->mode('rewind', 'on');
+        $this->mode('terrakit', 'on');
         $this->flushHeaders();
-        $this->withoutCookies()->get('/pack-rewind')->assertOk();
-        $this->mode('rewind', 'off');
-        $this->get('/pack-rewind')->assertNotFound();
-    }
-
-    public function test_removed_features_have_no_routes(): void
-    {
-        foreach (['/get-started', '/land-sale', '/fub-sale', '/terrakit/check', '/quests', '/quests/state'] as $path) {
-            $this->get($path)->assertNotFound();
-        }
-        $this->assertNotContains('dust_market', Stealth::FEATURES);
-        $this->assertNotContains('quests', Stealth::FEATURES);
-        $this->assertNotContains('terrakit', Stealth::FEATURES);
+        $this->withoutCookies()->get('/terrakit/check')->assertOk();
+        $this->mode('terrakit', 'off');
+        $this->get('/terrakit/check')->assertNotFound();
     }
 
     private function withoutCookies(): static
@@ -194,63 +179,64 @@ class StealthTest extends TestCase
     {
         $dir = storage_path('app/fx');
         @mkdir($dir, 0775, true);
-        $created = ! is_file($dir.'/r.js');
+        $created = ! is_file($dir.'/s.js');
         if ($created) {
-            file_put_contents($dir.'/r.js', '/* test bundle */');
+            file_put_contents($dir.'/s.js', '/* test bundle */');
         }
         try {
-            $this->get('/fx/r.js')->assertNotFound();
-            $this->mode('rewind', 'stealth');
-            $this->get('/fx/r.js')->assertNotFound();
+            $this->get('/fx/s.js')->assertNotFound();
+            $this->mode('swap', 'stealth');
+            $this->get('/fx/s.js')->assertNotFound();
             $this->get('/fx/zz.js')->assertNotFound();
-            $r = $this->withUnencryptedCookie('fl_s', $this->cookieValue())->get('/fx/r.js');
+            $r = $this->withUnencryptedCookie('fl_s', $this->cookieValue())->get('/fx/s.js');
             $r->assertOk();
             $this->assertStringContainsString('no-store', (string) $r->headers->get('Cache-Control'));
-            $this->assertFileDoesNotExist(public_path('fx/r.js'), 'bundles never live under public/');
-            $this->mode('swap', 'on');
-            $this->get('/fx/s.js')->assertNotFound(); // no swap bundle any more
-            $this->get('/fx/m.js')->assertNotFound(); // ĐUST market, quests, TerraKit check: removed (Dec 2026)
+            $this->assertFileDoesNotExist(public_path('fx/s.js'), 'bundles never live under public/');
         } finally {
             if ($created) {
-                @unlink($dir.'/r.js');
+                @unlink($dir.'/s.js');
             }
         }
     }
 
     public function test_shared_cache_keys_are_split_for_gated_requests(): void
     {
-        $this->mode('rewind', 'stealth');
+        $this->mode('dust_market', 'stealth');
         $anon = \Illuminate\Http\Request::create('/');
         $this->assertSame('k', Stealth::cacheKey('k', $anon));
         $gated = \Illuminate\Http\Request::create('/');
         $gated->cookies->set('fl_s', $this->cookieValue());
         $this->assertSame('k:stealth', Stealth::cacheKey('k', $gated));
         $this->assertFalse(PublicCache::isStateless($gated), 'valid stealth cookie = real session (never edge cached)');
-        $this->mode('rewind', 'on');
+        $this->mode('dust_market', 'on');
         $this->assertSame('k', Stealth::cacheKey('k', $gated), 'no stealth feature: one shared variant');
     }
 
     public function test_static_builds_and_console_never_see_stealth_features(): void
     {
         $this->mode('swap', 'stealth');
-        $this->mode('rewind', 'stealth');
-        $this->assertTrue(Stealth::active('rewind'), 'routes run in stealth');
-        $this->assertFalse(Stealth::visible('rewind', \Illuminate\Http\Request::create('/')));
+        $this->mode('dust_market', 'stealth');
+        $this->assertTrue(Stealth::active('dust_market'), 'indexing runs in stealth');
+        $this->assertFalse(Stealth::visible('dust_market', \Illuminate\Http\Request::create('/')));
         $this->assertSame([], Stealth::bundles(\Illuminate\Http\Request::create('/')));
-        $this->assertNotContains('/get-started', array_keys(\App\Services\Headless\StaticSiteBuilder::shells()));
+        $this->assertNotContains('/terrakit/check', array_keys(\App\Services\Headless\StaticSiteBuilder::shells()));
     }
 
-    public function test_mainnet_passkey_fails_closed_without_kms_sponsor(): void
+    public function test_mainnet_fails_closed_without_kms_sponsor_and_rewards_server(): void
     {
         config(['services.flow.network' => 'mainnet', 'services.flow.rest' => 'https://rest-mainnet.onflow.org',
-            'passkey.login_enabled' => true, 'passkey.sponsor.driver' => 'file']);
+            'passkey.login_enabled' => true, 'passkey.sponsor.driver' => 'file', 'quests.payout.rewards_address' => null]);
         $this->mode('passkey', 'on');
+        $this->mode('quests', 'on');
         $this->assertFalse(\App\Support\PasskeyLogin::enabled(), 'mainnet passkey needs the KMS sponsor');
+        $this->assertFalse(\App\Support\DustQuests::active(), 'mainnet quests need the rewards server');
         config(['passkey.sponsor.driver' => 'kms', 'passkey.sponsor.address' => '0x1234567890abcdef',
             'passkey.sponsor.kms' => ['provider' => 'aws', 'key' => 'arn:aws:kms:eu-central-1:111122223333:key/x', 'public_key' => str_repeat('ab', 64)],
             'passkey.contracts.FlowToken' => '0x1654653399040a61', 'passkey.contracts.FungibleToken' => '0xf233dcee88fe0abe']);
         $this->assertTrue(\App\Support\PasskeyLogin::enabled());
         config(['passkey.sponsor.kms.provider' => 'mock']);
         $this->assertFalse(\App\Support\PasskeyLogin::enabled(), 'the mock KMS never counts on mainnet');
+        config(['quests.payout.rewards_address' => '0xabcdefabcdefabcd', 'quests.payout.secret' => str_repeat('k', 64), 'passkey.sponsor.kms.provider' => 'aws']);
+        $this->assertTrue(\App\Support\DustQuests::active());
     }
 }

@@ -1,7 +1,4 @@
 <x-guest-layout>
-@if(\App\Support\SiteV2::active())
-    @include('v2.dust')
-@else
 
     <section class="hero-explore">
         <div class="container">
@@ -23,6 +20,7 @@
         </div>
     </section>
 
+@include('partials.dust-swap-widget')
     <section class="explore-features dust-features">
         <div class="first-division">
             <div class="container">
@@ -242,5 +240,4 @@
 
     @include('partials/powered-by')
 
-@endif
 </x-guest-layout>

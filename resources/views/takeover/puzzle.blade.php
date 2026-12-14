@@ -1,7 +1,7 @@
 <x-guest-layout>
 {{-- Hidden code page (PUZZLE_MODE, App\Support\Takeover). Exists only at /{tool_path}/{code} with the code from the server
-     .env; texts come from the runtime config file on the server. No claim box: ĐUST Quests (passkey accounts) were
-     removed from the Flow site on 2026-12-07. --}}
+     .env; texts come from the runtime config file on the server. The claim uses the normal ĐUST Quests endpoint
+     (passkey account, one per account, caps + per-IP review) with the code as evidence. --}}
 <style>
 .pz{padding:60px 0 90px;color:#fff}
 .pz .container{max-width:760px}
@@ -31,6 +31,53 @@
             @endforeach
             @if($content['signature'])<p class="pz-sig">{{ $content['signature'] }}</p>@endif
         </div>
+        @if($questsOn)
+        <div class="pz-claim" data-claim>
+            <h2 data-claim-title>{{ $content['labels']['claim_title'] ?? 'ĐUST Quest' }}</h2>
+            <p data-claim-text>{{ $content['labels']['claim_text'] ?? '' }}</p>
+            <button type="button" data-claim-btn disabled>{{ $content['labels']['claim'] ?? 'Claim' }}</button>
+            <button type="button" data-signin-btn hidden>{{ $content['labels']['signin'] ?? 'Sign in with Email + passkey' }}</button>
+            <p class="pz-msg" data-claim-msg role="status" aria-live="polite"></p>
+        </div>
+        @endif
     </div>
 </section>
+@if($questsOn)
+<script>
+(function () {
+    var root = document.querySelector('[data-puzzle]');
+    if (!root) return;
+    var key = root.getAttribute('data-quest'), code = root.getAttribute('data-code');
+    var btn = root.querySelector('[data-claim-btn]'), signin = root.querySelector('[data-signin-btn]'), msg = root.querySelector('[data-claim-msg]');
+    var L = @json($content['labels']);
+    function say(t, err) { msg.textContent = t || ''; msg.className = 'pz-msg' + (err ? ' err' : ''); }
+    function state() {
+        return fetch('/quests/state', {credentials: 'same-origin', headers: {Accept: 'application/json'}}).then(function (r) { return r.json(); });
+    }
+    function refresh() {
+        state().then(function (s) {
+            signin.hidden = true; btn.hidden = false; btn.disabled = true;
+            if (!s || s.reason === 'signed_out') { btn.hidden = true; signin.hidden = false; say(L.signed_out || ''); return; }
+            if (!s.eligible) { say(s.message || L.not_eligible || '', true); return; }
+            var c = (s.challenges || []).filter(function (x) { return x.key === key; })[0];
+            if (c && c.status && c.status !== 'open') { say(L.done || 'Done.'); return; }
+            btn.disabled = false; say('');
+        }).catch(function () { say('', false); });
+    }
+    signin.addEventListener('click', function () { window.dispatchEvent(new CustomEvent('open-signin', {detail: {}})); });
+    btn.addEventListener('click', function () {
+        if (!window.axios) return;
+        btn.disabled = true; say('…');
+        window.axios.post('/quests/' + key + '/claim', {code: code}, {headers: {Accept: 'application/json'}}).then(function (r) {
+            say((r.data && r.data.message) || L.done || 'Done.');
+        }).catch(function (e) {
+            say((e.response && e.response.data && e.response.data.error) || 'Please try again.', true);
+            btn.disabled = false;
+        });
+    });
+    ['logged-in', 'user-loaded', 'passkey-signed-in'].forEach(function (n) { window.addEventListener(n, function () { setTimeout(refresh, 400); }); });
+    refresh();
+})();
+</script>
+@endif
 </x-guest-layout>

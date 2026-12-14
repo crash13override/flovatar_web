@@ -57,12 +57,6 @@ return [
     'flovatar-set-name' => ['sha256' => '4a94646df93fe973b28ec7a84a44ea0b166e64bf53143d1259e5fb4f9fea870e', 'label' => 'Set the name (ĐUST)'],
     'flovatar-set-position' => ['sha256' => 'a47090329468fa30150734dfacd93a1e1b2b9644da318b40b00b10aa76fe0eb0', 'label' => 'Set the position (ĐUST)'],
     'flovatar-unlock-3d' => ['sha256' => '3dd75767cf2648a4fb7bf9b42f241ce4a1323e49f407300e55993219dd219f6a', 'label' => 'Unlock 3D (ĐUST)'],
-    'island-clear-residents' => ['sha256' => '28637b9cea1f4f34072261ea039a683b03fc15cffbcdeed7926ccc75005043d2', 'label' => 'Remove residents from your island'],
-    'island-move-resident' => ['sha256' => '85e1d324a09284724d1c2cba9a5de9a7540e06bc4717fce230bc64d9d160b24c', 'label' => 'Move a resident on your island'],
-    'island-open-pack' => ['sha256' => 'ffc5190b4d46f0cb8abbfb3a00fe6e6bbc64bc5d60dea8825f1378c91b520147', 'label' => 'Open a TerraKit pack'],
-    'island-set-name-description' => ['sha256' => 'c2ba2948379c2b9243684300c3d443644ce9b27bdefa8b4da2d0bf8ee1e710d1', 'label' => 'Name your island'],
-    'island-set-residents' => ['sha256' => '8ef4d0d53f6c9e3faba6d1e0bb58c0433d21cba38f79ce4eda8cba9146f30d61', 'label' => 'Place residents on your island'],
-    'island-terraform' => ['sha256' => '416b426583bbb8779b75d4d38c78b24a69d0427c121a65ca17ea68a0b7629885', 'label' => 'Redeem land deeds into an Asteroid Island (burns the deeds)'],
     'init-account' => ['sha256' => '34999fee0803c671fc90fbf3e2638bd69766dcb4d4078138e4d489b643ca2849', 'label' => 'Set up your Flovatar collections'],
     'init-account-dust' => ['sha256' => 'f17116e0f3d072dcb33fc603e11ea7aaf6ec06b94fabf6a07768942b3e678fa0', 'label' => 'Set up your Flovatar collections'],
     'init-metadata-views' => ['sha256' => '9caad143098ae260dcce63205f7f68c26962847827113e9e462ca1d0b89651cd', 'label' => 'Update your collection views'],
@@ -71,4 +65,9 @@ return [
     'pack-open' => ['sha256' => 'a7c7e3706eb0f745d259e9e45f36e4ab90c83863e276e12d47a088fd660e456e', 'label' => 'Open a pack'],
     'send-dust-to-address' => ['sha256' => 'd2498de89eff48d6dc23746dceb8ea30c1d4babf4c78aea9d1b56bb2d6ef8ecd', 'label' => 'Send ĐUST'],
     'upgrade-flobits' => ['sha256' => 'f1ec9554a2f654cc0f316b1e8252a6c91ed813d695083ab8d7210b7caea532c4', 'label' => 'Upgrade Flobits (ĐUST)'],
+    // ĐUST marketplace (NFTStorefrontV2, KB notes/dust-marketplace.md): sponsor-paid for passkey users
+    'dust-sale-create' => ['sha256' => '20c5abf0797c909d7a0f86e17d5314dde8260ce36585081dca6916ceed4fd9c1', 'label' => 'List for ĐUST'],
+    'dust-sale-buy' => ['sha256' => '340f3ec7e942ef07b508d45f7b1e9d91c6b907e7d765b93891199bde7e77bb6f', 'label' => 'Buy with ĐUST'],
+    'dust-sale-cancel' => ['sha256' => 'dbfd2ce3ea2c22a3579ac392758b581ba98e37a8dd3da8bb2e6e03605c91c6df', 'label' => 'Cancel the ĐUST listing'],
+    'dust-sale-cleanup' => ['sha256' => 'c86c1c3121ae14bc3e44053bde306f9e0cba64c1369fea499fce5c46d80051c2', 'label' => 'Clean up an old ĐUST listing'],
 ];

@@ -36,23 +36,13 @@ class Kernel extends ConsoleKernel
             $schedule->command('flow:process --queue')->everyMinute()->withoutOverlapping();
         }
         $schedule->command('flovatar:refresh-collectible-templates')->hourly();
-        if (config('flovatar.upgraderRevealer')) {
-            // Flobit Upgrader v2: finish upgrades whose owner left the page (outcomes are fixed at commit)
-            $schedule->command('flovatar:reveal-upgrades')->everyMinute()->withoutOverlapping(5)->runInBackground();
-        }
         if (config('crm.enabled')) {
             // Email CRM: start due campaigns, safety breaker, one paced batch per sending campaign (jobs on CRM_QUEUE)
             $schedule->command('crm:tick')->everyMinute()->withoutOverlapping(5)->runInBackground();
         }
-        if (\App\Support\Islands::active()) {
-            // Asteroid Islands: template cache + live resident validity (residents can move away without an island event)
-            $schedule->command('islands:sync --islands')->hourlyAt(29)->withoutOverlapping(30)->runInBackground();
-            // WebGL belt textures: safety net for the on-demand warm job (no-op when every cell/atlas is current)
-            $schedule->command('islands:belt-warm')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
-        }
-        if (\App\Support\Fub::active()) {
-            // FUB v1: drafts retention (90 days) + chain re-read safety net
-            $schedule->command('fub:maintain --refresh')->hourlyAt(41)->withoutOverlapping(30)->runInBackground();
+        if (\App\Support\DustMarket::active()) {
+            // ĐUST marketplace: drop offers whose storefront listing died on chain (ghost, expired, sold elsewhere)
+            $schedule->command('dust-market:reconcile')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
         }
         // Heavy batch jobs (render batches, headless builds) run through bin/heavy-job: ONE server-wide flock shared by
         // the 4 sites on the box (flovatar, sportvatar, both testnets) + nice/ionice, so only one of them runs at a

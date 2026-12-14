@@ -188,39 +188,6 @@ class PasskeyOtpTest extends TestCase
         $this->assertSame(422, $res->getStatusCode(), 'a confirmed email does not unlock another one');
     }
 
-    public function test_email_check_says_whether_an_account_exists_and_is_rate_limited_per_ip(): void
-    {
-        // Luca, 2 Dec 2026: email first, then "Sign in with my passkey" (exists) or "Send me a code" (new); limit per IP.
-        config(['passkey.email.checks_per_ip_per_minute' => 3, 'passkey.email.checks_per_ip_per_hour' => 5]);
-        $session = new Store('t', new ArraySessionHandler(10));
-        $session->start();
-        $ctl = app(PasskeyPocController::class);
-        PasskeyAccount::create(['address' => '0x00000000000000aa', 'email' => 'taken@example.com', 'status' => 'active']);
-        PasskeyAccount::create(['address' => '0x00000000000000bb', 'email' => 'gone@example.com', 'status' => 'deleted']);
-        $check = fn (string $email, string $ip = '5.6.7.8') => $ctl->emailCheck(tap($this->request('/passkey/email/check', ['email' => $email], $session),
-            fn ($r) => $r->server->set('REMOTE_ADDR', $ip)));
-
-        $r = $check('  Taken@Example.com ');
-        $this->assertSame(200, $r->getStatusCode());
-        $this->assertSame(['exists' => true], $r->getData(true));
-        $this->assertStringContainsString('no-store', (string) $r->headers->get('Cache-Control'));
-        $this->assertSame(['exists' => false], $check('new@example.com')->getData(true));
-        $this->assertSame(['exists' => false], $check('gone@example.com')->getData(true), 'only active accounts count');
-        $this->assertSame(422, $check('not-an-email')->getStatusCode(), 'invalid input is rejected before any lookup');
-
-        $limited = $check('other@example.com');
-        $this->assertSame(429, $limited->getStatusCode(), '4th lookup in a minute from one IP');
-        $this->assertArrayNotHasKey('exists', $limited->getData(true));
-        $this->assertNotEmpty($limited->headers->get('Retry-After'));
-
-        // another IP has its own budget; IPv6 is bucketed per /64
-        $this->assertSame(['exists' => true], $check('taken@example.com', '9.9.9.9')->getData(true));
-        $this->assertSame(200, $check('a@example.com', '2001:db8:1:2::1')->getStatusCode());
-        $this->assertSame(200, $check('b@example.com', '2001:db8:1:2::2')->getStatusCode());
-        $this->assertSame(200, $check('c@example.com', '2001:db8:1:2:ffff::9')->getStatusCode());
-        $this->assertSame(429, $check('d@example.com', '2001:db8:1:2::3')->getStatusCode(), 'same /64 shares the limit');
-    }
-
     public function test_restore_recreates_rows_after_db_loss(): void
     {
         $r = (new \ReflectionClass(AccountRecovery::class))->newInstanceWithoutConstructor();

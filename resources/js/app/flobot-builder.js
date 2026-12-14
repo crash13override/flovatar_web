@@ -1,8 +1,7 @@
 import Alpine from "alpinejs";
-import {chainData} from "./chain-data";
 import party from "party-js";
 
-chainData('flobotBuilderData', (templates) => ({
+Alpine.data('flobotBuilderData', (templates) => ({
     templates: templates,
     components: [],
     name: '',
@@ -202,7 +201,7 @@ chainData('flobotBuilderData', (templates) => ({
         if(this.balance() < 0.05 && this.currentWallet != 'dapper' && window.extSession && window.extSession.active && !this.storageTopupTried){
             // Passkey account: Flovatar sends the storage FLOW, then we continue.
             this.storageTopupTried = true;
-            window.dispatch('loading-start', {kind: 'work', label: 'Storage top-up'});   // detail: read by the v2 loader only
+            window.dispatch('loading-start');
             window.extEnsureStorage().then((r) => {
                 window.dispatch('loading-completed');
                 if (r && this.profile) { this.profile.balance = String(r.balance); }

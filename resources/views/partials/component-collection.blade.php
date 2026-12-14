@@ -3,7 +3,7 @@
     <template x-if="component.count && groupComponent(component)">
         <a href="#" @click.prevent.stop="groupFlobits[component.templateId] = false" class="card stack" x-bind:class="component.rarity">
             <div class="img-hold builder-component-thumb">
-                <img x-bind:src="{!! \App\Support\CollectionCards::x('stack.img', "'/api/image/template/'+component.templateId", 'component') !!}" alt="flobit" />
+                <img x-bind:src="'/api/image/template/'+component.templateId" alt="flobit" />
             </div>
             <div class="wrap">
                 <dl>
@@ -21,9 +21,9 @@
         </a>
     </template>
     <template x-if="!(component.count && groupComponent(component))">
-            <a x-bind:href="{!! \App\Support\CollectionCards::x('component.href', "'/components/'+component.id+'/'+address") !!}" class="card" x-bind:class="getRarityColorComponent(component)">
+            <a x-bind:href="'/components/'+component.id+'/'+address" class="card" x-bind:class="getRarityColorComponent(component)">
                 <div class="img-hold component" x-bind:class="getComponentOutlineClass(component)">
-                    <img x-bind:src="{!! \App\Support\CollectionCards::x('component.img', "component.metadata ? '/api/image/template/'+component.metadata.templateId : '/api/image/template/'+component.templateId") !!}" />
+                    <img x-bind:src="component.metadata ? '/api/image/template/'+component.metadata.templateId : '/api/image/template/'+component.templateId" />
 
                     <div class="side-items">
                         <button @click.prevent.stop="addFlobitToUpgrade(component)" class="item" x-show="dustEnabled && isComponentUpgradableFlobit(component)"><i class="icon-upgrade"></i></button>
@@ -39,7 +39,7 @@
                         <dt>Mint</dt>
                         <dd x-text="getComponentMint(component)"></dd>
                         <dt>Sale Price</dt>
-                        <dd x-html="component.price ? formatPrice(component.price)+' <span>{!! \App\Support\CollectionCards::x('unit', 'Flow', 'component') !!}</span>' : 'Not for sale'" x-bind:class="component.price ? '' : 'text-red'"></dd>
+                        <dd x-html="component.price ? formatPrice(component.price)+' <span>Flow</span>' : 'Not for sale'" x-bind:class="component.price ? '' : 'text-red'"></dd>
                     </dl>
                 </div>
             </a>

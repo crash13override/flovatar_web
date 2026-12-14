@@ -6,8 +6,16 @@
                 <li><a href="/builder">Builder</a></li>
                 <li><a href="/marketplace">Marketplace</a></li>
                 <li><a href="/showroom">Showroom</a></li>
+                <li><a href="/land-sale">Land</a></li>
                 <li><a href="/TermsAndConditions.pdf">Terms & Conditions</a></li>
                 <li><a href="/privacy">Privacy Policy</a></li>
+            </ul>
+            <ul class="footer-links">
+                <li><strong class="title">GETTING STARTED</strong></li>
+                <li><a href="/get-started">About Flovatar</a></li>
+                <li><a href="/get-started#builder">Building a Flovatar</a></li>
+                <li><a href="/get-started#blocto">Set up a Flow Wallet</a></li>
+                <li><a href="/get-started#flow">Get Flow Currency</a></li>
             </ul>
             <ul class="footer-links">
                 <li><strong class="title">NEWS & INFO</strong></li>

@@ -1,8 +1,4 @@
 <x-guest-layout>
-@php($xcOn = \App\Support\PortalLocks::enabled())
-@if($xcOn)
-    @include('partials.crossed-locks-script')
-@endif
 
     <script>
         @if (isset($templates))
@@ -45,9 +41,6 @@
                                         </dl>
                                     </div>
                                     <span x-show="getFlobotPrice(flobot)" class="icon-cart"></span>
-@if($xcOn)
-                                    <span class="xc-badge" x-show="window.isPortalLocked(flobot.flow_address)">On Solana</span>
-@endif
                                 </a>
                             </div>
 

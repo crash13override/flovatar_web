@@ -11,7 +11,6 @@ Features can be live on production but visible only to admins/testers. Code: `Ap
 | `DUST_QUESTS_MODE` | ĐUST Quests | `DUST_QUESTS_ENABLED` |
 | `DUST_SWAP_MODE` | ĐUST ⇄ FLOW swap | `DUST_SWAP_ENABLED` |
 | `TERRAKIT_CHECK_MODE` | TerraKit wallet check | `TERRAKIT_CHECK_ENABLED` |
-| `PRIVATE_PAGES_MODE` | private static pages from storage (`docs/PRIVATE-PAGES.md`) | — (unset = off) |
 | `TAKEOVER_MODE`, `PFP_TOOL_MODE`, `PUZZLE_MODE` | overlay layer, avatar overlay tool, hidden code page (`docs/TAKEOVER.md`) | — (unset = off) |
 
 - `off`: no routes, no markup, no JS config, no data (as before the feature existed).
@@ -33,8 +32,7 @@ Responses rendered for a stealth request are `private, no-store`; shared Redis c
 
 ## Assets
 
-Feature JS/CSS are webpack chunks `p` (passkey), `i` (islands), `u` (FUB), `r` (Pack Rewind); the Flow ĐUST market (`m`),
-quests (`q`), TerraKit check (`t`) and the swap widget (`s`) were removed in Dec 2026. After `mix`,
+Feature JS/CSS are webpack chunks `p` (passkey), `m` (market), `s` (swap), `q` (quests), `t` (terrakit). After `mix`,
 `bin/fx-assets.mjs` moves them from `public/fx` to `storage/app/fx`, so neither nginx nor the headless R2 mirror can
 serve them; `GET /fx/{code}.js|css` (`FxAssetController`) returns them only where the feature is visible. The layout
 prints `window.__FX` (visible bundle codes) and `app.js` imports those chunks.

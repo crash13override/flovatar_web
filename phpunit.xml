@@ -18,11 +18,6 @@
     <server name="QUEUE_CONNECTION" value="sync"/>
     <server name="SESSION_DRIVER" value="array"/>
     <server name="TELESCOPE_ENABLED" value="false"/>
-    <!-- Solana /islands off unless a test turns it on (tests/Feature/SolanaIslandsTest.php): a dev .env with it on must not change the Flow islands tests -->
-    <server name="SOLANA_ISLANDS" value="false"/>
-        <!-- the Portal (PORTAL_ENABLED) owns /portal where it is on: off for the suite, tests that need it reload the routes -->
-        <server name="PORTAL_ENABLED" value="false"/>
-        <server name="APP_URL" value="http://localhost"/>
   </php>
   <source>
     <include>

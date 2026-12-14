@@ -60,7 +60,7 @@ class PasskeyLogin
             'flowscan' => (string) config('passkey.flowscan'),
             'faucet' => (string) config('passkey.faucet'),
             'network' => (string) config('services.flow.network'),
-        ] + (SolanaPointers::enabled() ? ['solanaSignup' => SolanaPointers::signupUrl()] : []);
+        ];
     }
 
     /** Laravel login for a passkey address (same user row + marker cookie as a wallet login). */

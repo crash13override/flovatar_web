@@ -4,7 +4,7 @@
 @import 'base/variables';
 @import 'base/mixins';
 @import 'base/helpers';
-// Feature styles (passkey, Islands, FUB, Pack Rewind) are separate lazy bundles: resources/scss/fx/*.scss
+// Feature styles (passkey, ĐUST market/swap/quests, TerraKit check) are separate lazy bundles: resources/scss/fx/*.scss
 @import 'base/tooltips';
 
 @import 'vendors/fonts';
@@ -22,8 +22,6 @@
 @import 'vendors/icomoon';
 
 @import 'layouts/header';
-@import 'layouts/chain-pill'; // chain pill in the legacy navigation (SOLANA_POINTERS)
-@import 'layouts/solana-pointers'; // /islands + /fub panel, builder notice (SOLANA_POINTERS)
 @import 'layouts/common';
 @import 'layouts/footer';
 @import 'layouts/scene';

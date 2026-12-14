@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{-- No CSRF token here: pages are edge-cached. JS fetches one from /csrf-token (resources/js/bootstrap.js). --}}
 
-    <title>{{ $title ?? config('app.name', 'Flovatar') }}</title>
+    <title>{{ config('app.name', 'Flovatar') }}</title>
 
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -15,27 +15,14 @@
     <meta name="msapplication-TileColor" content="#5f3faf">
     <meta name="theme-color" content="#5f3faf">
 
-    <meta name="description" content="{{ $description ?? 'Flovatar is a next generation NFT creativity platform where people can become creator and make their characters with any combination they like.' }}" />
-@if(\App\Support\Chain::noindex())
-    {{-- Solana host while it is reserved (SOLANA_SITE_NOINDEX, App\Support\Chain) --}}
-    <meta name="robots" content="noindex, nofollow">
-@endif
+    <meta name="description" content="Flovatar is a next generation NFT creativity platform where people can become creator and make their characters with any combination they like." />
     @if(\App\Support\Headless::building())
     @if((\App\Support\Headless::context()['page'] ?? null) !== '404')
     <link rel="canonical" href="{{ \App\Support\Headless::canonicalUrl() }}" />
     @endif
     @else
-@if(\App\Support\Chain::isSolana())
-    {{-- Solana host: the item's own host, else the same path on the Flow site until launch (App\Support\CrossChain) --}}
-    <link rel="canonical" href="{{ \App\Support\CrossChain::canonical() }}" />
-@else
     <link rel="canonical" href="https://flovatar.com/" />
-@endif
     @endif
-@if(($xchainAlt = \App\Support\CrossChain::alternateUrl()) !== null)
-    {{-- the same item on the other chain's site (public Solana site + Solana item pages only) --}}
-    <link rel="alternate" href="{{ $xchainAlt }}" data-chain-alternate="{{ \App\Support\Chain::isSolana() ? 'flow' : 'solana' }}" />
-@endif
     <meta property="og:locale" content="en_US" />
     <meta property="og:type" content="website" />
     @php($ogItem = trim($__env->yieldPushContent('og')))
@@ -57,11 +44,7 @@
     <meta name="twitter:site" content="@flovatar" />
 
     <!-- Styles -->
-    <link rel="stylesheet" href="{{ mix('css/app.css') }}">{{ $head ?? '' }}
-@if(\App\Support\SiteV2::active())
-    {{-- Site v2 (SITE_V2_MODE): refreshed look, every rule scoped under body.site-v2 (resources/scss/v2.scss) --}}
-    <link rel="stylesheet" href="{{ \App\Support\SiteV2::cssUrl() }}">
-@endif
+    <link rel="stylesheet" href="{{ mix('css/app.css') }}">
 
 
     <!--fonts-->
@@ -86,25 +69,21 @@
     {{-- static page on R2 (headless:build): runtime config for resources/js/headless.js --}}
     <script>window.HEADLESS = @json(\App\Support\Headless::bootstrap());</script>
     @endif
+@if(\App\Support\DustMarket::enabled())
+    {{-- ĐUST marketplace (testnet): static-safe runtime config for resources/js/app/dust-market.js --}}
+    <script>window.DUST_MARKET = @json(\App\Support\DustMarket::bootstrap());</script>
+@endif
 @if(\App\Support\DustSwap::enabled())
-    {{-- ĐUST ⇄ FLOW swap config (testnet): "pay with FLOW" for FUB tank refills (resources/js/app/fub-v1.js) --}}
+    {{-- ĐUST ⇄ FLOW swap (testnet): static-safe runtime config for resources/js/app/dust-swap.js --}}
     <script>window.DUST_SWAP = @json(\App\Support\DustSwap::bootstrap());</script>
 @endif
 @if(\App\Support\PasskeyLogin::enabled())
     {{-- testnet passkey sign-in: static-safe runtime config for resources/js/passkey.js --}}
     <script>window.PASSKEY_LOGIN = @json(\App\Support\PasskeyLogin::bootstrap());</script>
 @endif
-@if(\App\Support\Islands::enabled())
-    {{-- Asteroid Islands (ISLANDS_MODE): static-safe runtime config for resources/js/app/islands.js --}}
-    <script>window.ISLANDS = @json(\App\Support\Islands::bootstrap());</script>
-@endif
-@if(\App\Support\Fub::enabled())
-    {{-- FUB v1 (FUB_MODE): static-safe runtime config for resources/js/app/fub-v1.js --}}
-    <script>window.FUB = @json(\App\Support\Fub::bootstrap());</script>
-@endif
-@if(\App\Support\PackRewind::enabled())
-    {{-- Pack Rewind (PACK_REWIND_MODE, testnet only): runtime config for resources/js/app/pack-rewind.js --}}
-    <script>window.PACK_REWIND = @json(\App\Support\PackRewind::bootstrap());</script>
+@if(\App\Support\DustQuests::enabled())
+    {{-- ĐUST Quests (testnet): static-safe runtime config for resources/js/quests.js --}}
+    <script>window.DUST_QUESTS = @json(\App\Support\DustQuests::bootstrap());</script>
 @endif
 @if(\App\Support\Takeover::overlayEnabled())
     {{-- Takeover layer (TAKEOVER_MODE): standalone script, shadow DOM, never touches wallets (App\Support\Takeover) --}}
@@ -118,20 +97,13 @@
     <link rel="stylesheet" href="/fx/{{ $fxCode }}.css?id={{ \App\Support\Stealth::assetVersion($fxCode.'.css') }}">
 @endforeach
 @endif
-@if(\App\Support\Chain::isSolana())
-    {{-- Solana host: wallet + sign-in (window.FlovatarWallet, docs/SOLANA-SITE.md §Wallet); before app.js (Alpine component) --}}
-    <script>window.SOL_WALLET = @json(\App\Support\SolanaLogin::bootstrap());</script>
-    <script src="{{ \App\Support\SolanaLogin::scriptUrl() }}" defer></script>
-@endif
-    {{-- page scripts that must run before app.js starts Alpine (e.g. the Solana FUB pages register their components) --}}
-    @stack('head-scripts')
     <script src="{{ mix('js/app.js') }}" defer></script>
 @if(\App\Support\Stealth::adminEntry())
     {{-- account-menu "Admin panel" entry (signature login → /admin); stealth/admin requests only --}}
     <script src="/fx/a.js?id={{ \App\Support\Stealth::assetVersion('a.js') }}" defer></script>
 @endif
 </head>
-<body class="{{request()->routeIs('home', 'builder', 'builder-psyche', 'flobot.builder', 'builder.flobot', 'pack', 'pack.buy', 'pack.login', 'fub', 'fub.test', 'islands.index', 'sol-islands.index', 'fub.studio.draft', 'fub.show') ? 'header-transparent' : ''}} {{request()->routeIs('fub.test') ? 'blueprint' : ''}}{{ \App\Support\SiteV2::bodyClass() }}">
+<body class="{{request()->routeIs('home', 'builder', 'builder-psyche', 'flobot.builder', 'builder.flobot', 'pack', 'pack.buy', 'pack.login', 'fub', 'fub.sale', 'fub.test', 'land.sale') ? 'header-transparent' : ''}} {{request()->routeIs('fub.test') ? 'blueprint' : ''}}">
 @include('partials.env-banner')
 <div id="wrapper"
      x-bind:class="currentSkinClass()"
@@ -157,33 +129,15 @@
      @user-blacklisted.window="showBlacklistModal = true"
 >
     <div class="w1">
-@if(\App\Support\SolanaPointers::builderNotice())
-    @include('partials.solana-builder-notice')
-@endif
 
-@if(\App\Support\SiteV2::active())
-    @include('partials/v2/navigation')
-@else
     @include('partials/navigation')
-@endif
-@if(\App\Support\CrossChain::welcome())
-    @include('partials.v2.chain-welcome')
-@endif
 
     <!-- Page Content -->
         <main>
-@if(\App\Support\SiteV2::active())
-            {!! \App\Support\SiteV2::polish($slot) !!}
-@else
             {{ $slot }}
-@endif
         </main>
     </div>
 
-@if(\App\Support\SiteV2::active())
-    {{-- v2: the Transtator loader (a toast, never blocks the page) replaces this overlay and the .loader-widget below --}}
-    @include('partials/v2/tx-loader')
-@else
     <div x-show="loading" class="fixed z-10 inset-0 flex items-center justify-center bg-black-100 bg-opacity-95 transition-opacity" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="loading relative flex justify-between items-center mb-50">
             <span class="left-wall bg-yellow-100 mb-20 w-12 rounded-5"></span>
@@ -191,14 +145,9 @@
             <span class="right-wall bg-yellow-100 mt-20 w-12 rounded-5"></span>
         </div>
     </div>
-@endif
 
     @if(!request()->routeIs('builder', 'builder-psyche'))
-@if(\App\Support\SiteV2::active())
-        @include('partials/v2/footer')
-@else
         @include('partials/footer')
-@endif
     @endif
 
     @include('partials/modals')
@@ -207,21 +156,16 @@
 @endif
 
 
-@if(! \App\Support\SiteV2::active())
     <!-- transaction loader -->
     <div class="loader-widget" x-bind:class="getToasterClass()">
         <span class="txt" x-text="waitingSeal ? 'Sealing Transaction' : 'Loading'"></span>
         <img class="spinner" src="/images/loader-white.svg" alt="">
     </div>
     <!-- end of transaction loader -->
-@endif
 </div>
 
 
 
-@if(\App\Support\FlowCrosslinks::enabled() && ! \App\Support\Chain::isSolana())
-@include('partials.flow-crosslinks')
-@endif
 @stack('modals')
 
 </body>

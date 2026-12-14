@@ -20,10 +20,6 @@ class LoginController extends AuthController
 {
 
     public function login() {
-        if (\App\Support\Chain::isSolana()) {
-            // Solana host: Sign In With Solana through the site wallet (window.FlovatarWallet), then back to ?next=
-            return view('v2.sol-login');
-        }
         return view('login');
     }
 

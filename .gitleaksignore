@@ -1,6 +1,0 @@
-# gitleaks false positives (fingerprints from `gitleaks git`). Never list a real secret here: rotate it instead.
-# resources/js/sol-wallet/core.mjs: a localStorage slot name ('flovatar.sol-wallet.v1') in an older commit; renamed to STORAGE_SLOT since
-e9ba463c1d37034d312464f89fa0916e721b5c1a:resources/js/sol-wallet/core.mjs:generic-api-key:23
-# tests/Fixtures/sol-events.json: recorded devnet transactions; "accountKey":"<public Solana address>" (token balance rows)
-afad98e01c11b96750f277ff55041fc71485e7cb:tests/Fixtures/sol-events.json:generic-api-key:1
-tests/Fixtures/sol-events.json:generic-api-key:1

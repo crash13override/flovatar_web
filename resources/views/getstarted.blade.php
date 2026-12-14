@@ -9,13 +9,8 @@
                 <ul class="tabset">
                     <li><a x-bind:class="getActiveClass('about')" href="#about">ABOUT FLOVATAR</a></li>
                     <li><a x-bind:class="getActiveClass('builder')" href="#builder">BUILDING A FLOVATAR</a></li>
-@if(\App\Support\Chain::isSolana())
-                    <li><a x-bind:class="getActiveClass('blocto')" href="#blocto">SET UP A SOLANA WALLET</a></li>
-                    <li><a x-bind:class="getActiveClass('flow')" href="#flow">GET SOL AND ĐUST</a></li>
-@else
                     <li><a x-bind:class="getActiveClass('blocto')" href="#blocto">SET UP A FLOW WALLET</a></li>
                     <li><a x-bind:class="getActiveClass('flow')" href="#flow">GET FLOW CURRENCY</a></li>
-@endif
                 </ul>
                 <div class="tab-content">
                     <div class="tab" x-bind:class="getTabClass('about')" id="about-flovatar">
@@ -93,16 +88,6 @@
 
                             <div class="desc">
                                 <div class="inner">
-@if(\App\Support\Chain::isSolana())
-                                    <strong class="subtitle">Built on Solana</strong>
-                                    <h2>Flovatar lives on the <span class="highlight-txt">Solana blockchain</span></h2>
-                                    <p>Flovatar started on Flow in 2021 and now lives on Solana too: the same Flovatars, Flobits and ĐUST, with the same ids. Holders bring their items over with the <a href="{{ \App\Support\Chain::portalUrl() }}">Portal</a>. Why Solana:</p>
-                                    <ol>
-                                        <li>Sign in with Phantom, Solflare, Backpack or simply your email</li>
-                                        <li>Transaction fees are a fraction of a cent</li>
-                                        <li>Your Flovatars trade on the biggest NFT marketplaces, with royalties paid to the creators</li>
-                                    </ol>
-@else
                                     <strong class="subtitle">Built on Flow</strong>
                                     <h2>Flovatar is built on the <span class="highlight-txt">Flow blockchain</span></h2>
                                     <p>There are many different blockchains out there in the crypto world. The most well known one in the NFT space is Ethereum, however, Flovatar uses a different blockchain called Flow - we do this for a number of reasons:</p>
@@ -111,7 +96,6 @@
                                         <li>Gas fees are extremely low on Flow (Gas fees on Ethereum are similar to transaction charges and they can be quite expensive)</li>
                                         <li>Flow is eco-friendly as it’s built on the “<a href="https://www.onflow.org/primer" target="_blank">proof-of-stake</a>” model rather than “proof-of-work”.</li>
                                     </ol>
-@endif
                                 </div>
                             </div>
                         </div>
@@ -124,48 +108,6 @@
                         </div>
                     </div>
                     <div class="tab" x-bind:class="getTabClass('blocto')" id="setup-flow-wallet">
-@if(\App\Support\Chain::isSolana())
-                        <div class="heading">
-                            <h1>GETTING STARTED WITH A <span class="highlight-txt">SOLANA WALLET</span></h1>
-                            <p>On Flovatar Solana you sign in with a Solana wallet (<b>Phantom</b>, <b>Solflare</b>, <b>Backpack</b>) or with your <b>email</b>: no extension and no recovery phrase needed for that one.</p>
-                        </div>
-                        <section class="timeline-section">
-                            <strong class="timeline-title">With a Solana wallet</strong>
-                            <div class="timeline">
-                                <div class="timeline-heading">
-                                    <span class="no">1</span>
-                                    <h2>Install <span class="highlight-txt">Phantom</span>, Solflare or Backpack</h2>
-                                    <p>Get the browser extension or the iOS / Android app from <a href="https://phantom.com/download" target="_blank" rel="noopener">phantom.com</a>, <a href="https://solflare.com/download" target="_blank" rel="noopener">solflare.com</a> or <a href="https://backpack.app/download" target="_blank" rel="noopener">backpack.app</a>, create your wallet and back up your recovery phrase somewhere safe. Nobody from Flovatar will ever ask you for it.</p>
-                                </div>
-                                <div class="timeline-heading">
-                                    <span class="no">2</span>
-                                    <h2>Connect it to <span class="highlight-txt">Flovatar</span></h2>
-                                    <p>Click <b>Connect Solana wallet</b> at the top of the page, pick your wallet and approve the connection. The wallet then asks you to sign a short sign-in message: it is free, sends no transaction and only proves you own the address.</p>
-                                </div>
-                                <div class="timeline-heading">
-                                    <span class="no">3</span>
-                                    <h2>Add a little <span class="highlight-txt">SOL</span></h2>
-                                    <p>You need a little SOL for network fees and storage (a few cents per item). See <a href="#flow">Get SOL and ĐUST</a>.</p>
-                                </div>
-                            </div>
-                        </section>
-                        <section class="timeline-section">
-                            <strong class="timeline-title">With your email</strong>
-                            <div class="timeline">
-                                <div class="timeline-heading">
-                                    <p>Choose <b>email</b> in the Connect window, type the 6-digit code we send you and Flovatar makes a Solana account for you. You can add Face ID later for faster sign-in.</p>
-                                </div>
-                            </div>
-                        </section>
-                        <section class="timeline-section">
-                            <strong class="timeline-title">Your Flovatars are still on Flow?</strong>
-                            <div class="timeline">
-                                <div class="timeline-heading">
-                                    <p>Your Flow wallet keeps working on the <a href="{{ \App\Support\Chain::flowUrl() }}">Flow site</a>. To bring Flovatars, Flobits and ĐUST over to Solana, use the <a href="{{ \App\Support\Chain::portalUrl() }}">Portal</a>.</p>
-                                </div>
-                            </div>
-                        </section>
-@else
                         <div class="heading">
                             <h1>GETTING STARTED WITH THE <span class="highlight-txt">FLOW WALLET</span></h1>
                             <p>Flovatar works with two wallets: <b>Flow Wallet</b> (the official Flow wallet, non-custodial) and <b>Dapper Wallet</b>.</p>
@@ -198,52 +140,9 @@
                                 </div>
                             </div>
                         </section>
-@endif
                     </div>
 
                     <div class="tab" x-bind:class="getTabClass('flow')" id="get-flow-currency">
-@if(\App\Support\Chain::isSolana())
-                        <div class="heading">
-                            <h1>Get <span class="highlight-txt">SOL</span> and <span class="highlight-txt">ĐUST</span></h1>
-                            <p><b>SOL</b> pays the network fees and the storage of your items (a few cents). <b>ĐUST</b> is the Flovatar token: builders, customizations and the marketplace use it.</p>
-                        </div>
-                        <section class="timeline-section">
-                            <strong class="timeline-title">Getting SOL</strong>
-                            <div class="timeline">
-                                <div class="timeline-heading">
-                                    <span class="no">1</span>
-                                    <h2>Buy inside your <span class="highlight-txt">wallet</span></h2>
-                                    <p>Phantom, Solflare and Backpack have a <b>Buy</b> button: pay with card or bank transfer and the SOL lands in the wallet you connect to Flovatar. Availability depends on your country.</p>
-                                </div>
-                                <div class="timeline-heading">
-                                    <span class="no">2</span>
-                                    <h2>Or withdraw from an <span class="highlight-txt">exchange</span></h2>
-                                    <p>Buy SOL on Coinbase, Kraken, Binance or Crypto.com and withdraw it to your Solana address (shown in the account menu on Flovatar once connected). Pick the <b>Solana</b> network when you withdraw.</p>
-                                </div>
-@if(\App\Support\SolanaLogin::chainId() !== 'mainnet')
-                                <div class="timeline-heading">
-                                    <span class="no">3</span>
-                                    <h2>Test site: <span class="highlight-txt">devnet SOL</span></h2>
-                                    <p>This test site runs on Solana devnet: devnet SOL is free from the <a href="https://faucet.solana.com" target="_blank" rel="noopener">Solana faucet</a> and has no value.</p>
-                                </div>
-@endif
-                            </div>
-                        </section>
-                        <section class="timeline-section">
-                            <strong class="timeline-title">Getting ĐUST</strong>
-                            <div class="timeline">
-                                <div class="timeline-heading">
-                                    <p>{!! \App\Support\CrossChain::marketHere() ? 'Swap SOL for ĐUST on the <a href="/get-dust">Get ĐUST</a> page. ' : '' !!}ĐUST you hold on Flow comes over with the <a href="{{ \App\Support\Chain::portalUrl() }}">Portal</a>. The daily ĐUST for Flovatar holders is coming to Solana too.</p>
-                                </div>
-                            </div>
-                        </section>
-                        <div class="blocto-cta">
-                            <h2>That's it! Now have a look around Flovatar Solana.</h2>
-                            <div class="btn-wrap">
-                                <a href="{{ \App\Support\CrossChain::marketHere() ? '/market' : '/showroom' }}" class="btn-plain">{{ \App\Support\CrossChain::marketHere() ? 'Open the marketplace' : 'Open the Showroom' }}</a>
-                            </div>
-                        </div>
-@else
                         <div class="heading">
                             <h1>First let's find out what your <span class="highlight-txt">level of experience</span> is with using crypto</h1>
                         </div>
@@ -878,7 +777,6 @@
                                 <a href="/builder" class="btn-plain">Open the Builder</a>
                             </div>
                         </div>
-@endif
                     </div>
                     <div class="tab" x-bind:class="getTabClass('builder')" id="building-flovatar">
                         <div class="heading">
@@ -989,17 +887,10 @@
                             </div>
                         </div>
                         <div class="blocto-cta">
-@if(\App\Support\Chain::isSolana())
-                            <h2>You’re now ready to set up your Solana wallet and get started</h2>
-                            <div class="btn-wrap">
-                                <a href="#blocto" class="btn-plain">Set up a Solana wallet</a>
-                            </div>
-@else
                             <h2>You’re now ready to setup your Blocto wallet and get started</h2>
                             <div class="btn-wrap">
                                 <a href="#blocto" class="btn-plain">Create a Blocto wallet</a>
                             </div>
-@endif
                         </div>
                     </div>
                 </div>

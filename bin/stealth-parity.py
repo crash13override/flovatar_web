@@ -26,7 +26,7 @@ Examples
       --expect passkey,dust_market,quests,swap,terrakit
 Global options (before the command): --paths-file FILE (one path per line; default list below), --keep-asset-ids.
 check options: --features a,b (only these must be invisible; default all: passkey,dust_market,quests,swap,terrakit,
-               takeover,pfp,puzzle,pages,admin,site_v2),
+               takeover,pfp,puzzle),
                --expect a,b (must be visible with the stealth cookie), --stealth-url-file FILE.
 """
 import argparse
@@ -62,10 +62,8 @@ FEATURE_ROUTES = {
     'takeover': ['/api/v2/takeover', '/fx/k.js'],
     'pfp': ['/fx/j.js'],
     'puzzle': [],
-    'pages': ['/hq', '/hq/x/', '/hq/x/index.html', '/hq/x/a.mp4'],  # private static pages (default PRIVATE_PAGES_PATH)
     # account-menu admin entry + admin panel (Stealth::adminEntry, CRM): never for anonymous visitors
     'admin': ['/fx/a.js', '/admin'],
-    'site_v2': [],  # refreshed design (App\\Support\\SiteV2): no routes of its own, markup + stylesheet only
 }
 FEATURES = list(FEATURE_ROUTES)
 
@@ -82,7 +80,6 @@ MARKERS = {
     'pfp': ['/fx/j.', 'data-pfp-tool'],
     'puzzle': ['data-puzzle'],
     'admin': ['/fx/a.', 'data-admin-entry'],
-    'site_v2': ['site-v2', 'css/v2.css', 'v2-foot', 'v2-nav'],
 }
 SITEMAP_FORBIDDEN = ['/passkey', '/quests', '/terrakit/check', '/__stealth', '/fx/', '/api/v2/takeover']
 

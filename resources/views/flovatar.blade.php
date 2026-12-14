@@ -6,7 +6,6 @@
     @if(\App\Support\Blocklist::isBlocked($address ?? null) || \App\Support\Blocklist::isFlagged('App\Models\Flovatar', $flovatarId ?? null))
         <div class="container">@include('partials.incident-notice')</div>
     @endif
-@php($xc = \App\Support\PortalLocks::crossed('flovatar', $flovatarId))
 
 
 
@@ -28,10 +27,10 @@
 
 
     <section class="flovatar-detail"
-             x-data="{{ \App\Support\PortalLocks::xdataOpen($xc) }}flovatarData('{{$address}}', {{$flovatarId}}, window.templates, window.flovatarSales, window.flovatarSaleOffer, {{ config('flovatar.dustPerDayScore') }}){{ \App\Support\PortalLocks::xdataClose($xc) }}"
+             x-data="flovatarData('{{$address}}', {{$flovatarId}}, window.templates, window.flovatarSales, window.flovatarSaleOffer, {{ config('flovatar.dustPerDayScore') }})"
              x-init="initFlovatar($dispatch, '{{$address}}', {{$flovatarId}})"
              @item-owner-resolved.window="address = $event.detail.address"
-             @flovatar-loaded.window="loadFlovatar($event.detail.flovatar, $event.detail.fromIndex)"
+             @flovatar-loaded.window="loadFlovatar($event.detail.flovatar)"
              @flovatar-sale-loaded.window="loadSale($event.detail.sale)"
              @flovatar-sale-created.window="console.log('sale created!')"
              @flovatar-sale-deleted.window="console.log('sale deleted!'); currentPrice = null;"
@@ -116,7 +115,7 @@
                                     <li class="grow">
                                         <a target="_blank" x-bind:href="'https://flov.dev/?mint='+mint()" class="btn btn-sm btn-lilac"><span class="inner"><span class="long-label">VIEW IN FLOV.DEV</span><span class="short-label">FLOV.DEV</span></span></a>
                                     </li>
-                                    <li x-show="!isSale() && isOwned() && !showSale">
+                                    <li x-show="!isSale() && isOwned() && !showSale{{ \App\Support\DustMarket::enabled() ? ' && !$store.dust.live' : '' }}">
                                         <button @click.prevent.stop="showSale = true" x-bind:disabled="!loggedIn()" class="btn btn-sm btn-green"><span class="inner">Sell</span></button>
                                     </li>
                                     <li x-show="showSaleBtn()">
@@ -125,7 +124,7 @@
                                     <li x-show="isSale() && isOwned() && !showSale">
                                         <button @click.prevent.stop="cancelSale" x-bind:disabled="!loggedIn()" class="btn btn-sm btn-green"><span class="inner">Cancel Sale</span></button>
                                     </li>
-                                    <li x-show="!isSale() && isOwned() && !showGift">
+                                    <li x-show="!isSale() && isOwned() && !showGift{{ \App\Support\DustMarket::enabled() ? ' && !$store.dust.live' : '' }}">
                                         <button @click.prevent.stop="showGift = true" x-bind:disabled="!loggedIn()" class="btn btn-sm btn-lilac"><span class="inner">Gift</span></button>
                                     </li>
                                     <li x-show="showGift">
@@ -147,6 +146,7 @@
                         </p>
                     </div>
 
+                    @include('partials.dust-market', ['dustKind' => 'flovatar', 'dustId' => $flovatarId])
                     <div class="content-box" x-show="isSale() || (isOwned() && showSale)">
                         <div class="title-row">
                             <h2>Marketplace</h2>
@@ -188,6 +188,7 @@
                                         </div>
                                     </div>
                                 </li>
+@include('partials.dust-swap-pay-dust', ['swapKind' => 'flovatar'])
                                 <li x-show="!isSale() && isOwned() && showSale">
                                     <strong>Sale Price</strong>
                                     <div class="col-r" x-show="isOwned() && !isDapperSale()">
@@ -333,16 +334,6 @@
                     @endif
                 </div>
                 <div class="col-r">
-@if($xc)
-                    @include('partials.crossed-item')
-                    <div class="content-box xc-dust" data-crossed-dust>
-                        <div class="title-row">
-                            <h2>Ðust & Airdrops</h2>
-                        </div>
-                        <p class="xc-dust__note">Earns ĐUST on the other side.</p>
-                        <p class="xc-dust__body">Its daily ĐUST and airdrops follow it to Solana, with the same rules as on Flow.</p>
-                    </div>
-@else
                     <div class="content-box">
                         <div class="title-row">
                             <h2>Ðust & Airdrops</h2>
@@ -387,7 +378,6 @@
                             <p class="claim-hint" x-show="isOwned() && isListedForSale() && (flovatarAirdropCount > 0 || flovatarAirdroppedDust > 0)" style="display: none">This Flovatar is listed for sale: its airdrops can be claimed after you cancel the listing (if it sells, the buyer gets them).</p>
                         </div>
                     </div>
-@endif
                     <div class="content-box" x-show="isOwned() && !isSale()">
                         <div class="title-row">
                             <h2>Equipped Flobits</h2>
@@ -436,11 +426,7 @@
                                 </li>
                                 <li>
                                     <strong>Owner Address</strong>
-@if($xc)
-                                    @include('partials.crossed-owner')
-@else
                                     <a x-bind:href="'/collection/'+ownerAddress()" x-text="ownerAddressName()" class="text-pink"></a>
-@endif
                                 </li>
                                 <li>
                                     <strong>More Info</strong>

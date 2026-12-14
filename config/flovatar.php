@@ -47,15 +47,13 @@ return [
     'svgCloseCollectible' => '</svg>',
     'svgOpenAsteroid' => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 3025.27 4033.12">',
 
-    'discordUrl' => env('DISCORD_URL', 'https://discord.gg/JTCRXpCyx5'),
+    'discordUrl' => env('DISCORD_URL', 'https://discord.gg/flovatar'),
     'twitterUrl' => env('TWITTER_URL', 'https://twitter.com/flovatar'),
     'mediumUrl' => env('MEDIUM_URL', 'https://blog.flovatar.com/'),
     'githubUrl' => env('GITHUB_URL', 'https://github.com/crash13override/flovatar'),
 
     'treasureEnabled' => env('FLOVATAR_TREASURE_ENABLED', false),
     'contractAddress' => env('MIX_CONTRACT_FLOW', ''),
-    // Flobit Upgrader v2 backend revealer (flovatar:reveal-upgrades every minute); off by default
-    'upgraderRevealer' => (bool) env('FLOVATAR_UPGRADER_REVEALER', false),
 
     // Comma separated origins accepted as FCL account-proof appIdentifier (defaults to APP_URL's origin)
     'accountProofOrigins' => env('FLOVATAR_ACCOUNT_PROOF_ORIGINS', ''),
@@ -97,8 +95,6 @@ return [
     'packsV2Enabled' => (bool) env('FLOVATAR_PACKS_V2', false),
     // Where Flovatar holders claim their free Sportvatar packs (reboot.sportvatar.com until the DNS switch)
     'sportvatarUrl' => env('SPORTVATAR_URL', 'https://sportvatar.com'),
-    // My collection "Sportvatars" tab (free Sportvatar pack claim). Off until Sportvatar is ready again (Luca, 14 Dec 2026)
-    'collectionSportvatarTab' => (bool) env('COLLECTION_SPORTVATAR_TAB', false),
     'packsV2Epoch' => (int) env('FLOVATAR_PACK_EPOCH', 1),
     'packsV2Ttl' => (int) env('FLOVATAR_PACK_AUTH_TTL', 900),
 
@@ -114,9 +110,22 @@ return [
     'blockedNotice' => env('FLOVATAR_BLOCKED_NOTICE', 'This wallet or item is linked to the 2026-11-16 security incident. It is hidden from the marketplace while the team reviews it.'),
 
     /*
-    | ĐUST ⇄ FLOW auto-swap through IncrementFi (KB notes/dust-swap.md). The swap widget UI (rate chip, /dust widget,
-    | pay-with rows, Buy ĐUST page) was removed in Dec 2026; what is left uses this config: FUB tank refills "pay with
-    | FLOW" (window.DUST_SWAP), Pack Rewind's FLOW → ĐUST pack buy and the passkey swap allowlist. Default OFF;
+    | ĐUST marketplace (KB notes/dust-marketplace.md): buy/sell any Flovatar item for ĐUST through the standard
+    | NFTStorefrontV2. Default OFF: with the flag off the indexer ignores ĐUST listings, every public query excludes
+    | currency DUST and no ĐUST UI is rendered (prod unchanged). Testnet .env only for now.
+    | Creator royalties: paid only when the creator has a ĐUST receiver (Luca 2026-11-25, fixed in the Cadence).
+    | Dapper wallets get no ĐUST features at all (Luca 2026-11-25).
+    */
+    'dustMarket' => [
+        'enabled' => (bool) env('DUST_MARKET_ENABLED', false),
+        // listing lifetime chosen by the site's sell box (seconds)
+        'listingTtl' => (int) env('DUST_MARKET_LISTING_TTL', 60 * 60 * 24 * 365),
+        'customId' => 'flovatar-dust',
+    ],
+
+    /*
+    | ĐUST ⇄ FLOW auto-swap through IncrementFi (KB notes/dust-swap.md): "pay with FLOW" for ĐUST listings, "pay with
+    | ĐUST" for FLOW listings (self-custody Flow Wallet only), live rate chip, quick-swap widget on /dust. Default OFF;
     | testnet .env only for now. Increment is a third party: every address is config (per network, env-overridable) and
     | the browser hides the swap whenever a quote script fails. Testnet uses OUR copy of Increment's contracts
     | (Increment's own testnet deployment has no ĐUST pair). Rates are read on chain in the browser (chain-first).

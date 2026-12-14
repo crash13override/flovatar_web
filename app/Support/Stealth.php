@@ -26,52 +26,39 @@ use Throwable;
  */
 class Stealth
 {
-    public const FEATURES = ['passkey', 'swap', 'islands', 'fub', 'rewind', 'takeover', 'pfp', 'puzzle', 'pages', 'site_v2', 'dust_desig', 'dust_sol_market'];
+    public const FEATURES = ['passkey', 'dust_market', 'quests', 'swap', 'terrakit', 'takeover', 'pfp', 'puzzle'];
 
     public const MODES = ['off', 'stealth', 'on'];
-
-    /** Features that talk to Flow (wallets, contracts): hidden on the Solana host (visible() = false there). */
-    public const FLOW_CHAIN_FEATURES = ['passkey', 'swap', 'islands', 'fub', 'rewind'];
 
     /** Legacy boolean flags (testnet .env) used when *_MODE is unset. */
     public const LEGACY = [
         'passkey' => 'passkey.enabled',
+        'dust_market' => 'flovatar.dustMarket.enabled',
+        'quests' => 'quests.enabled',
         'swap' => 'flovatar.dustSwap.enabled',
-        'islands' => 'islands.legacy_enabled', // never set: ISLANDS_MODE only
-        'fub' => 'fub.legacy_enabled',         // never set: FUB_MODE only
-        'rewind' => 'pack_rewind.legacy_enabled', // never set: PACK_REWIND_MODE only
+        'terrakit' => 'terrakit.check_enabled',
         'takeover' => 'takeover.legacy_enabled',  // never set: TAKEOVER_MODE only
         'pfp' => 'takeover.legacy_enabled',       // never set: PFP_TOOL_MODE only
         'puzzle' => 'takeover.legacy_enabled',    // never set: PUZZLE_MODE only
-        'pages' => 'private_pages.legacy_enabled', // never set: PRIVATE_PAGES_MODE only
-        'site_v2' => 'site_v2.legacy_enabled',     // never set: SITE_V2_MODE only (App\Support\SiteV2)
     ];
 
     /** Lazy JS/CSS bundle per feature (webpack chunk public/fx/<code>.js → storage/app/fx, served by FxAssetController). */
-    public const BUNDLES = ['passkey' => 'p', 'islands' => 'i', 'fub' => 'u', 'rewind' => 'r'];
+    public const BUNDLES = ['passkey' => 'p', 'dust_market' => 'm', 'swap' => 's', 'quests' => 'q', 'terrakit' => 't'];
 
-    /** Secondary chunks a feature bundle imports on demand (same gate, never listed in window.__FX): code => feature.
-     *  b = the WebGL belt of /islands (three.js scene, loaded by the islands bundle only on that page).
-     *  k = the takeover layer, j = the avatar overlay tool: standalone scripts (own <script> tag, not app.js chunks). */
-    public const LAZY_CHUNKS = ['b' => 'islands', 'k' => 'takeover', 'j' => 'pfp'];
+    /** Standalone scripts served by FxAssetController under the same gate, never listed in window.__FX: code => feature.
+     *  k = the takeover layer, j = the avatar overlay tool (own <script> tag, not app.js chunks). */
+    public const LAZY_CHUNKS = ['k' => 'takeover', 'j' => 'pfp'];
 
     /** Paths owned by a feature: in stealth mode anonymous requests without a stealth cookie get a plain 404 before any
      *  session/throttle middleware runs (StealthRoutes). Request::is() patterns. */
     public const PATHS = [
         'passkey' => ['passkey', 'passkey/*', '.well-known/webauthn'],
-        'islands' => ['islands', 'islands/*', 'api/islands', 'api/islands/*'],
-        'fub' => ['fub/*', 'api/fub', 'api/fub/*', 'fub-content/*'], // not the bare /fub (the 2022 page stays public)
-        'rewind' => ['pack-rewind', 'pack-rewind/*', 'api/pack-rewind', 'api/pack-rewind/*'],
+        'quests' => ['quests', 'quests/*'],
+        'terrakit' => ['terrakit/check', 'terrakit/check/*'],
     ];
 
-    /** PATHS plus the paths whose prefix comes from config (private pages). */
-    public static function paths(): array
-    {
-        return self::PATHS + ['pages' => PrivatePages::patterns()];
-    }
-
     /** Server-to-server paths that authenticate themselves (HMAC) and must work in stealth mode. */
-    public const SELF_AUTH_PATHS = ['api/fub-tools/*'];
+    public const SELF_AUTH_PATHS = ['quests/payout/*'];
 
     private const ATTR_GATED = 'stealth.gated';
 
@@ -79,10 +66,6 @@ class Stealth
 
     public static function mode(string $feature): string
     {
-        // Pack Rewind re-sells testnet copies of every pack: never on any other network, whatever the env says.
-        if ($feature === 'rewind' && (string) config('services.flow.network') !== 'testnet') {
-            return 'off';
-        }
         $raw = config("stealth.features.$feature");
         if ($raw === null || $raw === '') {
             $legacy = self::LEGACY[$feature] ?? null;
@@ -117,12 +100,6 @@ class Stealth
 
     public static function visible(string $feature, ?Request $request = null): bool
     {
-        // Flow features (Flow passkey accounts, FLOW⇄ĐUST swap, Flow ĐUST market/quests, Flow islands/FUB contracts,
-        // TerraKit check, Pack Rewind) never render on the Solana host (App\Support\Chain, docs/SOLANA-SITE.md §Copy):
-        // that site has its own Islands/FUB/market pages and wallet. The Flow host is unchanged.
-        if (in_array($feature, self::FLOW_CHAIN_FEATURES, true) && Chain::isSolana($request)) {
-            return false;
-        }
         $mode = self::mode($feature);
         if ($mode === 'on') {
             return true;

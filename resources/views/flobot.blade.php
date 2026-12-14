@@ -5,7 +5,6 @@
     @if(\App\Support\Blocklist::isBlocked($address ?? null) || \App\Support\Blocklist::isFlagged('App\Models\Flobot', $flobotId ?? null))
         <div class="container">@include('partials.incident-notice')</div>
     @endif
-@php($xc = \App\Support\PortalLocks::crossed('flobot', $flobotId))
 
     @isset($templatesScript)
     {{-- window.templates (with SVGs) from a versioned, long-cacheable script --}}
@@ -23,10 +22,10 @@
         @endif
     </script>
     <div
-        x-data="{{ \App\Support\PortalLocks::xdataOpen($xc) }}flobotData('{{$address}}', window.templates, window.flobotSales, window.flobotSaleOffer){{ \App\Support\PortalLocks::xdataClose($xc) }}"
+        x-data="flobotData('{{$address}}', window.templates, window.flobotSales, window.flobotSaleOffer)"
         x-init="initFlobot($dispatch, '{{$address}}', {{$flobotId}})"
         @item-owner-resolved.window="address = $event.detail.address"
-        @flobot-loaded.window="loadFlobot($event.detail.flobot, $event.detail.fromIndex)"
+        @flobot-loaded.window="loadFlobot($event.detail.flobot)"
         @flobot-sale-loaded.window="loadSale($event.detail.sale)"
         @flobot-sale-created.window="console.log('sale created!')"
         @flobot-sale-deleted.window="console.log('sale deleted!'); currentPrice = null;"
@@ -62,9 +61,6 @@
                         </dl>
                     </div>
                     <div class="info" x-show="mint()">
-@if($xc)
-                        @include('partials.crossed-item')
-@endif
                         <dl>
                             <dt>Mint</dt>
                             <dd x-text="'#'+mint()"></dd>
@@ -72,11 +68,7 @@
                             <dd x-text="combination()"></dd>
                             <dt>Owner address</dt>
                             <dd>
-@if($xc)
-                                @include('partials.crossed-owner')
-@else
                                 <a x-bind:href="'/collection/'+ownerAddress()" x-text="ownerAddressName()"></a>
-@endif
                             </dd>
                             <dt>Creator address</dt>
                             <dd>
@@ -153,10 +145,10 @@
                                 <a x-bind:href="combinationUrl()" class="btn btn-sm btn-lilac"><span class="inner">View in Builder</span></a>
                             </div>
                             <div class="btns-right">
-                                <div x-show="!isSale() && isOwned() && !showGift && !isDapperWallet()" class="btn-wrp">
+                                <div x-show="!isSale() && isOwned() && !showGift && !isDapperWallet(){{ \App\Support\DustMarket::enabled() ? ' && !$store.dust.live' : '' }}" class="btn-wrp">
                                     <button @click.prevent.stop="showGift = true" x-bind:disabled="!loggedIn()" class="btn btn-sm btn-lilac"><span class="inner">Gift</span></button>
                                 </div>
-                                <div x-show="!isSale() && isOwned() && !showSale" class="btn-wrp">
+                                <div x-show="!isSale() && isOwned() && !showSale{{ \App\Support\DustMarket::enabled() ? ' && !$store.dust.live' : '' }}" class="btn-wrp">
                                     <button @click.prevent.stop="showSale = true" x-bind:disabled="!loggedIn()" class="btn btn-sm btn-green"><span class="inner">Sell</span></button>
                                 </div>
                                 <div x-show="showSaleBtn()" class="btn-wrp">
@@ -175,6 +167,9 @@
 
 
 
+        @if(\App\Support\DustMarket::enabled())
+        <div class="container dust-market-flobot">@include('partials.dust-market', ['dustKind' => 'flobot', 'dustId' => $flobotId])</div>
+        @endif
         <!-- Customize Flobits -->
         <div class="customize-flobits" x-show="isOwned() && !isSale()">
             <div class="container">

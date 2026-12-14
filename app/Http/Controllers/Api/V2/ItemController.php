@@ -24,14 +24,4 @@ class ItemController extends Controller
 
         return $snapshot;
     }
-
-    /** GET /api/v2/{flovatars|components}/{id}/data: indexed on-chain data (page fallback while the item is on Flow EVM). */
-    public function chainData(string $segment, int $id)
-    {
-        $type = (string) array_search($segment, ItemSnapshot::SEGMENTS, true);
-        $data = Cache::flexible(\App\Support\Stealth::cacheKey('apiv2:itemdata:'.$type.':'.$id), [15, 120], fn () => ItemSnapshot::chainData($type, $id) ?? false);
-        abort_unless($data, 404);
-
-        return response()->json(['source' => 'index', 'item' => $data]);
-    }
 }

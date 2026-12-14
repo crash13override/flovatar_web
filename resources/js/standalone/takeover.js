@@ -10,14 +10,7 @@
 //  - accessibility: each burst frame stays ≥ 340 ms (≤ 3 changes per second, WCAG 2.3.1), bursts change hue not
 //    brightness, prefers-reduced-motion = no bursts and no typing effect, "Calm" turns bursts off, × hides the strip
 //    until the next phase.
-//  - effect-only phases (no title/text/link, or `strip: false`): NO strip, no text, no buttons, nothing in the layout
-//    (spacer stays 0) — only the bursts + a rare small mask glyph in a free corner (pointer-events:none, never over a
-//    link/button/nav); nothing at all on wallet/transaction/sign-in pages (quietPath) or while a dialog is open;
-//    prefers-reduced-motion = no bursts and no mask.
-import {
-    burstFrames, cornerBox, cornerOrder, effectOnly, formatCountdown, formatFt, maskDuration, maskPlan, nextBurstDelay,
-    nextMaskDelay, quietPath, safeHref, stripParts,
-} from './takeover-core.mjs';
+import { burstFrames, formatCountdown, formatFt, nextBurstDelay, safeHref } from './takeover-core.mjs';
 
 (function () {
     const boot = window.TAKEOVER;
@@ -34,28 +27,21 @@ import {
         '.modal-wrapper', '.bd-modal', '.fub-modal', '.fub-dialog', '.isl-modal', '.belt-modal', '.rw-reveal',
         '.pack-animation-container:not(.inactive)', '[aria-modal="true"]', '[role="dialog"]', '[id^="FCL"]',
         'iframe[src*="fcl"]', 'iframe[src*="wallet"]', 'iframe[src*="dapper"]', 'iframe[src*="walletconnect"]',
-        'w3m-modal', 'wcm-modal', '.loader-widget', '.txl', '#signin-modal',
+        'w3m-modal', 'wcm-modal', '.loader-widget',
     ].join(',');
 
     let host = null;
     let root = null;
     let strip = null;
     let layer = null;
-    let mask = null;
     let state = null;
-    let fx = false; // current phase is effect-only
     let lastInteraction = 0;
     let burstTimer = null;
-    let maskTimer = null;
     let tickTimer = null;
     let refetchTimer = null;
     let spacer = null;
 
     const now = () => Date.now();
-    const quiet = () => quietPath(location.pathname, state && state.quiet);
-
-    // anything the mask must never sit on: links, buttons, form fields, the nav/header, media
-    const AVOID = 'a[href], button, input, select, textarea, label, summary, [role="button"], [role="link"], [role="menuitem"], [tabindex]:not([tabindex="-1"]), [contenteditable], nav, #main-nav, iframe, video';
 
     function visible(el) {
         if (!el || !el.isConnected) return false;
@@ -111,9 +97,6 @@ import {
 *{box-sizing:border-box}
 .layer{position:fixed;inset:0;pointer-events:none;z-index:2147483000;overflow:hidden;display:none}
 .layer.on{display:block}
-.mask{position:fixed;display:none;pointer-events:none;z-index:2147483001;opacity:.6;user-select:none;
-  filter:drop-shadow(1px 0 0 rgba(239,42,193,.9)) drop-shadow(-1px 0 0 rgba(35,237,252,.9))}
-.mask.on{display:block}
 .band{position:absolute;left:-5%;width:110%;-webkit-backdrop-filter:hue-rotate(var(--h)) saturate(1.6);backdrop-filter:hue-rotate(var(--h)) saturate(1.6);
   background:repeating-linear-gradient(0deg,rgba(35,237,252,.10) 0 2px,rgba(239,42,193,.08) 2px 4px);transform:translateX(var(--x))}
 .band.thin{background:rgba(35,237,252,.35);mix-blend-mode:hue}
@@ -174,12 +157,6 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
         layer = el('div', 'layer');
         layer.setAttribute('aria-hidden', 'true');
         root.appendChild(layer);
-        mask = el('img', 'mask');
-        mask.alt = '';
-        mask.setAttribute('aria-hidden', 'true');
-        mask.decoding = 'async';
-        mask.draggable = false;
-        root.appendChild(mask);
         strip = el('section', 'strip hidden');
         strip.setAttribute('role', 'region');
         strip.setAttribute('aria-label', 'Site message');
@@ -191,7 +168,7 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
         spacer.style.cssText = 'height:0;pointer-events:none';
         document.body.appendChild(spacer);
         ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((t) => addEventListener(t, () => { lastInteraction = now(); }, { passive: true, capture: true }));
-        document.addEventListener('visibilitychange', () => { if (!document.hidden && state) { scheduleBurst(true); scheduleMask(true); } });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && state) scheduleBurst(true); });
     }
 
     function envBannerHeight() {
@@ -201,19 +178,7 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
 
     function render(o) {
         state = o;
-        fx = effectOnly(o);
         strip.textContent = '';
-        if (fx) {
-            // effect only: no strip, no text, no buttons, no reserved space
-            strip.className = 'strip hidden';
-            if (o.glyph && mask.getAttribute('src') !== o.glyph) mask.src = o.glyph;
-            tick();
-            layout();
-            scheduleBurst(true);
-            scheduleMask(true);
-            return;
-        }
-        stopMask();
         strip.className = 'strip ' + (o.style || 'glitch') + (prefs.calm ? ' calm' : '');
         const L = o.labels || {};
 
@@ -238,24 +203,20 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
         if (o.lines && o.lines[0]) main.appendChild(el('span', 'line', o.lines[0]));
         row.appendChild(main);
 
-        const parts = stripParts(o);
-        if (parts.clock) {
-            const clock = el('div', 'clock');
-            clock.appendChild(el('span', 'lbl', parts.clock.label));
-            if (parts.clock.live) {
-                const ft = el('span', 'ft');
-                ft.setAttribute('data-now', '');
-                clock.appendChild(ft);
-            } else if (parts.clock.ft) {
-                clock.appendChild(el('span', 'ft', parts.clock.ft));
-            }
-            if (parts.clock.countdown) {
-                const cd = el('span', 'cd');
-                cd.setAttribute('data-cd', '');
-                clock.appendChild(cd);
-            }
-            row.appendChild(clock);
+        const clock = el('div', 'clock');
+        if (o.next) {
+            clock.appendChild(el('span', 'lbl', (L.next || 'Next') + (o.next.label ? ' · ' + o.next.label : '')));
+            clock.appendChild(el('span', 'ft', 'FT ' + formatFt(new Date(o.next.at))));
+            const cd = el('span', 'cd');
+            cd.setAttribute('data-cd', '');
+            clock.appendChild(cd);
+        } else {
+            clock.appendChild(el('span', 'lbl', L.now || 'FT'));
+            const ft = el('span', 'ft');
+            ft.setAttribute('data-now', '');
+            clock.appendChild(ft);
         }
+        row.appendChild(clock);
 
         const btns = el('div', 'btns');
         if ((o.style || 'glitch') === 'glitch' && !reduced.matches) {
@@ -297,10 +258,10 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
             p.appendChild(a);
             panel.appendChild(p);
         }
-        if (parts.sig) {
+        if (o.signature) {
             const sig = el('div', 'sig');
-            sig.appendChild(el('span', null, parts.sig));
-            if (parts.sigFt) sig.appendChild(el('span', null, parts.sigFt));
+            sig.appendChild(el('span', null, o.signature));
+            sig.appendChild(el('span', null, 'FT ' + formatFt(new Date(o.from))));
             panel.appendChild(sig);
         }
         strip.appendChild(panel);
@@ -338,8 +299,8 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
         if (!strip) return;
         const b = envBannerHeight();
         strip.style.setProperty('--b', b + 'px');
-        const block = !fx && blocked();
-        const wanted = state && state.active && !fx && prefs.dismissed !== state.id && !block;
+        const block = blocked();
+        const wanted = state && state.active && prefs.dismissed !== state.id && !block;
         if (!wanted) {
             strip.style.display = 'none';
             spacer.style.height = '0';
@@ -378,84 +339,16 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
     }
 
     function burstAllowed() {
-        return state && state.active && state.style === 'glitch' && !reduced.matches && (fx || !prefs.calm)
-            && (fx || prefs.dismissed !== state.id) && !document.hidden && now() - lastInteraction > 2000 && !quiet() && !blocked();
+        return state && state.active && state.style === 'glitch' && !reduced.matches && !prefs.calm
+            && prefs.dismissed !== state.id && !document.hidden && now() - lastInteraction > 2000 && !blocked();
     }
 
     function scheduleBurst(first) {
         stopBursts();
-        if (!state || state.style !== 'glitch' || reduced.matches) return;
-        // the strip's Calm / × only exist while there is a strip
-        if (!fx && (prefs.calm || prefs.dismissed === state.id)) return;
+        if (!state || state.style !== 'glitch' || reduced.matches || prefs.calm || prefs.dismissed === state.id) return;
         const g = state.glitch || {};
         const delay = first ? 3 + Math.random() * 4 : nextBurstDelay(g.min, g.max);
         burstTimer = setTimeout(runBurst, delay * 1000);
-    }
-
-    // ------------------------------------------------------------------ mask flash (effect-only phases)
-
-    function stopMask() {
-        clearTimeout(maskTimer);
-        maskTimer = null;
-        if (mask) mask.className = 'mask';
-    }
-
-    function maskAllowed() {
-        return fx && state && state.active && !reduced.matches && !document.hidden && now() - lastInteraction > 1500
-            && !quiet() && !blocked() && mask && mask.complete && mask.naturalWidth > 0;
-    }
-
-    function scheduleMask(first) {
-        stopMask();
-        const plan = fx && !reduced.matches ? maskPlan(state) : null;
-        if (!plan) return;
-        // first one not right at page load: somewhere in the first half of the normal gap
-        const delay = first ? nextMaskDelay(plan) * (0.35 + 0.25 * Math.random()) : nextMaskDelay(plan);
-        maskTimer = setTimeout(() => flashMask(plan), delay * 1000);
-    }
-
-    /** Height of a bar pinned to the top of the viewport (site nav), so the mask stays below it. */
-    function topBarHeight() {
-        let h = 0;
-        document.querySelectorAll('#main-nav, header, nav, [role="banner"]').forEach((n) => {
-            const r = n.getBoundingClientRect();
-            if (r.top <= 4 && r.bottom > 0 && r.bottom < innerHeight * 0.4 && visible(n)) h = Math.max(h, Math.ceil(r.bottom));
-        });
-        return h;
-    }
-
-    /** No link / button / field / nav under any of 9 points of the box. */
-    function spotFree(b, size) {
-        for (const fx_ of [0.05, 0.5, 0.95]) {
-            for (const fy of [0.05, 0.5, 0.95]) {
-                for (const e of document.elementsFromPoint(b.left + size * fx_, b.top + size * fy)) {
-                    if (e === host || e === document.body || e === document.documentElement) continue;
-                    if (e.closest && e.closest(AVOID)) return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    function maskSpot(size) {
-        const opts = { inset: 18, topBar: topBarHeight(), bottomBar: envBannerHeight() };
-        for (const c of cornerOrder()) {
-            const b = cornerBox(c, size, innerWidth, innerHeight, opts);
-            if (b && spotFree(b, size)) return b;
-        }
-        return null;
-    }
-
-    function flashMask(plan) {
-        maskTimer = null;
-        const spot = maskAllowed() ? maskSpot(plan.size) : null;
-        if (!spot) { scheduleMask(false); return; }
-        mask.style.width = plan.size + 'px';
-        mask.style.height = plan.size + 'px';
-        mask.style.left = spot.left + 'px';
-        mask.style.top = spot.top + 'px';
-        mask.className = 'mask on';
-        maskTimer = setTimeout(() => { mask.className = 'mask'; scheduleMask(false); }, maskDuration(plan));
     }
 
     function runBurst() {
@@ -501,15 +394,13 @@ button.ic:hover,button.ic:focus-visible{border-color:#23EDFC;outline:none;backgr
         const o = data && data.overlay;
         if (!o || !o.active) {
             state = null;
-            fx = false;
             if (strip) { strip.classList.add('hidden'); layout(); }
             stopBursts();
-            stopMask();
             scheduleRefetch(((o && o.refresh) || 600) * 1000);
             return;
         }
         if (!host) build();
-        const changed = !state || state.id !== o.id || state.next?.at !== o.next?.at || effectOnly(state) !== effectOnly(o);
+        const changed = !state || state.id !== o.id || state.next?.at !== o.next?.at;
         if (changed) render(o);
         else state = o;
         // the next target time passed but the edge still had the old config: retry shortly

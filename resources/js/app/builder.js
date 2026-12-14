@@ -1,8 +1,7 @@
 import Alpine from "alpinejs";
-import {chainData} from "./chain-data";
 import party from "party-js";
 
-chainData('builderData', (templates) => ({
+Alpine.data('builderData', (templates) => ({
     templates: templates,
     components: [],
     name: '',
@@ -268,7 +267,7 @@ chainData('builderData', (templates) => ({
         if(this.balance() < 0.05 && this.currentWallet != 'dapper' && window.extSession && window.extSession.active && !this.storageTopupTried){
             // Passkey account: Flovatar sends the storage FLOW, then we continue.
             this.storageTopupTried = true;
-            window.dispatch('loading-start', {kind: 'work', label: 'Storage top-up'});   // detail: read by the v2 loader only
+            window.dispatch('loading-start');
             window.extEnsureStorage().then((r) => {
                 window.dispatch('loading-completed');
                 if (r && this.profile) { this.profile.balance = String(r.balance); }
@@ -332,10 +331,8 @@ chainData('builderData', (templates) => ({
         return _.filter(this.components, function(comp){ return comp.category == category && self.templateIds[category] && comp.templateId == self.templateIds[category]; });
     },
     filterRarityComp(rarity){
-        // Every boost template of that rarity counts (testnet has two Rare/Epic/Legendary boost templates since the
-        // Pack Rewind re-mint copied the mainnet ones; mainnet has exactly one each, so behaviour there is unchanged).
-        let ids = _.map(_.filter(this.templates, function(temp){ return temp.category == 'boost' && temp.rarity == rarity; }), function(t){ return parseInt(t.flow_id, 10); });
-        return ids.length ? _.filter(this.components, function(comp){ return comp.category == 'boost' && ids.indexOf(parseInt(comp.templateId, 10)) !== -1; }) : [];
+        let tempRarity = _.find(this.templates, function(temp){ return temp.category == 'boost' && temp.rarity == rarity; });
+        return (tempRarity) ? _.filter(this.components, function(comp){ return comp.category == 'boost' && comp.templateId == tempRarity.flow_id; }) : [];
     },
     filterTemp(category){
         let templates = [];

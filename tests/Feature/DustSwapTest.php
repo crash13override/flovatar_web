@@ -10,8 +10,8 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * ĐUST ⇄ FLOW swap (KB notes/dust-swap.md). The widget UI is gone (Dec 2026) whatever the flag; DUST_SWAP_ENABLED on
- * (testnet) still prints window.DUST_SWAP (FUB refills) and allowlists ONLY the FLOW → ĐUST passkey templates.
+ * ĐUST ⇄ FLOW swap POC (KB notes/dust-swap.md): DUST_SWAP_ENABLED off = no markup, no window.DUST_SWAP, no passkey
+ * swap templates; on (testnet) = rate chip, widget, pay-with partials, and ONLY the FLOW → ĐUST templates allowlisted.
  */
 class DustSwapTest extends TestCase
 {
@@ -38,36 +38,36 @@ class DustSwapTest extends TestCase
         $this->withoutMiddleware(ThrottleRequestsPerRoute::class);
     }
 
-    /** The swap widget UI was removed (Dec 2026): no widget, rate chip, pay-with rows, Buy ĐUST page or nav entries. */
-    private function assertNoSwapUi(string $html): void
+    private function partials(): string
     {
-        foreach (['dustSwapWidget', 'dustRateChip', 'dust-rate-chip', 'dustSwapPay', 'dust-swap-section', 'href="/dust#swap"',
-            'Swap ĐUST', 'Swap ÐUST', 'Buy ĐUST</a>', 'Buy ÐUST</a>', 'buyDust(', '/fx/s.'] as $needle) {
-            $this->assertStringNotContainsString($needle, $html, $needle);
-        }
+        return view('partials.dust-swap-widget')->render()
+            .view('partials.dust-swap-pay')->render()
+            .view('partials.dust-swap-pay-dust', ['swapKind' => 'flobit'])->render();
     }
 
-    public function test_swap_widget_ui_is_gone_flag_off(): void
+    public function test_flag_off_renders_nothing(): void
     {
         $this->assertFalse(DustSwap::enabled());
+        $this->assertSame('', trim($this->partials()));
         $html = $this->get('/dust')->assertOk()->getContent();
         $this->assertStringNotContainsString('window.DUST_SWAP', $html);
-        $this->assertNoSwapUi($html);
-        foreach (['partials.dust-swap-widget', 'partials.dust-swap-pay', 'partials.dust-swap-pay-dust', 'partials.buy-dust-modal', 'buy-dust'] as $v) {
-            $this->assertFalse(view()->exists($v), $v);
-        }
-        $this->get('/buy-dust')->assertNotFound();
+        $this->assertStringNotContainsString('dustSwapWidget', $html);
+        $this->assertStringNotContainsString('dustRateChip', $html);
+        $this->assertStringContainsString('app.increment.fi/swap', $html, 'flag off keeps the old "Buy ĐUST" link');
     }
 
-    public function test_swap_widget_ui_is_gone_flag_on_config_kept_for_fub_refills(): void
+    public function test_flag_on_renders_widget_chip_and_config(): void
     {
         config(['flovatar.dustSwap.enabled' => true]);
         $html = $this->get('/dust')->assertOk()->getContent();
-        // window.DUST_SWAP stays: FUB tank refills "pay with FLOW" read it (resources/js/app/fub-v1.js)
         $this->assertStringContainsString('window.DUST_SWAP', $html);
-        $this->assertNoSwapUi($html);
-        $this->assertNoSwapUi($this->get('/story')->assertOk()->getContent()); // any page: navigation without swap entries
-        $this->get('/buy-dust')->assertNotFound();
+        $this->assertStringContainsString('x-data="dustSwapWidget()"', $html);
+        $this->assertStringContainsString('x-data="dustRateChip()"', $html);
+        $this->assertStringContainsString('href="/dust#swap"', $html);
+        $this->assertStringContainsString('Swap ÐUST</a>', $html, 'nav links to the widget instead of Increment');
+        $partials = $this->partials();
+        $this->assertStringContainsString('dustSwapPay()', $partials);
+        $this->assertStringContainsString("dustSwapPayDust('flobit')", $partials);
 
         $b = DustSwap::bootstrap();
         $this->assertSame('testnet', $b['network']);

@@ -7,8 +7,7 @@
         "watch-poll": "mix watch -- --watch-options-poll=1000",
         "hot": "mix watch --hot",
         "prod": "npm run production",
-        "production": "mix --production && node bin/fx-assets.mjs",
-        "portal:privy": "node bin/portal-privy.mjs"
+        "production": "mix --production && node bin/fx-assets.mjs"
     },
     "devDependencies": {
         "alpinejs": "^3.10.2",
@@ -28,7 +27,6 @@
         "@cloudinary/url-gen": "^1.8.6",
         "@microsoft/signalr": "^6.0.6",
         "@onflow/fcl": "^1.8",
-        "@solana/web3.js": "^1.98.4",
         "chart.js": "^3.9.0",
         "gsap": "^3.10.4",
         "html2canvas": "^1.4.1",

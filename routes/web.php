@@ -60,99 +60,15 @@ use \App\Http\Controllers\DustTokenController;
 |
 */
 
-// The Portal (one-way Flow -> Solana migration, config/portal.php, docs/PORTAL.md): /portal everywhere it is enabled, and
-// the root of the portal host (e.g. solana.flovatar.com). Registered before 'home' so the host route wins there.
-// With SOLANA_HOME_V2=true (config/solana_site.php) the root of the Solana host is the v2 homepage instead ('home', with
-// the Portal call to action) and the Portal lives at /portal only.
-if (config('portal.enabled')) {
-    $portalHomeIsV2 = \App\Support\Chain::solanaHomeV2() && \App\Support\Chain::forHost(config('portal.host')) === \App\Support\Chain::SOLANA;
-    if (config('portal.host') && ! $portalHomeIsV2) {
-        Route::domain(config('portal.host'))->get('/', \App\Http\Controllers\PortalController::class)->name('portal.home');
-    }
-    Route::get('portal', \App\Http\Controllers\PortalController::class)->name('portal');
-}
-
-// Solana host robots.txt + sitemap.xml (App\Http\Controllers\SolanaSeoController, docs/SOLANA-SITE.md §SEO): host-bound,
-// so the Flow host keeps public/robots.txt and the headless sitemap.
-foreach (\App\Support\Chain::solanaHosts() as $solSeoI => $solSeoHost) {
-    Route::domain($solSeoHost)->group(function () use ($solSeoI) {
-        Route::get('robots.txt', [\App\Http\Controllers\SolanaSeoController::class, 'robots']);
-        Route::get('sitemap.xml', [\App\Http\Controllers\SolanaSeoController::class, 'sitemap']);
-        // /get-started left the Flow site (testnet reveal cleanup, 737c83b); the Solana host keeps its chain-aware page
-        Route::view('get-started', 'getstarted')->name($solSeoI === 0 ? 'getstarted' : 'h'.$solSeoI.'.getstarted');
-    });
-}
-
-// Browser JSON-RPC proxy of the Solana host(s) (config/solana_rpc_proxy.php, docs/SOLANA-SITE.md §RPC proxy): web3.js
-// Connections on those pages (FUB studio …) read/send through POST /sol/rpc and the server's keyed RPC, never a public
-// RPC from the browser. Host-bound, stateless (no session/CSRF: the allowlist + signatures are the gate).
-if (config('solana_rpc_proxy.enabled', true)) {
-    $solRpcHosts = \App\Support\Chain::solanaHosts();
-    if (\App\Support\SolFub::active()) {
-        $solRpcHosts[] = \App\Support\SolFub::host();
-    }
-    if (config('solana_islands.enabled') && config('solana_islands.host')) {
-        $solRpcHosts[] = strtolower((string) config('solana_islands.host'));
-    }
-    foreach (array_values(array_unique(array_filter($solRpcHosts))) as $solRpcI => $solRpcHost) {
-        Route::domain($solRpcHost)->post(config('solana_rpc_proxy.path', 'sol/rpc'), \App\Http\Controllers\Solana\RpcProxyController::class)
-            ->middleware('throttle:'.(int) config('solana_rpc_proxy.reads_per_minute', 600).',1')
-            ->withoutMiddleware([\App\Http\Middleware\StartSession::class, \Illuminate\Session\Middleware\AuthenticateSession::class,
-                \Illuminate\View\Middleware\ShareErrorsFromSession::class, \App\Http\Middleware\VerifyCsrfToken::class])
-            ->name($solRpcI === 0 ? 'sol.rpc' : 'sol.rpc.'.$solRpcI);
-    }
-}
-
-// Asteroid Islands on Solana (config/solana_islands.php, docs/SOLANA-ISLANDS.md): /islands of the Solana host only,
-// registered before the Flow islands routes so that host gets the Solana pages and every other host keeps the Flow ones.
-if (config('solana_islands.enabled') && config('solana_islands.host')) {
-    Route::domain(config('solana_islands.host'))->group(__DIR__.'/solana-islands.php');
-}
-
-// Flovatar market on Solana (config/solana_market.php, docs/SOLANA-MARKET.md): /market + /get-dust of the Solana host
-// only, registered before the Flow marketplace routes so every other host keeps the Flow pages.
-if (config('solana_market.enabled') && config('solana_market.host')) {
-    Route::domain(config('solana_market.host'))->group(__DIR__.'/solana-market.php');
-}
-
-// FUB on Solana (config/solfub.php, docs/SOLANA-FUB.md): host-only (SOLANA_FUB_HOST), off by default. Registered before
-// the Flow FUB routes so that host gets the Solana /fub pages while every other host keeps the Flow ones unchanged.
-if (\App\Support\SolFub::active()) {
-    require __DIR__.'/solfub.php';
-}
-
-// Solana data pages (config/solana_chain.php, docs/SOLANA-SITE.md §F2/F4): showroom / collection / item pages of the
-// Solana host(s) read Solana. Off unless SOLANA_SITE_DATA=true; registered before the Flow routes, Solana host only.
-\App\Chain\Solana\SolSite::routes(__DIR__.'/solana-site.php');
-// W1 Solana pages on the same switch: rankings, /transactions/{address} from the index, the ĐUST page's wallet JSON
-\App\Chain\Solana\SolSite::routes(__DIR__.'/solana-w1.php');
-// Wallet of the Solana host (SOLANA_WALLET_PAGE, default on; docs/SOLANA-SITE.md §Wallet page): /wallet, Send SOL / ĐUST
-// relay, devnet test-SOL faucet. Solana host(s) only: with SOLANA_SITE_HOST empty nothing is registered.
-if (\App\Chain\Solana\WalletKit::pageEnabled()) {
-    foreach (\App\Support\Chain::solanaHosts() as $solWalletI => $solWalletHost) {
-        Route::domain($solWalletHost)->name($solWalletI === 0 ? '' : 'h'.$solWalletI.'.')->group(__DIR__.'/solana-wallet.php');
-    }
-}
-// W1 Flow-host links to Solana (SOLANA_FLOW_CROSSLINKS, default off): "Moved to Solana" + "On Solana: N items" JSON
-if (\App\Support\FlowCrosslinks::enabled()) {
-    require __DIR__.'/flow-crosslinks.php';
-}
-
 Route::get('/', HomeController::class)->name('home');
-// flovatar.com/portal (PORTAL_PAGE_MODE, docs/PORTAL-PAGE.md): always registered, 404 while the mode is off (the flip is
-// env + config:cache, no route cache change). Notify form: per-IP + per-address limits in the controller.
-// Not where the Portal itself is enabled (PORTAL_ENABLED: the Solana host, /portal = the crossing UI above): the same URI
-// registered here would replace that route.
-if (! config('portal.enabled')) {
-    Route::get('portal', [\App\Http\Controllers\PortalPageController::class, 'show'])->name('portal.page');
-}
-Route::post('portal/notify', [\App\Http\Controllers\PortalPageController::class, 'notify'])->name('portal.notify');
 Route::get('builder', BuilderController::class)->name('builder');
 Route::get('flobot/builder', FlobotBuilderController::class)->name('flobot.builder');
 Route::get('builder/flobot', FlobotBuilderController::class)->name('builder.flobot');
 Route::get('builder/dust', DustBuilderController::class)->name('builder.dust');
 Route::get('builder/asteroid', AsteroidBuilderController::class)->name('builder.asteroid');
 Route::get('builder/dust/{series}', DustSeriesBuilderController::class)->name('builder.dust.series');
+Route::view('fub-sale', 'sales')->name('fub.sale');
+Route::view('land-sale', 'sales')->name('land.sale');
 Route::get('fub', FubController::class)->name('fub');
 Route::get('fub-test', FubTestController::class)->name('fub.test');
 Route::post('builder/search', BuilderSalesController::class)->name('builder.search');
@@ -165,6 +81,7 @@ if(config('services.graffle.enabled')){
 Route::get('search', SearchController::class)->name('search');
 Route::post('search', SearchController::class)->name('searchpost');
 Route::get('marketplace', MarketplaceController::class)->name('marketplace');
+Route::view('get-started', 'getstarted')->name('getstarted');
 Route::get('meme-maker', MemeController::class)->name('mememaker');
 
 Route::get('treasure-hunting', [TreasureHuntingController::class, 'index'])->name('treasurehunting');
@@ -244,7 +161,7 @@ Route::get('api/image/jpg/{flovatarId}', [FlovatarImageController::class,'jpg'])
     ->name('flovatarimageapijpg');
 // Static renders (resvg -> R2): full.png | full.jpg | nobg.png | thumb.jpg | og.jpg
 Route::get('api/image/r/{type}/{flowId}/{variant}', \App\Http\Controllers\RenderedImageController::class)
-    ->where('type', 'flovatar|flobot|collectible|template|island')
+    ->where('type', 'flovatar|flobot|collectible|template')
     ->whereNumber('flowId')
     ->where('variant', 'full\.png|full\.jpg|nobg\.png|thumb\.jpg|og\.jpg|anim\.gif|anim\.mp4')
     ->name('renderedimage');
@@ -295,9 +212,7 @@ Route::get('flovatars/json/{flovatarId}', [JsonController::class, 'flovatar'])->
 Route::get('flobots/json/{flobotId}', [JsonController::class, 'flobot'])->whereNumber('flobotId');
 Route::get('components/json/{componentId}',  [JsonController::class, 'component'])->whereNumber('componentId');
 Route::get('collectibles/json/{collectibleId}', [JsonController::class, 'collectible'])->whereNumber('collectibleId');
-// EVM-A (Flow EVM): accessory tokenURI + collection-level contractURI. KEPT after the bridge UI was removed (Dec 2026):
-// the mainnet contracts' EVMBridgedMetadata / ERC-721 tokenURI + contractURI point at these JSON documents, and
-// Flovatars, Flobits and Flobots are already bridged to Flow EVM on mainnet (KB notes/evm-recap-2026-12.md).
+// EVM-A (Flow EVM): accessory tokenURI + collection-level contractURI (the /evm gallery + bridge UI stay on develop until launch)
 Route::get('accessories/json/{accessoryId}', [JsonController::class, 'accessory'])->whereNumber('accessoryId');
 Route::get('evm/collections/{slug}.json', [JsonController::class, 'evmCollection'])->where('slug', '[a-z]+');
 
@@ -427,39 +342,20 @@ if (\App\Support\Stealth::active('passkey') && \App\Services\Passkey\PasskeyPoc:
     Route::middleware('stealth:passkey')->group(__DIR__.'/passkey.php');
 }
 
-// SOLANA_POINTERS (Flow host): /passkey sends sign-ups to the Solana site's account. Registered AFTER the passkey routes:
-// the last route registered for the same method + URI replaces the earlier one.
-if (config('solana_pointers.enabled')) {
-    Route::get('passkey', \App\Http\Controllers\SolanaSignupController::class)->name('passkey.solana');
+// ĐUST Quests: DUST_QUESTS_MODE (legacy DUST_QUESTS_ENABLED) + passkey sign-in + payouts ready (mainnet: rewards server).
+// The HMAC payout API (quests/payout/*) is exempt from the stealth gate (the worker authenticates itself).
+if (\App\Support\DustQuests::active()) {
+    Route::middleware('stealth:quests')->group(__DIR__.'/quests.php');
 }
 
-// Asteroid Islands (redeem TerraKit land deeds, island pages, residents): ISLANDS_MODE (off|stealth|on), and only where an
-// island contract address is configured (App\Support\Islands::active(); mainnet has none yet).
-if (\App\Support\Islands::active()) {
-    Route::middleware('stealth:islands')->group(__DIR__.'/islands.php');
-}
-
-// FUB v1 (studio, F.U.N. builder, assistant draft tools): FUB_MODE (off|stealth|on) + FUB contract configured.
-// /fub is re-registered here (overrides the 2022 route above): FubPagesController::index falls back to the old page
-// for requests that can't see the feature.
-if (\App\Support\Fub::active()) {
-    Route::get('fub', [\App\Http\Controllers\Fub\FubPagesController::class, 'index'])->name('fub')->middleware('solana.pointer:fub');
-    require __DIR__.'/fub.php';
-}
-
-// Pack Rewind (TESTNET ONLY): PACK_REWIND_MODE (off|stealth|on); Stealth::mode() forces off on any other network.
-if (\App\Support\PackRewind::active()) {
-    Route::middleware('stealth:rewind')->group(__DIR__.'/pack-rewind.php');
+// TerraKit wallet check (read-only, chain-first): TERRAKIT_CHECK_MODE (legacy TERRAKIT_CHECK_ENABLED).
+if (\App\Support\TerrakitCheck::active()) {
+    Route::middleware('stealth:terrakit')->group(__DIR__.'/terrakit.php');
 }
 
 // Takeover layer / avatar overlay tool / hidden code page: TAKEOVER_MODE, PFP_TOOL_MODE, PUZZLE_MODE (App\Support\Takeover).
 if (\App\Support\Takeover::active()) {
     require __DIR__.'/takeover.php';
-}
-
-// Private static pages from storage (App\Support\PrivatePages): PRIVATE_PAGES_MODE (off|stealth|on), path PRIVATE_PAGES_PATH.
-if (\App\Support\Stealth::active('pages')) {
-    require __DIR__.'/private-pages.php';
 }
 
 // Stealth gate: /__stealth/{secret} sets the signed fl_s cookie (STEALTH_SECRET in .env; ?off=1 clears it).

@@ -103,9 +103,7 @@ import {claimChildDustByIdTx} from './flow/claim-child-dust-by-id.tx';
 import {claimFlobitsTx} from './flow/claim-flobits.tx';
 import {claimFlobitsByIdsTx} from './flow/claim-flobits-by-ids.tx';
 import {collectibleCreateTx} from './flow/collectible-create.tx';
-import {upgradeFlobitsCommitTx} from './flow/upgrade-flobits-commit.tx';
-import {upgradeFlobitsRevealTx} from './flow/upgrade-flobits-reveal.tx';
-import {upgraderStatusScript} from './flow/upgrader-status.script';
+import {upgradeFlobitsTx} from './flow/upgrade-flobits.tx';
 import {getFlovatarClaimablesScript} from './flow/get-flovatar-claimables.script';
 import {claimFlovatarDustTx} from './flow/claim-flovatar-dust.tx';
 import {claimFlovatarAirdropTx} from './flow/claim-flovatar-airdrop.tx';
@@ -695,13 +693,11 @@ window.getCollectionsByNameComponentSale = collectionLoader('component sale', 'c
 
 
 window.getComponent = async function(address, componentId){
-    let data = null;
-    try { data = await getComponentScript(address, componentId); } catch(e){ console.log('component read failed', e); }
-    if(!data){
-        const idx = await indexedFallback('component', componentId);
-        if(idx){ window.dispatch('fcomponent-loaded', {component: idx, fromIndex: true}); return; }
-    }
-    window.dispatch('fcomponent-loaded', {component: data});
+    await getComponentScript(address, componentId).then(function(data){
+        console.log('component loaded');
+        //console.log(data);
+        window.dispatch('fcomponent-loaded', {component: data});
+    });
 }
 window.getComponents = async function(address){
     await getComponentsScript(address).then(function(data){
@@ -740,13 +736,12 @@ window.getDustAccessories = async function(address){
     });
 }
 window.getDustCollectible = async function(address, collectibleId){
-    let data = null;
-    try { data = await getDustCollectibleScript(address, collectibleId); } catch(e){ console.log('collectible read failed', e); }
-    if(!data){
-        const idx = await indexedFallback('collectible', collectibleId);
-        if(idx){ window.dispatch('fcollectible-loaded', {collectible: idx, fromIndex: true}); return; }
-    }
-    window.dispatch('fcollectible-loaded', {collectible: data});
+    console.log('get dust collectible');
+    await getDustCollectibleScript(address, collectibleId).then(function(data){
+        console.log('dust collectible loaded');
+        //console.log(data);
+        window.dispatch('fcollectible-loaded', {collectible: data});
+    });
 }
 
 window.openPack = async function(packId){
@@ -1255,7 +1250,7 @@ function flowHintMessage(message, transaction){
     const add = flowToAdd(storage, feeFromEvents(transaction ? transaction.events : null));
     return 'Not enough FLOW in ' + (storage.account || 'the wallet') + ' to pay the network fee and keep its storage.'
         + (add > 0 ? ' Add at least ' + add.toFixed(3) + ' FLOW' : ' Add a little FLOW')
-        + ' (Get FLOW in Flow Wallet: https://wallet.flow.com) and claim again. ' + message;
+        + ' (Get FLOW: ' + window.location.origin + '/get-started#flow) and claim again. ' + message;
 }
 window.flowHintMessage = flowHintMessage;
 
@@ -2491,28 +2486,19 @@ window.updateFlovatarSale = async function(flovatarId, price){
 }
 
 
-// Not in the owner's collection (e.g. locked in the Flow VM bridge while on Flow EVM): show the last indexed data
-// (same shape, from our DB) read-only instead of "Not Found".
-async function indexedFallback(type, id){
-    try { return window.fetchItemData ? await window.fetchItemData(type, id) : null; } catch(e){ return null; }
-}
 window.getFlovatar = async function(address, flovatarId){
-    let data = null;
-    try { data = await getFlovatarScript(address, flovatarId); } catch(e){ console.log('flovatar read failed', e); }
-    if(!data){
-        const idx = await indexedFallback('flovatar', flovatarId);
-        if(idx){ window.dispatch('flovatar-loaded', {flovatar: idx, fromIndex: true}); return; }
-    }
-    window.dispatch('flovatar-loaded', {flovatar: data});
+    await getFlovatarScript(address, flovatarId).then(function(data){
+        //console.log('flovatar loaded');
+        //console.log(data);
+        window.dispatch('flovatar-loaded', {flovatar: data});
+    });
 }
 window.getFlobot = async function(address, flobotId){
-    let data = null;
-    try { data = await getFlobotScript(address, flobotId); } catch(e){ console.log('flobot read failed', e); }
-    if(!data){
-        const idx = await indexedFallback('flobot', flobotId);
-        if(idx){ window.dispatch('flobot-loaded', {flobot: idx, fromIndex: true}); return; }
-    }
-    window.dispatch('flobot-loaded', {flobot: data});
+    await getFlobotScript(address, flobotId).then(function(data){
+        //console.log('flovatar loaded');
+        //console.log(data);
+        window.dispatch('flobot-loaded', {flobot: data});
+    });
 }
 window.getFlovatars = async function(address){
     await getFlovatarsScript(address).then(function(data){
@@ -2591,57 +2577,21 @@ window.signDapperMessage = async function(message){
 
 
 
-// Flobit Upgrader v2 (two steps). Step 1 commits the 10 Flobits + 20 DUST; the new Flobit is drawn in a later
-// block by the reveal (step 2: the user, or the site's revealer). Request ids are remembered per wallet in
-// localStorage so the page can show the result after a reload.
-const UPGRADER_KEY = 'flvUpgrades:';
-
-window.upgraderRemember = function(address, requestId){
-    try {
-        let key = UPGRADER_KEY + address;
-        let ids = JSON.parse(window.localStorage.getItem(key) || '[]');
-        if(ids.indexOf(requestId) < 0){ ids.push(requestId); }
-        window.localStorage.setItem(key, JSON.stringify(ids.slice(-20)));
-    } catch(e){ /* storage unavailable: the pending list on chain still works */ }
-}
-
-window.upgraderRemembered = function(address){
-    try {
-        return JSON.parse(window.localStorage.getItem(UPGRADER_KEY + address) || '[]');
-    } catch(e){ return []; }
-}
-
-window.upgraderForget = function(address, requestId){
-    try {
-        let key = UPGRADER_KEY + address;
-        let ids = JSON.parse(window.localStorage.getItem(key) || '[]').filter(id => id != requestId);
-        window.localStorage.setItem(key, JSON.stringify(ids));
-    } catch(e){ /* ignore */ }
-}
-
-window.upgraderEvent = function(transaction, name){
-    let evs = (transaction && transaction.events) ? transaction.events : [];
-    return evs.filter(e => e.type && e.type.endsWith('.FlovatarComponentUpgrader.' + name)).map(e => e.data);
-}
-
-window.upgraderStatus = async function(address, requestIds){
-    return await upgraderStatusScript(address, requestIds || window.upgraderRemembered(address));
-}
-
 window.upgradeFlobits = async function(idArr){
+    console.log('upgrade flobits start');
+    console.log(idArr);
     window.dispatch('loading-start');
     try {
-        let txId = await upgradeFlobitsCommitTx(idArr);
+        let txId = await upgradeFlobitsTx(idArr);
+        console.log('upgrade flobits finish');
         window.dispatch('waiting-seal');
         const unsub = await fcl.tx(txId).subscribe(transaction => {
             if (fcl.tx.isSealed(transaction)) {
                 if(!window.transError(transaction)){
-                    let committed = window.upgraderEvent(transaction, 'UpgradeCommitted')[0];
-                    if(committed){
-                        window.upgraderRemember(committed.address, '' + committed.requestId);
-                    }
+                    console.log('upgrade flobits sealed');
+                    console.log(transaction);
+                    window.dispatch('flobits-upgraded');
                     window.dispatch('loading-completed');
-                    window.dispatch('flobits-upgrade-committed', {request: committed || null, txId: txId});
                 } else {
                     window.dispatch('transaction-error', {message: window.transError(transaction)});
                 }
@@ -2650,35 +2600,6 @@ window.upgradeFlobits = async function(idArr){
         });
     } catch(error){
         window.dispatch('transaction-error', {message: error});
-    }
-}
-
-// Step 2: anyone can reveal; this resolves the oldest pending upgrades first (up to 5), so the caller's
-// request may need more than one call when others are queued before it.
-window.revealFlobitUpgrades = async function(){
-    window.dispatch('loading-start');
-    try {
-        let txId = await upgradeFlobitsRevealTx(5);
-        window.dispatch('waiting-seal');
-        const unsub = await fcl.tx(txId).subscribe(transaction => {
-            if (fcl.tx.isSealed(transaction)) {
-                if(!window.transError(transaction)){
-                    window.dispatch('loading-completed');
-                    window.dispatch('flobits-upgrade-revealed', {
-                        revealed: window.upgraderEvent(transaction, 'UpgradeRevealed'),
-                        refunded: window.upgraderEvent(transaction, 'UpgradeRefunded'),
-                        txId: txId
-                    });
-                } else {
-                    window.dispatch('transaction-error', {message: window.transError(transaction)});
-                    window.dispatch('flobits-upgrade-reveal-failed', {});
-                }
-                unsub();
-            }
-        });
-    } catch(error){
-        window.dispatch('transaction-error', {message: error});
-        window.dispatch('flobits-upgrade-reveal-failed', {});
     }
 }
 

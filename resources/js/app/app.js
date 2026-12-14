@@ -123,8 +123,7 @@ Alpine.data('appData', () => ({
         this.loading = false;
         this.waitingSeal = false;
         this.sealCompleted = false;
-        // Site v2: the transaction loader (resources/js/tx-loader, window.txLoader) shows the failure; no second modal.
-        this.showTransactionError = !window.txLoader;
+        this.showTransactionError = true;
         this.showTransactionErrorMessage = false;
         this.transactionErrorMessage = message;
     },

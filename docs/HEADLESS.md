@@ -57,7 +57,7 @@ cross-wallet questions (search/filter/sort, history, stats, rankings), **visual 
 
 | Page | HTML | Live data |
 |---|---|---|
-| Home, explore, story, privacy, dust | static shell | home: Flovatars of the week snapshot (rebuilt hourly) |
+| Home, explore, story, get-started, privacy, dust | static shell | home: Flovatars of the week snapshot (rebuilt hourly) |
 | Marketplace | shell (+ lean template list, stats snapshot) | `GET /api/v2/marketplace?…` (same params/shape as `POST /search`), `/api/v2/marketplace/stats` |
 | Showroom / Flobot / DUST collectible | shell | `GET /api/v2/showroom/{flovatars,flobots,collectibles}?…` |
 | Transactions | shell | `GET /api/v2/transactions?…` (`/transactions/0x…` proxied to Laravel) |

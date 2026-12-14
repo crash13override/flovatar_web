@@ -109,8 +109,6 @@ Route::prefix('v2')
         // GEO Location editor: OSM geocoding proxy (cached; upstream limits enforced in App\Services\Geo\Geocoder)
         Route::get('geo/search', [\App\Http\Controllers\Api\V2\GeoController::class, 'search'])->name('api.v2.geo.search');
         Route::get('geo/reverse', [\App\Http\Controllers\Api\V2\GeoController::class, 'reverse'])->name('api.v2.geo.reverse');
-        Route::get('{segment}/{id}/data', [\App\Http\Controllers\Api\V2\ItemController::class, 'chainData'])
-            ->where('segment', 'flovatars|flobots|collectibles|components')->whereNumber('id')->name('api.v2.item.data');
         Route::get('{segment}/{id}', [\App\Http\Controllers\Api\V2\ItemController::class, 'showSegment'])
             ->where('segment', 'flovatars|flobots|collectibles|components')->whereNumber('id')->name('api.v2.item');
     });

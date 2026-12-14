@@ -114,6 +114,7 @@ class TakeoverController extends Controller
             'content' => Takeover::puzzleContent(),
             'questKey' => Takeover::puzzleQuestKey(),
             'code' => Takeover::puzzleCode(),
+            'questsOn' => \App\Support\DustQuests::enabled(),
         ])->header('X-Robots-Tag', 'noindex, nofollow');
     }
 }

@@ -11,7 +11,7 @@ use Tests\TestCase;
 /**
  * EVM-A (2026-11): ERC-721 tokenURI JSON documents behind the Cadence EVMBridgedMetadata views and the project
  * ERC-721s (/flovatars/json/{id}, /components/json/{id}, /flobots/json/{id}, /collectibles/json/{id},
- * /accessories/json/{id}, /evm/collections/{slug}.json). The /evm gallery + bridge UI are gone. In-memory SQLite.
+ * /accessories/json/{id}, /evm/collections/{slug}.json) (prod branch: JSON only). In-memory SQLite.
  */
 class EvmMetadataTest extends TestCase
 {
@@ -25,6 +25,7 @@ class EvmMetadataTest extends TestCase
             'cache.default' => 'array',
             'app.url' => 'https://testnet.flovatar.com',
             'services.flow.network' => 'testnet',
+            'evm.ui' => true,
             'evm.image_cdn' => false,
         ]);
         DB::purge();
@@ -143,15 +144,9 @@ class EvmMetadataTest extends TestCase
         $this->getJson('/evm/collections/nope.json')->assertNotFound();
     }
 
-    public function test_bridge_ui_is_gone_metadata_stays(): void
+    public function test_gallery_not_shipped_on_prod_branch(): void
     {
-        // the Flow EVM bridge UI was removed (Dec 2026): no /evm gallery, no bridge panel config; the JSON stays
+        // prod branch carries only the metadata JSON; the /evm gallery + bridge UI ship with the public EVM launch
         $this->get('/evm')->assertNotFound();
-        $this->get('/evm/collections/flovatar.json')->assertOk();
-        $this->assertFalse(view()->exists('evm'));
-        $this->assertFalse(view()->exists('partials.evm-bridge'));
-        $this->assertFalse(view()->exists('partials.evm-holdings'));
-        $this->assertFileDoesNotExist(app_path('Http/Controllers/EvmController.php'));
-        $this->assertFileDoesNotExist(app_path('Support/DustEvm.php'));
     }
 }

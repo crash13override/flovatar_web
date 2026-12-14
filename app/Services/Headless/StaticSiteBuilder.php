@@ -33,6 +33,7 @@ class StaticSiteBuilder
         '/showroom/flobot' => ['showroom-flobot', 'showroom/flobot/index.html'],
         '/showroom/dust-collectible' => ['showroom-collectible', 'showroom/dust-collectible/index.html'],
         '/transactions' => ['transactions', 'transactions/index.html'],
+        '/get-started' => ['getstarted', 'get-started/index.html'],
         '/explore' => ['explore', 'explore/index.html'],
         '/story' => ['story', 'story/index.html'],
         '/privacy' => ['privacy', 'privacy/index.html'],
@@ -50,6 +51,7 @@ class StaticSiteBuilder
      * path => [page id, object key, shell?, enabled() callable]
      */
     public const FLAGGED_SHELLS = [
+        '/terrakit/check' => ['terrakit-check', 'terrakit/check/index.html', false, [\App\Support\TerrakitCheck::class, 'enabled']],
     ];
 
     /** SHELLS + the FLAGGED_SHELLS whose flag is on in this environment (prod: flags off → not built). */

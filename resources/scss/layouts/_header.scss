@@ -418,16 +418,3 @@
 }
 
 
-
-// "The Portal" nav item (PORTAL_PAGE_MODE != off, docs/PORTAL-PAGE.md): one item more, so the bar stays on one line down to
-// ~800 px. Matches only while the item is in the markup: the flag-off nav is untouched.
-@media (min-width: 768px) and (max-width: 1279.98px) {
-  body:not(.site-v2) #main-nav .nav:has(> #nav-portal) > li {
-    padding: 0 11px;
-  }
-}
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  body:not(.site-v2) #main-nav .nav:has(> #nav-portal) > li {
-    padding: 0 4px;
-  }
-}
