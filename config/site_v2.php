@@ -26,7 +26,7 @@ return [
     'wall' => 24,
 
     // Where "Submit yours for Flovatar of the Week" goes (the community picks happen on Discord).
-    'fotw_submit_url' => env('SITE_V2_FOTW_SUBMIT_URL', 'https://discord.com/invite/flovatar'),
+    'fotw_submit_url' => env('SITE_V2_FOTW_SUBMIT_URL', env('DISCORD_URL', 'https://discord.gg/JTCRXpCyx5')),
 
     // "A Dust Odyssey" block: where "Watch on YouTube" goes.
     'series_url' => env('SITE_V2_SERIES_URL', 'https://www.youtube.com/@flovatar_live'),

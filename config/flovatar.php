@@ -47,7 +47,7 @@ return [
     'svgCloseCollectible' => '</svg>',
     'svgOpenAsteroid' => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 3025.27 4033.12">',
 
-    'discordUrl' => env('DISCORD_URL', 'https://discord.gg/flovatar'),
+    'discordUrl' => env('DISCORD_URL', 'https://discord.gg/JTCRXpCyx5'),
     'twitterUrl' => env('TWITTER_URL', 'https://twitter.com/flovatar'),
     'mediumUrl' => env('MEDIUM_URL', 'https://blog.flovatar.com/'),
     'githubUrl' => env('GITHUB_URL', 'https://github.com/crash13override/flovatar'),
