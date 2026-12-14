@@ -178,6 +178,10 @@
             flex: 0 0 53%;
             background: color(pink,3);
 
+            > div {
+                min-width: 0; // nowrap counts must not widen the boxes (fit-count shrinks them instead)
+            }
+
             @include media('<tablet') {
                 margin-bottom: 17px;
                 border-radius: 10px;
@@ -256,6 +260,7 @@
         }
 
         .current-balance {
+            min-width: 0;
             min-height: 88px;
             padding:-right  15px;
             display: flex;
@@ -314,6 +319,10 @@
             font-size: 44px;
             line-height: 1;
             font-weight: 700;
+            // one line always: resources/js/app/fit-count.mjs shrinks the font when the number is wider than its box
+            white-space: nowrap;
+            overflow: hidden;
+            max-width: 100%;
 
             @include media('<largescreen') {
                 font-size: 30px;
@@ -369,6 +378,7 @@
         }
 
         .content-r {
+            min-width: 0; // nowrap counts must not widen the box (fit-count shrinks them instead)
             flex: 1;
             padding: 17px 19px 10px 53px;
             min-height: 88px;

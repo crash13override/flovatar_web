@@ -1,5 +1,6 @@
 import Alpine from "alpinejs";
 import {chainData} from './chain-data';
+import {fitCounts} from './fit-count.mjs';
 import {claimEntries, planClaimChunks, legacyRounds, listedSummary, totalFlobits, flowCheck, flowToAdd} from './claim-plan.mjs';
 
 /*
@@ -132,6 +133,8 @@ chainData('collectionData', (address, addressName, templates, dustEnabled, dustP
     dataVersion: 0,
     init(){
         let self = this;
+        // ĐUST counters in the header stay on one line: the font shrinks for big numbers (fit-count.mjs)
+        this.$nextTick(() => fitCounts(self.$el.querySelector('.info-box'), '.count'));
         // Flobit Upgrader v2 (Flow host only; the Solana host has its own upgrade steps)
         window.addEventListener('flobits-upgrade-committed', (e) => self.flowUpgCommitted(e.detail || {}));
         window.addEventListener('flobits-upgrade-revealed', (e) => self.flowUpgRevealed(e.detail || {}));
