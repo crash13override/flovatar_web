@@ -203,7 +203,8 @@ class SiteV2HomeTest extends TestCase
 
         $picks = HomeController::v2Picks();
         $this->assertSame([481, 5629, 3980, 629, 4927, 1100, 91], array_slice(array_column($picks, 'id'), 0, 7), 'legends first (missing id skipped), then FOTW, then community');
-        $this->assertSame(['@CAVSTHEBLOCKFAN2016', 'Discord legend', false], [$picks[0]['owner'], $picks[0]['tag'], $picks[0]['fotw']], 'a legend is not also claimed as FOTW');
+        $this->assertSame(['@CAVSTHEBLOCKFAN2016', 'Discord legend', true], [$picks[0]['owner'], $picks[0]['tag'], $picks[0]['fotw']], 'a legend that was a FOTW keeps its star, tagged legend');
+        $this->assertFalse($picks[1]['fotw']);
         $this->assertSame(['0x1111…', 'Flovatar of the Week', null], [$picks[2]['owner'], $picks[2]['tag'], $picks[2]['legend']]);
         $this->assertSame([0, 1, 2, 3, 4], HomeController::v2Lineup($picks), 'line-up = legends, then the Flovatars of the Week');
 

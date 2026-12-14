@@ -37,12 +37,14 @@ return [
     'legends' => $legends(env('SITE_V2_LEGENDS'), [
         6713 => 'throop',              // his Discord avatar (alt: #5629 "Magnus Monkey Man Throop")
         5792 => 'Chickism',            // TO CONFIRM (he named #5792 on Discord; held by 0x16ae…)
+        3980 => 'WildTurkey008',       // "PennyTar" (Luca), also a past Flovatar of the Week
         5218 => 'chaosmanis',          // "KID CHAOS", in the wallet he posted
+        5448 => 'Marlin',              // "Darth Sithbot" (Luca), wallet 0x188048722b3c358f
         854 => 'chiefkc',              // TO CONFIRM ("Bad Advice Devil", in the wallet he posted)
         5883 => 'Pauly',               // "Pauly"
         3730 => 'Ricky Spanish',       // "Ricky Spanich", his Discord avatar
         481 => 'CAVSTHEBLOCKFAN2016',  // "Cavstheblockfan2016", his Discord avatar
-        // WildTurkey008, Marlin, notserp66: Flovatar to pick (Luca)
+        // notserp66: Flovatar to pick (Luca)
     ]),
 
     // Flovatars of the Week: the real past picks, in line-up order (the list HomeController always carried).

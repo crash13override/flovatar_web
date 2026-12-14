@@ -72,7 +72,8 @@ class HomeController extends Controller
                 $legends[(int) $id] = trim((string) $name);
             }
         }
-        $fotw = array_values(array_diff(array_map('intval', (array) config('site_v2.fotw', [])), array_keys($legends)));
+        $fotwAll = array_map('intval', (array) config('site_v2.fotw', []));
+        $fotw = array_values(array_diff($fotwAll, array_keys($legends)));
         $community = array_values(array_diff(array_map('intval', (array) config('site_v2.community', [])), $fotw, array_keys($legends)));
         $max = max(1, (int) config('site_v2.wall', 24));
         $want = array_slice(array_merge(array_keys($legends), $fotw, $community), 0, $max);
@@ -103,7 +104,7 @@ class HomeController extends Controller
             $named = $name !== '' && ! preg_match('/^flovatar\s*#?\s*\d+$/i', $name);
             $address = strtolower((string) $row->flow_address);
             $legend = $legends[$id] ?? null;
-            $isFotw = in_array($id, $fotw, true);
+            $isFotw = in_array($id, $fotwAll, true); // a legend that was a Flovatar of the Week keeps its star
             $picks[] = [
                 'id' => $id,
                 'name' => $named ? $name : 'Flovatar #'.$id,
