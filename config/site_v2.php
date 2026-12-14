@@ -35,16 +35,16 @@ return [
     // Dec 2026, ranked by active days; notes/discord-legends-2026-12.md). First on the stage and on the wall, tagged
     // "Discord legend" with their Discord name as the owner. Flow id => Discord name; SITE_V2_LEGENDS="id:name,...".
     'legends' => $legends(env('SITE_V2_LEGENDS'), [
-        6713 => 'throop',              // his Discord avatar (alt: #5629 "Magnus Monkey Man Throop")
-        5792 => 'Chickism',            // TO CONFIRM (he named #5792 on Discord; held by 0x16ae…)
-        3980 => 'WildTurkey008',       // "PennyTar" (Luca), also a past Flovatar of the Week
-        5218 => 'chaosmanis',          // "KID CHAOS", in the wallet he posted
-        5448 => 'Marlin',              // "Darth Sithbot" (Luca), wallet 0x188048722b3c358f
-        854 => 'chiefkc',              // TO CONFIRM ("Bad Advice Devil", in the wallet he posted)
-        5883 => 'Pauly',               // "Pauly"
-        3730 => 'Ricky Spanish',       // "Ricky Spanich", his Discord avatar
-        481 => 'CAVSTHEBLOCKFAN2016',  // "Cavstheblockfan2016", his Discord avatar
-        // notserp66: Flovatar to pick (Luca)
+        6713 => 'throop',              // his Discord avatar; Emerald ID wallet 0x55334d046a09f2c1
+        6206 => 'Chickism',            // "Hambergers King" = his Discord avatar; Emerald ID Flow Wallet 0xdc8bac4a9e1f2d35
+        3980 => 'WildTurkey008',       // "PennyTar" (Luca; Emerald ID 0x5f662af6efe4a273), also a past Flovatar of the Week
+        5218 => 'chaosmanis',          // "KID CHAOS"; Emerald ID 0x832fd1359b50835f
+        5448 => 'Marlin',              // "Darth Sithbot" (Luca); Emerald ID 0x188048722b3c358f
+        854 => 'chiefkc',              // "Bad Advice Devil" (pick); Emerald ID 0x0cd3d21c68e64c7e (avatar Flovatar not found there)
+        5883 => 'Pauly',               // "Pauly" (0xcdb6…; his Emerald ID wallets hold no Flovatar)
+        3730 => 'Ricky Spanish',       // "Ricky Spanich" = his Discord avatar; Emerald ID 0x337bf11954a327d1
+        481 => 'CAVSTHEBLOCKFAN2016',  // "Cavstheblockfan2016" = his Discord avatar; wallet 0xd2fc… he posted in 2026
+        6377 => 'notserp66',           // pick among the 5 in his Emerald ID wallet 0xc3bb99535266cc2c
     ]),
 
     // Flovatars of the Week: the real past picks, in line-up order (the list HomeController always carried).
