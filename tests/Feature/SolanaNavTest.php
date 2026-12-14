@@ -228,6 +228,16 @@ class SolanaNavTest extends TestCase
         $this->assertStringNotContainsString('nav-more', $flow);
     }
 
+    public function test_flow_v2_nav_dust_is_one_link_without_a_sub_menu(): void
+    {
+        // Luca, 14 Dec 2026: the ĐUST sub-menu (only "About ĐUST" on Flow) is useless
+        config(['stealth.features.site_v2' => 'on']);
+        $html = $this->get('/privacy')->getContent();
+        $this->assertStringContainsString('id="nav-dust"', $html);
+        $this->assertStringNotContainsString('sub-nav-dust', $html);
+        $this->assertStringNotContainsString('About ĐUST', $html);
+    }
+
     public function test_solana_islands_pages_get_the_site_around_them(): void
     {
         $this->withoutMix();
