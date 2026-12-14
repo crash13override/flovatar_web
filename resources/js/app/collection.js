@@ -302,6 +302,9 @@ chainData('collectionData', (address, addressName, templates, dustEnabled, dustP
             });
             return st;
         } catch(e){
+            // status unreadable (e.g. the live contract is still Upgrader v1, which has no queue): never offer a v2
+            // commit that the contract would reject; the next refresh re-enables it
+            this.flowUpg.enabled = false;
             return null;
         }
     },
