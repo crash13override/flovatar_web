@@ -97,6 +97,8 @@ return [
     'packsV2Enabled' => (bool) env('FLOVATAR_PACKS_V2', false),
     // Where Flovatar holders claim their free Sportvatar packs (reboot.sportvatar.com until the DNS switch)
     'sportvatarUrl' => env('SPORTVATAR_URL', 'https://sportvatar.com'),
+    // My collection "Sportvatars" tab (free Sportvatar pack claim). Off until Sportvatar is ready again (Luca, 14 Dec 2026)
+    'collectionSportvatarTab' => (bool) env('COLLECTION_SPORTVATAR_TAB', false),
     'packsV2Epoch' => (int) env('FLOVATAR_PACK_EPOCH', 1),
     'packsV2Ttl' => (int) env('FLOVATAR_PACK_AUTH_TTL', 900),
 

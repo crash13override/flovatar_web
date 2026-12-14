@@ -307,7 +307,14 @@ class SolanaCollectionTest extends TestCase
         $this->assertStringContainsString("formatPrice(flovatar.price)+' <span>Flow</span>'", $html);
         $this->assertStringContainsString("x-bind:href=\"'/components/'+component.id+'/'+address\"", $html);
         $this->assertStringContainsString('placeholder="0x0000000000000000"', $html);
-        $this->assertStringContainsString("activeTab = 'sportvatar'", $html);
+        // Sportvatars tab hidden until Sportvatar is ready again (Luca, 14 Dec 2026): COLLECTION_SPORTVATAR_TAB brings it back
+        $this->assertStringNotContainsString("activeTab = 'sportvatar'", $html);
+        $this->assertStringNotContainsString('value="sportvatar"', $html);
+        $this->assertStringNotContainsString('Claim on Sportvatar', $html);
+        config(['flovatar.collectionSportvatarTab' => true]);
+        $on = (string) $this->get('http://'.self::FLOW.'/collection/0x2a0eccae942667be')->getContent();
+        $this->assertStringContainsString("activeTab = 'sportvatar'", $on);
+        $this->assertStringContainsString('Claim on Sportvatar', $on);
         foreach (['sol-coll', 'data-sol-collection', 'solFuns', 'solIslands', 'data-sol-page', 'SOL_SITE'] as $s) {
             $this->assertStringNotContainsString($s, $html, $s);
         }

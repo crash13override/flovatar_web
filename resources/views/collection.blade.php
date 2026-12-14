@@ -213,7 +213,7 @@
                             <option value="flobit" x-text="'Flobits ('+flobitCountTotal()+')'"></option>
                             <option value="terrakit" x-text="'Terrakits ('+terrakitCountTotal()+')'"></option>
                             <option value="pack" x-text="'Packs ('+packCountTotal()+')'"></option>
-@if(! \App\Support\CollectionCards::isSolana())
+@if(! \App\Support\CollectionCards::isSolana() && config('flovatar.collectionSportvatarTab'))
                             <option value="sportvatar" x-text="'Sportvatar'"></option>
 @endif
 @if(\App\Support\Islands::enabled() || \App\Support\CollectionCards::isSolana())
@@ -231,7 +231,7 @@
                             <li x-bind:class="activeTab == 'flobit' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'flobit'">Flobits  <span class="count" x-text="flobitCountTotal()"></span></button></li>
                             <li x-bind:class="activeTab == 'terrakit' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'terrakit'">Terrakits  <span class="count" x-text="terrakitCountTotal()"></span></button></li>
                             <li x-bind:class="activeTab == 'pack' ? 'active' : ''"><button @click.prevent.stop="activeTab = 'pack'">Packs  <span class="count" x-text="packCountTotal()"></span></button></li>
-@if(! \App\Support\CollectionCards::isSolana())
+@if(! \App\Support\CollectionCards::isSolana() && config('flovatar.collectionSportvatarTab'))
                             <li x-bind:class="activeTab == 'sportvatar' ? 'active' : ''"  x-show="loggedIn()"><button @click.prevent.stop="activeTab = 'sportvatar'">Sportvatars </button></li>
 @endif
 @if(\App\Support\Islands::enabled() && ! \App\Support\CollectionCards::isSolana())
@@ -535,6 +535,7 @@
                 @include('sol-site.partials.collection-islands-funs')
 @endif
 
+@if(config('flovatar.collectionSportvatarTab'))
                 <div x-show="activeTab == 'sportvatar'" x-show="loggedIn()">
                     <div class="flovatar-card-list">
 
@@ -547,6 +548,7 @@
                         </div>
                     </div>
                 </div>
+@endif
 
 
             </div>
