@@ -250,6 +250,8 @@
     .hv-tile__id small{display:block;font:400 12px/1.2 var(--hv-f-label);letter-spacing:.08em;color:var(--hv-muted);margin-top:2px}
     .hv-tile__star{position:absolute;left:0;top:0;width:26px;height:26px;display:grid;place-items:center;background:var(--hv-yellow);color:var(--hv-ink)}
     .hv-tile__star .hv-ico{width:14px;height:14px}
+    .hv-tile__legend{position:absolute;left:0;top:0;padding:6px 8px 4px;background:var(--hv-pink);color:#fff;font:400 13px/1 var(--hv-f-label);letter-spacing:.08em;text-transform:uppercase}
+    .hv-tile__legend + .hv-tile__star{top:26px}
     .hv-tile__beam{position:absolute;right:0;top:0;padding:6px 8px 4px;background:var(--hv-cta);color:var(--hv-ink);font:400 13px/1 var(--hv-f-label);letter-spacing:.08em;transform:translateY(-101%);transition:transform .14s var(--hv-snap)}
     .hv-tile:hover,.hv-tile:focus-visible{transform:translate(-3px,-3px);box-shadow:6px 6px 0 0 var(--hv-pink);z-index:1}
     .hv-tile:hover img{transform:scale(1.06)} .hv-tile:hover .hv-tile__beam,.hv-tile:focus-visible .hv-tile__beam{transform:none}

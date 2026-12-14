@@ -30,7 +30,7 @@
     <aside class="hv-bill" id="hv-bill" aria-live="polite">
         <p class="hv-bill__count" aria-hidden="true"><span id="hv-countNow">01</span><small id="hv-countSub">of {{ count($lineup) }} on the line-up</small></p>
         <div class="hv-card hv-bill__card">
-            <span class="hv-tag hv-tag--solid" id="hv-billTag">{{ $hvFirst && ! $hvFirst['fotw'] ? 'Community pick' : 'Flovatar of the Week' }}</span>
+            <span class="hv-tag hv-tag--solid" id="hv-billTag">{{ $hvFirst['tag'] ?? 'Flovatar of the Week' }}</span>
             <p class="hv-bill__name"><a id="hv-billName" href="{{ $hvFirst ? '/flovatars/'.$hvFirst['id'] : '#' }}">{{ $hvFirst['name'] ?? '' }}</a></p>
             <p class="hv-bill__meta"><b id="hv-billId">{{ $hvFirst ? '#'.$hvFirst['id'] : '' }}</b><span>Owner <b id="hv-billOwner">{{ $hvFirst['owner'] ?? '' }}</b></span></p>
             <div class="hv-bill__ctl">

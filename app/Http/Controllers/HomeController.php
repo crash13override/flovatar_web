@@ -51,7 +51,7 @@ class HomeController extends Controller
      */
     private function v2()
     {
-        $picks = Cache::remember(\App\Support\Chain::cacheKey('home-v2-picks-v1'), now()->addMinutes(10), fn () => self::v2Picks());
+        $picks = Cache::remember(\App\Support\Chain::cacheKey('home-v2-picks-v2'), now()->addMinutes(10), fn () => self::v2Picks());
         $lineup = self::v2Lineup($picks);
 
         return view('home-v2')->with(['picks' => $picks, 'lineup' => $lineup]);
@@ -62,14 +62,20 @@ class HomeController extends Controller
      * picks), then the extra community picks. Ids that don't exist here are skipped; when the list comes up short
      * (testnet only has ids 1-10) it is filled with existing Flovatars, lowest id first. Public data only.
      *
-     * @return array<int, array{id:int, name:string, named:bool, owner:string, fotw:bool, svg:string, thumb:string}>
+     * @return array<int, array{id:int, name:string, named:bool, owner:string, fotw:bool, legend:?string, tag:string, svg:string, thumb:string}>
      */
     public static function v2Picks(): array
     {
-        $fotw = array_map('intval', (array) config('site_v2.fotw', []));
-        $community = array_values(array_diff(array_map('intval', (array) config('site_v2.community', [])), $fotw));
+        $legends = [];
+        foreach ((array) config('site_v2.legends', []) as $id => $name) {
+            if ((int) $id > 0 && trim((string) $name) !== '') {
+                $legends[(int) $id] = trim((string) $name);
+            }
+        }
+        $fotw = array_values(array_diff(array_map('intval', (array) config('site_v2.fotw', [])), array_keys($legends)));
+        $community = array_values(array_diff(array_map('intval', (array) config('site_v2.community', [])), $fotw, array_keys($legends)));
         $max = max(1, (int) config('site_v2.wall', 24));
-        $want = array_slice(array_merge($fotw, $community), 0, $max);
+        $want = array_slice(array_merge(array_keys($legends), $fotw, $community), 0, $max);
         $cols = ['id', 'flow_id', 'name', 'flow_address'];
 
         $found = $want ? Flovatar::whereIn('flow_id', $want)->get($cols)->keyBy('flow_id') : collect();
@@ -96,12 +102,16 @@ class HomeController extends Controller
             $name = trim((string) $row->name);
             $named = $name !== '' && ! preg_match('/^flovatar\s*#?\s*\d+$/i', $name);
             $address = strtolower((string) $row->flow_address);
+            $legend = $legends[$id] ?? null;
+            $isFotw = in_array($id, $fotw, true);
             $picks[] = [
                 'id' => $id,
                 'name' => $named ? $name : 'Flovatar #'.$id,
                 'named' => $named,
-                'owner' => $address !== '' ? substr($address, 0, 6).'…' : '',
-                'fotw' => in_array($id, $fotw, true),
+                'owner' => $legend !== null ? '@'.$legend : ($address !== '' ? substr($address, 0, 6).'…' : ''),
+                'fotw' => $isFotw,
+                'legend' => $legend,
+                'tag' => $legend !== null ? 'Discord legend' : ($isFotw ? 'Flovatar of the Week' : 'Community pick'),
                 // layered SVG for the stage (same origin, also through the headless Worker: /api/* is proxied)
                 'svg' => '/api/image/nobg/'.$id,
                 // static bitmap for the rail / wall when a render exists (R2), else the SVG
@@ -112,11 +122,17 @@ class HomeController extends Controller
         return $picks;
     }
 
-    /** Indexes (into the picks) of the line-up rail: the Flovatars of the Week, or the first picks when there are none. */
+    /**
+     * Indexes (into the picks) of the line-up rail: the Discord legends, then the Flovatars of the Week, or the first
+     * picks when there are none.
+     */
     public static function v2Lineup(array $picks): array
     {
-        $size = max(1, (int) config('site_v2.lineup', 12));
-        $idx = array_keys(array_filter($picks, fn ($p) => $p['fotw']));
+        $size = max(1, (int) config('site_v2.lineup', 22));
+        $idx = array_merge(
+            array_keys(array_filter($picks, fn ($p) => ! empty($p['legend']))),
+            array_keys(array_filter($picks, fn ($p) => $p['fotw'] && empty($p['legend'])))
+        );
         if (! $idx) {
             $idx = array_keys($picks);
         }

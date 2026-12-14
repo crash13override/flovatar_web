@@ -38,6 +38,7 @@ class SiteV2HomeTest extends TestCase
                 'islands' => null, 'fub' => null, 'rewind' => null, 'site_v2' => null],
             'site_v2.fotw' => [3980, 629, 4927],
             'site_v2.community' => [1100, 629, 91],
+            'site_v2.legends' => [],
         ]);
         DB::purge();
         $this->withoutMiddleware(ThrottleRequestsPerRoute::class);
@@ -126,7 +127,7 @@ class SiteV2HomeTest extends TestCase
         $this->assertSame([0, 1, 2], $data['rail'], 'the line-up = the Flovatars of the Week');
 
         $first = $data['items'][0];
-        $this->assertSame(['id', 'name', 'named', 'owner', 'fotw', 'svg', 'thumb'], array_keys($first), 'public fields only');
+        $this->assertSame(['id', 'name', 'named', 'owner', 'fotw', 'legend', 'tag', 'svg', 'thumb'], array_keys($first), 'public fields only');
         $this->assertSame('Penny <b>Tar</b>', $first['name']);
         $this->assertSame('0x5f66…', $first['owner'], 'short owner address');
         $this->assertSame('/api/image/nobg/3980', $first['svg']);
@@ -190,6 +191,37 @@ class SiteV2HomeTest extends TestCase
         $this->assertStringContainsString('id="hv-billTag">Community pick<', $block);
         $this->assertStringContainsString('--hv-slots: 11', $block);
         $this->assertStringNotContainsString('hv-tile__star', $block);
+    }
+
+    public function test_discord_legends_lead_the_line_up_and_the_wall_with_their_discord_name(): void
+    {
+        // Luca, 14 Dec 2026: the most present Discord members while he was away, first on the stage and on the wall
+        $this->flovatars([[3980, 'Lumen', '0x1111111111111111'], [629, null, '0x2222222222222222'], [4927, null, '0x3333333333333333'],
+            [1100, null, '0x4444444444444444'], [91, null, '0x5555555555555555'], [481, 'Cavs', '0xd2fce0c215c73c39'], [5629, null, '0x55334d046a09f2c1']]);
+        config(['site_v2.legends' => [481 => 'CAVSTHEBLOCKFAN2016', 5629 => 'throop', 777 => 'missing'], 'site_v2.fotw' => [3980, 629, 4927, 481]]);
+        $this->v2();
+
+        $picks = HomeController::v2Picks();
+        $this->assertSame([481, 5629, 3980, 629, 4927, 1100, 91], array_slice(array_column($picks, 'id'), 0, 7), 'legends first (missing id skipped), then FOTW, then community');
+        $this->assertSame(['@CAVSTHEBLOCKFAN2016', 'Discord legend', false], [$picks[0]['owner'], $picks[0]['tag'], $picks[0]['fotw']], 'a legend is not also claimed as FOTW');
+        $this->assertSame(['0x1111…', 'Flovatar of the Week', null], [$picks[2]['owner'], $picks[2]['tag'], $picks[2]['legend']]);
+        $this->assertSame([0, 1, 2, 3, 4], HomeController::v2Lineup($picks), 'line-up = legends, then the Flovatars of the Week');
+
+        $block = $this->block($this->get('/')->assertOk()->getContent());
+        $this->assertStringContainsString('id="hv-billTag">Discord legend<', $block);
+        $this->assertStringContainsString('<b id="hv-billOwner">@CAVSTHEBLOCKFAN2016</b>', $block);
+        $this->assertSame(2, substr_count($block, 'class="hv-tile__legend"'));
+    }
+
+    public function test_legends_env_format(): void
+    {
+        putenv('SITE_V2_LEGENDS=481:CAVSTHEBLOCKFAN2016, 5629:throop,bad,0:x,12:');
+        try {
+            $cfg = require base_path('config/site_v2.php');
+        } finally {
+            putenv('SITE_V2_LEGENDS');
+        }
+        $this->assertSame([481 => 'CAVSTHEBLOCKFAN2016', 5629 => 'throop'], $cfg['legends']);
     }
 
     public function test_an_empty_database_still_renders(): void
