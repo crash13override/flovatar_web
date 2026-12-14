@@ -60,8 +60,9 @@ return [
     // Where "Submit yours for Flovatar of the Week" goes (the community picks happen on Discord).
     'fotw_submit_url' => env('SITE_V2_FOTW_SUBMIT_URL', env('DISCORD_URL', 'https://discord.gg/JTCRXpCyx5')),
 
-    // "A Dust Odyssey" block: where "Watch on YouTube" goes.
-    'series_url' => env('SITE_V2_SERIES_URL', 'https://www.youtube.com/@flovatar_live'),
+    // "A Dust Odyssey" block: the official trailer on YouTube (Luca, 14 Dec 2026) + its poster (YouTube thumbnail, local copy).
+    'series_url' => env('SITE_V2_SERIES_URL', 'https://youtu.be/t6_TK5gPuJU'),
+    'series_poster' => env('SITE_V2_SERIES_POSTER', '/images/ado/trailer-poster.jpg'),
 
     // "A Dust Odyssey" block: the release line under the title, small kicker + big headline. Date-free by default so the
     // home never shows a stale premiere date; set per beat without a deploy (.env + config:cache + shells), e.g.

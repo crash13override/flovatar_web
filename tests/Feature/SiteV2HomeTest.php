@@ -153,6 +153,10 @@ class SiteV2HomeTest extends TestCase
         $this->assertStringNotContainsString('16 Dec', file_get_contents(resource_path('views/partials/v2/home-series.blade.php')), 'no hard-coded premiere date');
         $html = $this->get('/')->assertOk()->getContent();
         $this->assertStringContainsString('<p class="hv-series__date"><small>A Dust Odyssey</small>Season 1</p>', $html);
+        // the frame = the official trailer (Luca, 14 Dec 2026)
+        $this->assertStringContainsString('href="https://youtu.be/t6_TK5gPuJU"', $html);
+        $this->assertStringContainsString('src="/images/ado/trailer-poster.jpg"', $html);
+        $this->assertStringContainsString('<b>Trailer</b>', $html);
         $this->assertDoesNotMatchRegularExpression('#hv-series__date.{0,80}(premiere|\d{1,2} Dec)#i', $html);
 
         config(['site_v2.series_kicker' => 'Episode 1 · Part 1', 'site_v2.series_headline' => 'Out <now>']);
