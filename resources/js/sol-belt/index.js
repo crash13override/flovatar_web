@@ -40,6 +40,8 @@ const mq = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
 let beltScene = null;
 let beltItems = [];
 let beltTex = null;
+let realItems = [];      // the chain's islands (the demo toggle adds/removes placeholders on top of these)
+let demoCell = {per: 336, prefix: 'K313/'};
 let prefix = BOOT.prefix || 'K313/';
 
 export function solBelt() {
@@ -66,6 +68,7 @@ export function solBelt() {
         detail: null,
         detailStatus: 'idle',
         demo: 0,
+        demoAllowed: !!BOOT.demo,
         fps: null,
         showFps: false,
         hint: true,
@@ -103,6 +106,8 @@ export function solBelt() {
                 const m = await getJson(BOOT.manifest || '/islands/api/belt');
                 prefix = m.prefix || prefix;
                 let items = islandsFromManifest(m);
+                realItems = items;
+                demoCell = {per: m.cell.per, prefix: m.prefix};
                 beltTex = {grid: m.cell, atlases: m.atlases || {}, art: m.art, sprite: m.sprite};
                 if (this.demo > 0) { items = items.concat(demoIslands(items, this.demo, m.cell.per, m.prefix)); }
                 this.setItems(items);
@@ -294,6 +299,26 @@ export function solBelt() {
                 if (el) { el.scrollIntoView({behavior: this.reduced ? 'auto' : 'smooth', block: 'center'}); el.focus({preventScroll: true}); }
             });
         },
+        // Top-right "Demo 2k" button (not on mainnet): the same placeholder belt as ?demo, switched in place; the URL
+        // follows (?demo=N / none) so a reload or a shared link shows the same belt.
+        toggleDemo() {
+            if (!this.demoAllowed || !this.ready) { return; }
+            this.closeModal();
+            this.resetView();
+            this.demo = this.demo > 0 ? 0 : (BOOT.demoDefault || 2000);
+            const extra = this.demo > 0 ? demoIslands(realItems, this.demo, demoCell.per, demoCell.prefix) : [];
+            this.setItems(realItems.concat(extra));
+            try {
+                const u = new URL(window.location.href);
+                if (this.demo > 0) { u.searchParams.set('demo', String(this.demo)); } else { u.searchParams.delete('demo'); }
+                window.history.replaceState(window.history.state, '', u.toString());
+            } catch (e) { /* URL sync is a convenience only */ }
+        },
+        demoLabel() {
+            const n = BOOT.demoDefault || 2000;
+            return 'Demo ' + (n >= 1000 && n % 1000 === 0 ? (n / 1000) + 'k' : n);
+        },
+
         resetView() {
             if (beltScene) { beltScene.focus(null); }
             this.following = false;

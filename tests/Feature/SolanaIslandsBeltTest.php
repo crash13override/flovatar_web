@@ -142,6 +142,7 @@ class SolanaIslandsBeltTest extends TestCase
         $this->assertStringContainsString('"center":"Nova City"', $html);
         $this->assertStringContainsString('Signal obscured. Storm interference is too strong to see below the clouds.', $html);
         $this->assertStringContainsString('"demo":true', $html, '?demo=N allowed off mainnet');
+        $this->assertStringContainsString('<button type="button" class="belt-demo-btn" data-belt="demo-toggle"', $html, 'top-right demo switch off mainnet');
         // Terraform CTA goes to the builder's new home (/islands/terraform redirects there)
         $this->assertStringContainsString('<a href="/builder/asteroid" class="btn btn-pink" data-test="cta-terraform">', $html);
         // server-rendered list (no WebGL / reduced motion / no JS / crawlers): real devnet island, linked to its page
@@ -155,6 +156,15 @@ class SolanaIslandsBeltTest extends TestCase
         $this->assertStringNotContainsString('secret', $html);
         $this->assertStringNotContainsString('fcl.authenticate()', $html);
         $this->assertStringNotContainsString('window.ISLANDS = ', $html, 'the Flow islands bundle stays off');
+    }
+
+    public function test_no_demo_switch_on_mainnet(): void
+    {
+        config(['solana_islands.cluster' => 'mainnet-beta']);
+        $this->loadRoutes();
+        $html = $this->get(self::URL.'/islands')->assertOk()->getContent();
+        $this->assertStringContainsString('"demo":false', $html);
+        $this->assertStringNotContainsString('belt-demo-btn', $html);
     }
 
     public function test_demo_pages_and_other_islands_hosts_keep_the_islands_page(): void

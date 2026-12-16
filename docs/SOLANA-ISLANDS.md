@@ -111,7 +111,8 @@ Flow `/islands`, fed by this program, inside the site's v2 layout (nav, wallet, 
   the Flow belt's classes): server-rendered, paginated island list (60 per page, links to `/islands/{serial}`, art
   `/islands/{serial}/scene.svg`) that the 3D belt covers once it starts. List view = no WebGL, `prefers-reduced-motion`
   (the 3D view stays one click away, in its calm mode), `?view=list`, no JS. `?demo=N` (off on mainnet) adds placeholder
-  islands, `?fps=1` the stats line, `?focus=N` flies to an island; `window.__belt` = the scene (QA). The central rock
+  islands; the top-right "Demo 2k" button (`toggleDemo`, not rendered on mainnet) switches the same 2,000-island
+  demo on/off in place and keeps `?demo=` in the URL in sync; `?fps=1` the stats line, `?focus=N` flies to an island; `window.__belt` = the scene (QA). The central rock
   stays under storm clouds: hovering it says "Nova City · Signal obscured" (`islands.belt.center_name`). Click an island
   → details (`/islands/api/islands/{serial}`, residents' art via `/islands/api/art/{asset}`) → "Visit the island".
   "My islands" + TerraKit counts follow the site wallet (`window.FlovatarWallet`, `sol-wallet-change`). The Terraform CTA

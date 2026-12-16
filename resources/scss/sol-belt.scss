@@ -7,3 +7,20 @@
 @import 'base/mixins';
 @import 'vendors/include-media';
 @import 'layouts/islands';
+
+// Top-right demo switch (Solana host only; the view hides it on mainnet). Sits in the belt's top-right corner, level
+// with the panel; on phones just under the collapsed panel's right edge (the open panel covers it: z-index 2 < 3).
+.belt-demo-btn { display: none; }
+.isl-belt.is-belt, html.belt-3d .isl-belt:not(.is-list) {
+  .belt-demo-btn { display: inline-flex; align-items: center; position: absolute; z-index: 3; top: 104px; right: 22px; min-height: 34px; padding: 4px 12px;
+    border: 2px solid rgba(255, 255, 255, .4); border-radius: 0; background: rgba(24, 8, 48, .74); color: #fff;
+    font: 700 16px/1 $korolev-compressed; letter-spacing: .05em; text-transform: uppercase; cursor: pointer;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    &:hover { border-color: $isl-yellow; color: $isl-yellow; }
+    &:focus-visible { outline: 3px solid $isl-yellow; outline-offset: 2px; }
+    &.active { background: $isl-peri; border-color: $isl-peri; color: $isl-ink; }
+    &[x-cloak] { display: none; } }
+  @include media('<tablet') {
+    .belt-demo-btn { z-index: 2; top: 186px; right: 10px; }
+  }
+}
