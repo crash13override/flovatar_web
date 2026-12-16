@@ -252,7 +252,7 @@
 @endif
                                         </div>
                                     </template>
-                                    <template x-if="packs.length">
+                                    <template x-if="packs.length && !canPay">
                                         <div class="isb-group" data-islands="packs">
                                             <h3>Unopened TerraKit packs <small>each holds an Asteroid TerraKit, a FUB TerraKit and a Flobot Kit</small></h3>
                                             <ul class="isb-cards">

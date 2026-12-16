@@ -191,6 +191,10 @@ test('v3 mint: the review dialog picks WHICH TerraKit to burn (1 of the island r
     assert.equal(c.islandId, 42);
     assert.equal(c.txId, 'SIG1');
     assert.equal(c.designation(c.islandId), 'K313/0042');
+    // the burned TerraKits leave the inventory at once, also when the next chain read is still the old one
+    assert.deepEqual(c.inv.deeds.map((d) => d.id), [11, 12, 21]);
+    await tick();
+    assert.deepEqual(c.inv.deeds.map((d) => d.id), [11, 12, 21]);
 });
 
 test('v3 mint without a matching TerraKit: the dialog says what is needed and offers the rarities the wallet can pay', async () => {

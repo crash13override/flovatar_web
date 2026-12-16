@@ -147,7 +147,11 @@ export function islandsBuilder(chain) {
         this.status = 'loading';
         this.error = '';
         try {
-            this.inv = await chain.readInventory(this.user.addr);
+            const inv = await chain.readInventory(this.user.addr);
+            // TerraKits burned by this page stay out even when the chain read right after the burn is still the old one
+            const burned = this._burned || new Set();
+            inv.deeds = (inv.deeds || []).filter((d) => !burned.has(d.id));
+            this.inv = inv;
             this.packs = chain.packIds(this.inv);
             this.selected = this.selected.filter((id) => this.inv.deeds.some((d) => d.id === id));
             this.status = 'ready';
@@ -654,6 +658,8 @@ export function islandsBuilder(chain) {
                 onTx: (id) => { this.txId = id; }, onStatus: (s) => { this.txStatus = s; }});
             this.txStatus = '';
             this.step = 'done';
+            this._burned = new Set([...(this._burned || []), ...this.selected]);
+            if (this.inv) { this.inv = {...this.inv, deeds: this.inv.deeds.filter((d) => !this._burned.has(d.id))}; }
             this.selected = [];
             this.loadInventory();
         } catch (e) {
