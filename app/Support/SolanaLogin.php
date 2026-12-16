@@ -207,7 +207,8 @@ class SolanaLogin
         }
         // devnet rehearsal: the items are copies of Flow MAINNET ones, so no "TESTNET" wording (App\Support\PortalMode)
         if (PortalMode::rehearsal()) {
-            return 'REHEARSAL - Solana '.self::chainId().' copies of Flow mainnet items, nothing here is real';
+            // Luca 16 Dec (N4 / TRANSMISSION 05 tail): call it what it is, a devnet simulation, and say when the real one starts
+            return 'DEVNET SIMULATION - Solana '.self::chainId().' copies of Flow mainnet items, nothing here is real yet. The real journey starts in January';
         }
 
         return 'TESTNET - Solana '.self::chainId().', nothing here is real';

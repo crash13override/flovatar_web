@@ -121,8 +121,8 @@
 @if($rehearsal)
     {{-- devnet rehearsal: say it before anything else (App\Support\PortalMode, docs/PORTAL.md § Rehearsal) --}}
     <div class="pt-rehearsal" role="note" data-portal-rehearsal="banner">
-        <strong class="pt-rehearsal__title">Rehearsal</strong>
-        <span class="pt-rehearsal__text">Nothing leaves your Flow wallet: you only sign to prove the items are yours, and you receive a copy on Solana devnet (the test network). The copies are not the real migration and are worth nothing.</span>
+        <strong class="pt-rehearsal__title">Devnet simulation · Rehearsal</strong>
+        <span class="pt-rehearsal__text">Nothing leaves your Flow wallet: you only sign to prove the items are yours, and you receive a copy on Solana devnet (the test network). The copies are not the real migration and are worth nothing. The real journey starts in January.</span>
     </div>
 @endif
 
