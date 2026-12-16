@@ -1,7 +1,8 @@
-{{-- Builder v2 markup, shared by the Flow host's /islands/build (islands/build.blade.php, Alpine islandsBuilder) and the
+{{-- Builder markup, shared by the Flow host's /islands/build (islands/build.blade.php, Alpine islandsBuilder) and the
      Solana host's /builder/asteroid (sol-islands/builder.blade.php: $isbSol = true, Alpine solAsteroidBuilder); the
-     component is resources/js/islands/builder.mjs + a chain adapter. Chain-specific lines are column-0 @if blocks, so the
-     Flow output stays byte-identical. --}}@php($isbSol = $isbSol ?? false)
+     component is resources/js/islands/builder.mjs + a chain adapter. v3 (Luca 16 Dec 2026): the sidebar lists only the
+     layers, each coloured by the rarity of its part; the island rarity follows from the parts; the TerraKit is picked in
+     the review dialog. Chain-specific lines are column-0 @if blocks. --}}@php($isbSol = $isbSol ?? false)
 <section class="isb" x-data="{{ $isbSol ? 'solAsteroidBuilder' : 'islandsBuilder' }}" data-islands="builder" @keydown.escape.window="onEscape()">
     <header class="isb-head">
         <div class="isb-title">
@@ -9,8 +10,8 @@
             <h1>Terraform your island</h1>
         </div>
         <ol class="isb-steps" aria-label="Steps">
-            <li :class="stepState.deeds"><button type="button" @click="setTab('deeds')"><span class="n">1</span> TerraKits</button></li>
-            <li :class="stepState.design"><button type="button" @click="setTab('base')"><span class="n">2</span> Design</button></li>
+            <li :class="stepState.design"><button type="button" @click="closeReview(); setTab(tabs.length ? tabs[0].key : 'base')"><span class="n">1</span> Design</button></li>
+            <li :class="stepState.kit"><button type="button" @click="ctaClick()"><span class="n">2</span> TerraKit</button></li>
             <li :class="stepState.terraform"><button type="button" @click="ctaClick()"><span class="n">3</span> Terraform</button></li>
         </ol>
     </header>
@@ -18,20 +19,21 @@
     <div class="isb-panel isb-fail" x-show="cfgError" x-cloak><p>The island service is not reachable right now. Try again in a minute.</p></div>
 
     <div class="isb-wrap" x-show="cfg" x-cloak :class="'isb-r-' + rarity">
-        {{-- ============ categories (desktop: vertical column; mobile: horizontal bar under the parts) ============ --}}
-        <nav class="isb-cats" aria-label="Builder parts">
+        {{-- ============ layers (desktop: vertical column; mobile: horizontal bar under the parts). Each item has the
+             colour of its part's rarity, like the Flovatar / Flobot / Likee builders (shared parts + Tint: neutral) ============ --}}
+        <nav class="isb-cats" aria-label="Island layers">
             <ul role="tablist" aria-orientation="vertical">
                 <template x-for="t in tabs" :key="t.key">
                     <li>
-                        <button type="button" role="tab" class="isb-cat" :class="{active: tab === t.key, 'is-deeds': t.key === 'deeds'}" :aria-selected="tab === t.key"
-                                @click="setTab(t.key)" :data-tab="t.key">
+                        <button type="button" role="tab" class="isb-cat" :class="[catClass(t.key), tab === t.key ? 'active' : '']" :aria-selected="tab === t.key"
+                                @click="setTab(t.key)" :data-tab="t.key" :data-rarity="partRarity(t.key)" :title="catTitle(t.key)">
                             <span class="isb-cat-label" x-text="t.label"></span>
                             {{-- category icon (public/images/islands/tab-*.svg): greys when idle, brand colours on the active tab --}}
                             <span class="isb-cat-art" :class="{'is-empty': tabEmpty(t.key)}">
                                 <img class="isb-cat-icon" :src="tabIcon(t.key, false)" alt="" width="84" height="76" decoding="async">
                                 <img class="isb-cat-icon isb-cat-icon-on" :src="tabIcon(t.key, true)" alt="" width="84" height="76" decoding="async">
                             </span>
-                            <span class="isb-cat-badge" x-show="tabBadge(t.key)" x-text="tabBadge(t.key)"></span>
+                            <span class="isb-sr" x-text="partRarity(t.key) === 'none' ? '' : (partRarity(t.key) === 'any' ? 'any rarity' : partRarity(t.key))"></span>
                             <template x-if="t.key === 'tint' && tintValue"><span class="isb-cat-dot" :style="{background: tintValue}" aria-hidden="true"></span></template>
                         </button>
                     </li>
@@ -42,26 +44,7 @@
         {{-- ============ info card + option grid ============ --}}
         <div class="isb-parts">
             <div class="isb-info" :class="{'is-layer': isLayerTab()}" data-islands="info">
-                <strong class="isb-info-cat" x-text="tab === 'deeds' ? 'TerraKits' : (tab === 'tint' ? 'Tint' : layerLabel(tab))"></strong>
-
-                {{-- deeds --}}
-                <template x-if="tab === 'deeds'">
-                    <div class="isb-info-body">
-                        <div class="isb-mode" role="radiogroup" aria-label="How many TerraKits">
-                            <button type="button" :class="mode === 'single' ? 'active' : ''" @click="setMode('single')" role="radio" :aria-checked="mode === 'single'" data-islands="mode-single">
-                                <b>1 TerraKit</b><span>Island of the same rarity</span></button>
-                            <button type="button" :class="mode === 'fuse' ? 'active' : ''" @click="setMode('fuse')" role="radio" :aria-checked="mode === 'fuse'" data-islands="mode-fuse">
-                                <b>Fuse 5</b><span>Same rarity → next tier</span></button>
-                        </div>
-                        <p class="isb-info-hint" x-text="selectionHint" aria-live="polite"></p>
-                        <div class="isb-preview-rarity" x-show="!fromDeeds">
-                            <span>Just looking? Preview</span>
-                            <template x-for="r in rarities" :key="r">
-                                <button type="button" class="isb-chip" :class="['isb-chip-' + r, previewRarity === r ? 'active' : '']" @click="setPreviewRarity(r)" x-text="r" :aria-pressed="previewRarity === r"></button>
-                            </template>
-                        </div>
-                    </div>
-                </template>
+                <strong class="isb-info-cat" x-text="tab === 'tint' ? 'Tint' : layerLabel(tab)"></strong>
 
                 {{-- a scene layer --}}
                 <template x-if="isLayerTab()">
@@ -71,7 +54,7 @@
                         </div>
                         <dl class="isb-info-data">
                             <div><dt>Part</dt><dd x-text="selectedInfo ? selectedInfo.name : 'None'"></dd></div>
-                            <div><dt>Rarity</dt><dd><span class="isb-rar" :class="'isb-rar-' + rarity" x-text="rarity"></span></dd></div>
+                            <div><dt>Rarity</dt><dd><span class="isb-rar" :class="'isb-rar-' + partRarity(tab)" x-text="partRarity(tab) === 'any' ? 'Any' : (partRarity(tab) === 'none' ? '—' : partRarity(tab))" data-islands="part-rarity"></span></dd></div>
                             <div x-show="selectedInfo"><dt>Used by</dt><dd x-text="usedBy(selectedInfo)"></dd></div>
                             <div class="isb-info-tags">
                                 <span class="isb-tag" x-show="isRequired(tab)">Required</span>
@@ -95,82 +78,15 @@
             </div>
 
             <div class="isb-grid-wrap">
+@unless($isbSol)
+                <template x-if="user && dapper()">
+                    <div class="isb-empty isb-warn" data-islands="dapper"><p><b>Dapper Wallet can't sign this transaction.</b> Redeeming TerraKits needs a wallet that signs the island transaction itself, such as Flow Wallet. You can still design an island and share the link.</p></div>
+                </template>
+@endunless
                 {{-- phones: the info card is hidden on part tabs, so the layer note sits above the part strip --}}
                 <p class="isb-info-note isb-mnote" :class="'isb-note-' + tab" x-show="isLayerTab() && layerNote(tab)" x-text="isLayerTab() ? layerNote(tab) : ''" x-cloak></p>
                 <div class="isb-grid" x-ref="grid" data-islands="grid">
-                    {{-- deeds --}}
-                    <template x-if="tab === 'deeds'">
-                        <div class="isb-deeds">
-                            <template x-if="!user">
-                                <div class="isb-empty" data-islands="connect">
-                                    <p>Connect the wallet that holds your TerraKits. You can design an island without one.</p>
-                                    <button type="button" class="isb-btn isb-btn-cta" @click="connect()"><span>Connect wallet</span></button>
-@if($isbSol)
-                                    <p class="muted">No TerraKit on Solana yet? Bring yours over through <a href="{{ $isbPortal ?? '/portal' }}">the Portal</a>.</p>
-@else
-@endif
-                                </div>
-                            </template>
-@unless($isbSol)
-                            <template x-if="user && dapper()">
-                                <div class="isb-empty isb-warn" data-islands="dapper"><p><b>Dapper Wallet can't sign this transaction.</b> Redeeming TerraKits needs a wallet that signs the island transaction itself, such as Flow Wallet.</p></div>
-                            </template>
-@endunless
-@if($isbSol)
-                            <template x-if="user && status === 'loading'"><p class="isb-empty">Reading your account on Solana…</p></template>
-@else
-                            <template x-if="user && status === 'loading'"><p class="isb-empty">Reading your wallet on the Flow blockchain…</p></template>
-@endif
-                            <template x-if="user && status === 'error'">
-                                <div class="isb-empty isb-warn"><p x-text="error"></p><button type="button" class="isb-btn" @click="loadInventory()"><span>Try again</span></button></div>
-                            </template>
-                            <template x-if="user && status === 'ready'">
-                                <div>
-                                    <p class="isb-wallet">Wallet <span class="mono" x-text="short(user.addr)"></span> · <span x-text="deedCount + ' Asteroid TerraKit' + (deedCount === 1 ? '' : 's')"></span>
-                                        <button type="button" class="isb-link" @click="loadInventory()">refresh</button></p>
-                                    <template x-if="packs.length">
-                                        <div class="isb-group" data-islands="packs">
-                                            <h3>Unopened TerraKit packs <small>each holds an Asteroid TerraKit, a FUB TerraKit and a Flobot Kit</small></h3>
-                                            <ul class="isb-cards">
-                                                <template x-for="p in packs" :key="p">
-                                                    <li><div class="isb-card isb-pack">
-                                                        <span class="isb-pack-art" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#isb-i-pack"></use></svg></span>
-                                                        <span class="isb-card-name" x-text="'Pack #' + p"></span>
-                                                        <button type="button" class="isb-btn isb-btn-sm" :disabled="openingPack !== null" @click="openPack(p)" :data-pack="p">
-                                                            <span x-text="openingPack === p ? 'Opening…' : 'Open'"></span></button>
-                                                    </div></li>
-                                                </template>
-                                            </ul>
-                                        </div>
-                                    </template>
-                                    <p class="isb-notice" x-show="packMessage" x-text="packMessage" aria-live="polite"></p>
-                                    <template x-if="!hasDeeds">
-                                        <div class="isb-empty"><p>No Asteroid TerraKits in this wallet<span x-show="packs.length"> yet: open a pack above</span>. You can still design an island and share the link.</p></div>
-                                    </template>
-                                    <template x-for="r in rarities" :key="r">
-                                        <div class="isb-group" x-show="deedsOf(r).length">
-                                            <h3><span class="isb-rar" :class="'isb-rar-' + r" x-text="r"></span>
-                                                <span x-text="deedsOf(r).length + ' TerraKit' + (deedsOf(r).length === 1 ? '' : 's')"></span>
-                                                <button type="button" class="isb-link" x-show="canFuse(r)" @click="pickFive(r)" x-text="'fuse 5 → ' + (r === 'common' ? 'epic' : 'legendary')"></button></h3>
-                                            <ul class="isb-cards">
-                                                <template x-for="d in deedsOf(r)" :key="d.id">
-                                                    <li><button type="button" class="isb-card isb-deed" :class="{selected: isSelected(d.id), disabled: deedDisabled(d)}"
-                                                                :disabled="deedDisabled(d)" @click="toggleDeed(d)" :data-deed="d.id" :aria-pressed="isSelected(d.id)"
-                                                                :title="deedDisabled(d) ? 'Legendary TerraKits can\'t be fused' : ''">
-                                                        <span class="isb-card-art"><img loading="lazy" :src="deedImage(d)" alt=""></span>
-                                                        <span class="isb-card-name" x-text="'TerraKit #' + d.id"></span>
-                                                        <span class="isb-check" x-show="isSelected(d.id)" x-text="mode === 'fuse' ? pickIndex(d.id) : '✓'"></span>
-                                                    </button></li>
-                                                </template>
-                                            </ul>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-
-                    {{-- scene layer options --}}
+                    {{-- scene layer options: every rarity (a part of another rarity moves the island to it) --}}
                     <template x-if="isLayerTab()">
                         <ul class="isb-cards isb-options" :data-layer="tab">
                             <template x-if="!isRequired(tab)">
@@ -181,7 +97,8 @@
                                 </button></li>
                             </template>
                             <template x-for="t in optionsFor(tab)" :key="t.id">
-                                <li><button type="button" class="isb-card" :class="{selected: layers[tab] === t.id}" @click="pick(tab, t.id)" :data-template="t.id" :aria-pressed="layers[tab] === t.id" :title="t.description || t.name">
+                                <li><button type="button" class="isb-card" :class="[{selected: layers[tab] === t.id}, rarityTag(t) ? 'isb-card-r-' + rarityTag(t) : '']" @click="pick(tab, t.id)" :data-template="t.id" :data-rarity="t.rarity" :aria-pressed="layers[tab] === t.id"
+                                            :title="(t.description || t.name) + (changesRarity(tab, t) ? ' \u2014 makes your island ' + t.rarity : '')">
                                     <span class="isb-card-art"><img :src="thumb(tab, t.id)" alt="" x-show="thumb(tab, t.id)"></span>
                                     <span class="isb-card-name" x-text="t.name"></span>
                                     <span class="isb-card-rar" :class="'isb-rar-' + rarityTag(t)" x-show="rarityTag(t)" x-text="rarityTag(t)"></span>
@@ -190,7 +107,7 @@
                                     @if(! $isbSol && config('islands.show_size_meter'))<span class="isb-size" x-text="kb(t.svgLength + t.svgFrontLength)"></span>@endif
                                 </button></li>
                             </template>
-                            <li x-show="!optionsFor(tab).length" class="isb-empty"><p>No <span x-text="rarity"></span> art for this part yet.</p></li>
+                            <li x-show="!optionsFor(tab).length" class="isb-empty"><p>No art for this part yet.</p></li>
                         </ul>
                     </template>
 
@@ -217,15 +134,16 @@
             <div class="isb-stage" :class="{busy: previewBusy, 'no-sky': !layers.sky}">
                 <img class="isb-stage-bg" :src="preview" alt="" aria-hidden="true" x-show="preview">
                 <img :src="preview" alt="Island preview" x-show="preview" data-islands="preview">
-                <p class="isb-toast" x-show="notice" x-transition.opacity x-text="notice" aria-live="polite"></p>
+                <p class="isb-toast" x-show="notice" x-transition.opacity x-text="notice" aria-live="polite" data-islands="notice"></p>
+                {{-- the island's rarity = the rarity of its parts --}}
                 <div class="isb-rarity-badge" :class="'isb-rar-' + rarity" data-islands="rarity-badge">
-                    <span class="t" x-text="fromDeeds ? 'Island rarity' : 'Preview'"></span>
+                    <span class="t">Island rarity</span>
                     <span class="r" x-text="rarity"></span>
                 </div>
-                <div class="isb-burn" :class="{ready: deedsReady, empty: !fromDeeds}" data-islands="burn-badge" aria-hidden="true">
+                <div class="isb-burn" :class="{ready: burnReady}" data-islands="burn-badge" aria-hidden="true">
                     <div class="isb-burn-core">
                         <svg viewBox="0 0 48 48"><use href="#isb-i-flame"></use></svg>
-                        <b x-text="fromDeeds ? '×' + selected.length : '?'"></b>
+                        <b>×1</b>
                     </div>
                     <svg class="isb-burn-text" viewBox="0 0 100 100">
                         <defs><path id="isb-circle" d="M 50,50 m -38,0 a 38,38 0 1,1 76,0 a 38,38 0 1,1 -76,0"/></defs>
@@ -251,7 +169,7 @@
         </div>
     </div>
 
-    {{-- ============ review + sign dialog ============ --}}
+    {{-- ============ review + pick the TerraKit + sign (dialog) ============ --}}
     <div class="isb-modal" x-show="review" x-cloak @click.self="closeReview()" data-islands="review">
         <div class="isb-modal-card" role="dialog" aria-modal="true" aria-labelledby="isb-review-title" x-ref="reviewCard" @keydown.tab="trapFocus($event)">
             <button type="button" class="isb-modal-close" @click="closeReview()" x-ref="reviewClose" aria-label="Close" :disabled="step === 'signing'">×</button>
@@ -259,13 +177,12 @@
                 <div class="isb-modal-grid">
                     <div class="isb-modal-art" :class="'isb-r-' + snap.rarity"><img :src="snap.url" alt="Your island"></div>
 
-                    {{-- review / signing --}}
+                    {{-- review / pick the TerraKit / signing --}}
                     <div class="isb-modal-body" x-show="step !== 'done'">
                         <h2 id="isb-review-title">Terraform this island?</h2>
                         <dl class="isb-summary">
-                            <div><dt>Island</dt><dd><span class="isb-rar" :class="'isb-rar-' + snap.rarity" x-text="snap.rarity"></span>
-                                <span x-text="snap.fused ? 'fused from 5 ' + snap.deedRarity + ' TerraKits' : 'from 1 ' + snap.deedRarity + ' TerraKit'"></span></dd></div>
-                            <template x-for="p in snap.parts" :key="p.layer"><div :data-part="p.key"><dt x-text="p.layer"></dt><dd><span x-text="p.name"></span>
+                            <div><dt>Island</dt><dd><span class="isb-rar" :class="'isb-rar-' + snap.rarity" x-text="snap.rarity" data-islands="review-rarity"></span></dd></div>
+                            <template x-for="p in snap.parts" :key="p.layer"><div :data-part="p.key"><dt x-text="p.layer"></dt><dd><span class="isb-dot" :class="'isb-dot-' + p.rarity" aria-hidden="true"></span><span x-text="p.name"></span>
                                 <span class="isb-part-note" :class="p.note === 'permanent' ? 'perm' : 'free'" x-show="p.note" x-text="p.note"></span></dd></div></template>
                             <div x-show="snap.tint"><dt>Tint</dt><dd><span class="isb-swatch" :style="'background:' + snap.tint"></span> <span x-text="snap.tint && snap.tint.toUpperCase()"></span></dd></div>
 @if($isbSol)
@@ -274,21 +191,98 @@
                             <div><dt>Cost</dt><dd>Free (network fee only)</dd></div>
 @endif
                         </dl>
-                        <div class="isb-burnbox" data-islands="burn-warning">
-                            <p class="isb-burnbox-title"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#isb-i-flame"></use></svg>
-                                <span x-text="snap.deeds.length === 1 ? 'This TerraKit will be BURNED' : 'These ' + snap.deeds.length + ' TerraKits will be BURNED'"></span></p>
-                            <ul class="isb-burn-deeds">
+
+                        {{-- the TerraKit to burn (like the Flobot kit): 1 of the island's rarity, or 5 of the tier below to fuse --}}
+                        <div class="isb-pay" data-islands="pay">
+                            <h3>TerraKit to burn</h3>
 @if($isbSol)
-                                <template x-for="d in snap.deeds" :key="d.id"><li><img :src="deedImage(d)" alt=""><span x-text="'#' + d.id"></span></li></template>
+                            <p class="isb-pay-hint" x-show="status === 'loading'">Reading your account on Solana…</p>
 @else
-                                <template x-for="d in snap.deeds" :key="d.id"><li><img :src="'/api/image/template/' + d.templateId" alt=""><span x-text="'#' + d.id"></span></li></template>
+                            <p class="isb-pay-hint" x-show="status === 'loading'">Reading your wallet on the Flow blockchain…</p>
 @endif
-                            </ul>
-                            <p><span x-text="snap.deeds.length === 1 ? 'It is' : 'They are'"></span> destroyed for good when the island is created. This can't be undone. <span x-show="snap.mutable && snap.mutable.length">You can change the <span x-text="snap.mutableText"></span> later; the other parts are permanent.</span><span x-show="!snap.mutable || !snap.mutable.length">The island's scene can't be changed later.</span></p>
-                            <label><input type="checkbox" x-model="understood" data-islands="understood" :disabled="step === 'signing'">
-                                <span>I understand: burn <span x-text="snap.deeds.length"></span> TerraKit<span x-show="snap.deeds.length > 1">s</span> and create this island.</span></label>
+                            <template x-if="status === 'error'">
+                                <div class="isb-empty isb-warn"><p x-text="error"></p><button type="button" class="isb-btn" @click="loadInventory()"><span>Try again</span></button></div>
+                            </template>
+                            <template x-if="status === 'ready'">
+                                <div>
+                                    <p class="isb-pay-hint" x-text="payHint" aria-live="polite" data-islands="pay-hint"></p>
+                                    <template x-if="canPay">
+                                        <ul class="isb-cards isb-paylist" role="radiogroup" aria-label="TerraKit to burn">
+                                            <template x-for="d in pay.single" :key="d.id">
+                                                <li><button type="button" class="isb-card isb-deed" role="radio" :class="{selected: mode === 'single' && isSelected(d.id)}" :aria-checked="mode === 'single' && isSelected(d.id)"
+                                                            :disabled="step === 'signing'" @click="paySingle(d)" :data-deed="d.id">
+                                                    <span class="isb-card-art"><img loading="lazy" :src="deedImage(d)" alt=""></span>
+                                                    <span class="isb-card-name" x-text="'TerraKit #' + d.id"></span>
+                                                    <span class="isb-card-rar" :class="'isb-rar-' + d.rarity" x-text="d.rarity"></span>
+                                                    <span class="isb-check" x-show="mode === 'single' && isSelected(d.id)">✓</span>
+                                                </button></li>
+                                            </template>
+                                            <template x-if="pay.canFuse">
+                                                <li><button type="button" class="isb-card isb-fuse" role="radio" :class="{selected: mode === 'fuse'}" :aria-checked="mode === 'fuse'" :disabled="step === 'signing'" @click="payFuse()" data-islands="pay-fuse">
+                                                    <span class="isb-fuse-art" aria-hidden="true"><b>5×</b><span x-text="pay.lower"></span></span>
+                                                    <span class="isb-card-name" x-text="'Fuse 5 ' + pay.lower"></span>
+                                                    <span class="isb-check" x-show="mode === 'fuse'">✓</span>
+                                                </button></li>
+                                            </template>
+                                        </ul>
+                                    </template>
+                                    {{-- fuse: which 5 of the tier below (click one out, another in) --}}
+                                    <template x-if="canPay && mode === 'fuse'">
+                                        <div class="isb-fusepick" data-islands="fuse-pool">
+                                            <p class="isb-pay-hint" x-text="'Fuse: pick 5 of your ' + pay.pool.length + ' ' + pay.lower + ' TerraKits (' + selected.length + ' of 5).'"></p>
+                                            <ul class="isb-cards isb-paylist">
+                                                <template x-for="d in pay.pool" :key="d.id">
+                                                    <li><button type="button" class="isb-card isb-deed" :class="{selected: isSelected(d.id)}" :aria-pressed="isSelected(d.id)" :disabled="step === 'signing'" @click="toggleDeed(d)" :data-deed="d.id">
+                                                        <span class="isb-card-art"><img loading="lazy" :src="deedImage(d)" alt=""></span>
+                                                        <span class="isb-card-name" x-text="'TerraKit #' + d.id"></span>
+                                                        <span class="isb-check" x-show="isSelected(d.id)" x-text="pickIndex(d.id)"></span>
+                                                    </button></li>
+                                                </template>
+                                            </ul>
+                                        </div>
+                                    </template>
+                                    {{-- nothing to pay with: what is needed, other rarities this wallet can pay for, packs to open --}}
+                                    <template x-if="!canPay">
+                                        <div class="isb-empty isb-warn" data-islands="pay-missing">
+                                            <template x-if="payableRarities.length">
+                                                <p class="isb-pay-alt">Or design <template x-for="r in payableRarities" :key="r"><button type="button" class="isb-btn isb-btn-sm isb-btn-light" @click="designAs(r)" :data-design-as="r"><span x-text="an(r) + ' island'"></span></button></template></p>
+                                            </template>
+@if($isbSol)
+                                            <p class="muted" x-show="!hasDeeds">No TerraKit on Solana yet? Bring yours over through <a href="{{ $isbPortal ?? '/portal' }}">the Portal</a>.</p>
+@endif
+                                        </div>
+                                    </template>
+                                    <template x-if="packs.length">
+                                        <div class="isb-group" data-islands="packs">
+                                            <h3>Unopened TerraKit packs <small>each holds an Asteroid TerraKit, a FUB TerraKit and a Flobot Kit</small></h3>
+                                            <ul class="isb-cards">
+                                                <template x-for="p in packs" :key="p">
+                                                    <li><div class="isb-card isb-pack">
+                                                        <span class="isb-pack-art" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#isb-i-pack"></use></svg></span>
+                                                        <span class="isb-card-name" x-text="'Pack #' + p"></span>
+                                                        <button type="button" class="isb-btn isb-btn-sm" :disabled="openingPack !== null || step === 'signing'" @click="openPack(p)" :data-pack="p">
+                                                            <span x-text="openingPack === p ? 'Opening…' : 'Open'"></span></button>
+                                                    </div></li>
+                                                </template>
+                                            </ul>
+                                        </div>
+                                    </template>
+                                    <p class="isb-notice" x-show="packMessage" x-text="packMessage" aria-live="polite"></p>
+                                </div>
+                            </template>
                         </div>
-                        <p class="isb-chain" :class="chainCheck === 'ok' ? 'ok' : (chainCheck && chainCheck !== 'checking' ? 'err' : '')" data-islands="chain-check">
+
+                        <div class="isb-burnbox" data-islands="burn-warning" x-show="deedsReady">
+                            <p class="isb-burnbox-title"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#isb-i-flame"></use></svg>
+                                <span x-text="selected.length === 1 ? 'This TerraKit will be BURNED' : 'These ' + selected.length + ' TerraKits will be BURNED'"></span></p>
+                            <ul class="isb-burn-deeds">
+                                <template x-for="d in selectedDeeds" :key="d.id"><li><img :src="deedImage(d)" alt=""><span x-text="'#' + d.id"></span></li></template>
+                            </ul>
+                            <p><span x-text="selected.length === 1 ? 'It is' : 'They are'"></span> destroyed for good when the island is created. This can't be undone. <span x-show="snap.mutable && snap.mutable.length">You can change the <span x-text="snap.mutableText"></span> later; the other parts are permanent.</span><span x-show="!snap.mutable || !snap.mutable.length">The island's scene can't be changed later.</span></p>
+                            <label><input type="checkbox" x-model="understood" data-islands="understood" :disabled="step === 'signing'">
+                                <span>I understand: burn <span x-text="selected.length"></span> TerraKit<span x-show="selected.length > 1">s</span> and create this island.</span></label>
+                        </div>
+                        <p class="isb-chain" :class="chainCheck === 'ok' ? 'ok' : (chainCheck && chainCheck !== 'checking' ? 'err' : '')" data-islands="chain-check" x-show="chainCheck">
 @if($isbSol)
                             <span x-show="chainCheck === 'checking'">Checking the scene with the islands program on Solana…</span>
                             <span x-show="chainCheck === 'ok'">✓ The islands program accepts this scene.</span>

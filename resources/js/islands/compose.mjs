@@ -150,6 +150,80 @@ export function layerOptions(cfg, layer, rarity) {
         .slice().sort((a, b) => (RARITY_SORT[a.rarity] ?? 9) - (RARITY_SORT[b.rarity] ?? 9) || a.id - b.id);
 }
 
+// ------------------------------------------------------------------------------------------------ builder v3 (rarity)
+// Builder v3 (Luca, 16 Dec 2026; KB notes/asteroid-builder-solana.md §v3): the sidebar lists only the layers, every
+// layer always has a part, the options of ALL rarities are offered, and the island's rarity follows from the parts.
+// Rule (both chains: Flow terraform / Solana program 6017 "One part belongs to another rarity"): every part of a
+// rarity-bound layer (not in sharedLayers) must have the island's rarity, shared layers (sky, fx, display) take any.
+// So the island rarity = the rarity of its rarity-bound parts, and picking a part of another rarity moves the whole
+// island to that rarity (alignScene switches the other rarity-bound parts); a mixed scene can't be built.
+
+const RARITY_RANK = {common: 1, epic: 2, legendary: 3};
+
+/** Every option of a layer over all rarities: enabled, builder-visible, a rarity the layer allows (or "any"). */
+export function allLayerOptions(cfg, layer) {
+    const allowed = ((cfg && cfg.layers && cfg.layers[layer]) || {}).allowed || RARITIES;
+    return ((cfg && cfg.templates) || []).filter((t) => t && t.layer === layer && t.enabled && !postMintOnly(t)
+        && (t.rarity === 'any' || isSharedLayer(cfg, layer) || allowed.includes(t.rarity)))
+        .slice().sort((a, b) => (RARITY_SORT[a.rarity] ?? 9) - (RARITY_SORT[b.rarity] ?? 9) || a.id - b.id);
+}
+
+/** Island rarity of a selection: the rarity of its rarity-bound parts (the highest one if a hand-edited link mixes
+ *  them; validateScene then reports the mismatch). null when no rarity-bound part is chosen. */
+export function sceneRarity(cfg, layers, infos) {
+    let best = null;
+    for (const [name, id] of Object.entries(layers || {})) {
+        const t = (infos || {})[id];
+        if (!t || isSharedLayer(cfg, name) || !RARITY_RANK[t.rarity]) { continue; }
+        if (!best || RARITY_RANK[t.rarity] > RARITY_RANK[best]) { best = t.rarity; }
+    }
+    return best;
+}
+
+/** Rarities of the rarity-bound parts (more than one = a scene the chain refuses). */
+export function boundRarities(cfg, layers, infos) {
+    const out = new Set();
+    for (const [name, id] of Object.entries(layers || {})) {
+        const t = (infos || {})[id];
+        if (t && !isSharedLayer(cfg, name) && RARITY_RANK[t.rarity]) { out.add(t.rarity); }
+    }
+    return [...out].sort((a, b) => RARITY_RANK[a] - RARITY_RANK[b]);
+}
+
+/**
+ * Move a scene to `rarity`: layers the rarity doesn't allow are dropped; rarity-bound parts of another rarity switch
+ * to the first option of `rarity` (a layer left on None stays None unless the rarity requires it); required layers
+ * that are empty get the first option; shared parts are kept. Returns {layers, switched: [layer names changed]}.
+ */
+export function alignScene(cfg, layers, rarity, infos) {
+    const out = {};
+    const switched = [];
+    for (const name of orderedLayers(cfg)) {
+        const c = (cfg.layers || {})[name];
+        if (!c || !(c.allowed || []).includes(rarity)) { if (layers[name]) { switched.push(name); } continue; }
+        const cur = layers[name] ? (infos || {})[layers[name]] : null;
+        if (cur && templateFits(cfg, cur, name, rarity)) { out[name] = layers[name]; continue; }
+        const required = (c.required || []).includes(rarity);
+        if (!cur && !required) { continue; }
+        const first = layerOptions(cfg, name, rarity)[0];
+        if (first) { out[name] = first.id; }
+        if (cur || first) { switched.push(name); }
+    }
+    return {layers: out, switched};
+}
+
+/**
+ * How a wallet pays for an island of `rarity` (contract + program: 1 TerraKit of that rarity, or 5 of the tier below
+ * fuse into it; legendary TerraKits can't fuse, so a common island takes exactly 1 common).
+ * Returns {single: [deeds of that rarity], lower: rarity | null, pool: [deeds of the tier below], canFuse}.
+ */
+export function payOptions(deeds, rarity) {
+    const list = deeds || [];
+    const lower = Object.keys(NEXT_TIER).find((r) => NEXT_TIER[r] === rarity) || null;
+    const pool = lower ? list.filter((d) => d.rarity === lower) : [];
+    return {single: list.filter((d) => d.rarity === rarity), lower, pool, canFuse: pool.length >= 5};
+}
+
 /** Scene layers in scene order; `display` sits just before `foreground` even when the chain order doesn't list it yet. */
 export function orderedLayers(cfg) {
     const order = ((cfg && cfg.sceneOrder) || []).filter((e) => e[0] !== '@' && !e.endsWith(':front'));

@@ -19,14 +19,22 @@ const all = ['common', 'epic', 'legendary'];
 const CFG = {
     program: 'FH1QbyfWsJkmamkuTx9iYRyAKaWn6qnYhRDEvZwcvJv6', cluster: 'devnet', designationPrefix: 'K313/',
     voucherCollection: new PublicKey(Buffer.alloc(32, 7)).toBase58(),
-    svgOpen: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3025.27 4033.12"', sceneOrder: ['sky', 'base', 'fx'],
-    layers: {sky: {allowed: all, required: []}, base: {allowed: all, required: all}, fx: {allowed: all, required: []}},
+    svgOpen: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3025.27 4033.12"', sceneOrder: ['sky', 'base', 'structure', 'foreground', 'fx'],
+    layers: {sky: {allowed: all, required: []}, base: {allowed: all, required: all}, structure: {allowed: all, required: ['epic', 'legendary']},
+        foreground: {allowed: all, required: []}, fx: {allowed: all, required: []}},
     sharedLayers: ['sky', 'fx'], mutableLayers: ['sky', 'fx'], tintRarities: ['epic', 'legendary'], budget: {common: 120000, epic: 200000, legendary: 300000},
     templates: [
         {id: 1, layer: 'sky', rarity: 'any', enabled: true, name: 'Teal Nebula', usage: 3, metadata: {}},
         {id: 2, layer: 'base', rarity: 'common', enabled: true, name: 'Grey Kaax', usage: 1, metadata: {}, svgLength: 10, svgFrontLength: 0},
         {id: 3, layer: 'base', rarity: 'epic', enabled: true, name: 'Crystal', usage: 0, metadata: {}, svgLength: 10, svgFrontLength: 0},
         {id: 4, layer: 'fx', rarity: 'any', enabled: true, name: 'Fireflies', usage: 0, metadata: {animated: true}},
+        {id: 5, layer: 'structure', rarity: 'common', enabled: true, name: 'Hut', usage: 0, metadata: {}},
+        {id: 6, layer: 'structure', rarity: 'epic', enabled: true, name: 'Tower', usage: 0, metadata: {}},
+        {id: 7, layer: 'foreground', rarity: 'common', enabled: true, name: 'Rocks', usage: 0, metadata: {}},
+        {id: 8, layer: 'foreground', rarity: 'epic', enabled: true, name: 'Crystals', usage: 0, metadata: {}},
+        {id: 9, layer: 'base', rarity: 'legendary', enabled: true, name: 'Gold', usage: 0, metadata: {}},
+        {id: 10, layer: 'structure', rarity: 'legendary', enabled: true, name: 'Palace', usage: 0, metadata: {}},
+        {id: 11, layer: 'structure', rarity: 'epic', enabled: true, name: 'FUB-only', usage: 0, metadata: {builder: false}},
     ],
 };
 const ART = {svg: '<g/>', svgFront: '', svgLength: 4, svgFrontLength: 0};
@@ -46,8 +54,8 @@ function fakeChain(over = {}) {
         loadConfig: async () => CFG,
         loadTemplate: async () => ART,
         sizeMeter: false,
-        readInventory: async (addr) => { calls.push(['inventory', addr]); return {deeds: [{id: 900000001, asset: 'KitA', templateId: 69, rarity: 'common', name: 'TerraKit'}], packs: []}; },
-        packIds: () => [],
+        readInventory: async (addr) => { calls.push(['inventory', addr]); return {deeds: (over.deeds || [{id: 900000001, asset: 'KitA', templateId: 69, rarity: 'common', name: 'TerraKit'}]).map((d) => ({...d})), packs: over.packs || []}; },
+        packIds: (inv) => inv.packs || [],
         openPack: async () => {},
         errorText: (e) => 'E: ' + e.message,
         readError: 'cannot read',
@@ -69,51 +77,146 @@ function make(chain) {
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-test('design without a wallet: preview rarity, default scene, connect CTA, no size figures', async () => {
+test('v3 design without a wallet: every layer pre-selected, rail coloured by part rarity, island rarity derived, connect CTA', async () => {
     const chain = fakeChain();
     const c = make(chain);
     await c.init();
+    assert.deepEqual(c.tabs.map((t) => t.key), ['sky', 'base', 'structure', 'foreground', 'fx'], 'only the layers (no TerraKits tab); no tint on common');
+    assert.deepEqual(c.layers, {sky: 1, base: 2, structure: 5, foreground: 7, fx: 4}, 'every layer has a part, optional ones too');
     assert.equal(c.rarity, 'common');
-    assert.equal(c.layers.base, 2, 'required base filled with the common option');
+    assert.deepEqual(['sky', 'base', 'structure', 'fx'].map((k) => c.catClass(k)), ['isb-cat-r-any', 'isb-cat-r-common', 'isb-cat-r-common', 'isb-cat-r-any']);
+    assert.deepEqual(c.optionsFor('base').map((t) => t.id), [2, 3, 9], 'all rarities offered');
+    assert.deepEqual(c.optionsFor('structure').map((t) => t.id), [5, 6, 10], 'post-mint-only parts never offered');
     assert.equal(c.cta.label, 'Connect to terraform');
     c.ctaClick();
     assert.deepEqual(chain.calls.at(-1), ['connect']);
-    c.setPreviewRarity('epic');
-    assert.equal(c.rarity, 'epic');
     assert.equal(c.sizeMeter, false);
-    assert.doesNotMatch(JSON.stringify(c.cta) + c.burnText + c.selectionHint, /\bKB\b|bytes/i);
+    assert.doesNotMatch(JSON.stringify(c.cta) + c.burnText, /\bKB\b|bytes/i);
+    assert.equal(c.burnText, 'Burns 1 common TerraKit \u2022 ');
 });
 
-test('wallet → TerraKit → review dry run → terraform → island id (Solana-shaped deeds)', async () => {
-    const chain = fakeChain();
+test('v3 picking a part of another rarity moves the whole island: other rarity-bound parts switch, shared parts stay', async () => {
+    const c = make(fakeChain());
+    await c.init();
+    c.pick('base', 3);
+    assert.equal(c.rarity, 'epic');
+    assert.deepEqual(c.layers, {sky: 1, base: 3, structure: 6, foreground: 8, fx: 4});
+    assert.match(c.notice, /now epic: Structure and Foreground switched to epic parts too\. An island\u2019s parts share its rarity\./);
+    assert.deepEqual(c.problems, []);
+    assert.equal(c.catClass('base'), 'isb-cat-r-epic');
+    assert.ok(c.tabs.some((t) => t.key === 'tint'), 'epic takes a tint');
+    c.setTint('#EF2AC1');
+    assert.equal(c.tintValue, '#ef2ac1');
+    // a legendary structure: legendary island; base follows; foreground has no legendary art -> left empty (optional)
+    c.pick('structure', 10);
+    assert.equal(c.rarity, 'legendary');
+    assert.deepEqual(c.layers, {sky: 1, base: 9, structure: 10, fx: 4});
+    assert.equal(c.catClass('foreground'), 'isb-cat-r-none');
+    assert.deepEqual(c.problems, []);
+    // back to common through a common part: tint dropped (common takes none)
+    c.pick('base', 2);
+    assert.equal(c.rarity, 'common');
+    assert.equal(c.tintValue, null);
+    assert.deepEqual(c.layers, {sky: 1, base: 2, structure: 5, fx: 4});
+    // optional layer can be emptied, required can't; shared parts never change the rarity
+    c.pick('structure', null);
+    assert.equal(c.layers.structure, undefined);
+    c.pick('base', null);
+    assert.equal(c.layers.base, 2);
+    c.pick('fx', 4);
+    assert.equal(c.rarity, 'common');
+    // a hand-made mixed scene (old link) is flagged, never signable
+    c.layers = {sky: 1, base: 2, structure: 6};
+    assert.equal(c.mixed, true);
+    assert.equal(c.cta.disabled, true);
+    assert.match(c.cta.hint, /different rarities/);
+});
+
+test('v3 permalink: the rarity comes from the base; mismatched parts are aligned to it', async () => {
+    window.location.hash = '#r=common&base=3&structure=5&sky=1';
+    const c = make(fakeChain());
+    await c.init();
+    window.location.hash = '';
+    assert.equal(c.rarity, 'epic');
+    assert.deepEqual(c.layers, {sky: 1, base: 3, structure: 6});
+});
+
+test('v3 mint: the review dialog picks WHICH TerraKit to burn (1 of the island rarity or fuse 5 below) -> dry run -> terraform', async () => {
+    const deeds = [
+        {id: 11, asset: 'E1', templateId: 70, rarity: 'epic'}, {id: 12, asset: 'E2', templateId: 70, rarity: 'epic'},
+        ...[21, 22, 23, 24, 25, 26].map((id) => ({id, asset: 'C' + id, templateId: 69, rarity: 'common'})),
+    ];
+    const chain = fakeChain({deeds});
     const c = make(chain);
     await c.init();
     chain.login('F2XD8qRCD7eEwqU5du6184hPdCCycuE4BD9dSrbwt3Ht');
     await tick();
     assert.equal(c.status, 'ready');
-    assert.equal(c.deedCount, 1);
-    assert.equal(c.cta.label, 'Pick your TerraKit');
-    c.toggleDeed(c.inv.deeds[0]);
-    assert.equal(c.burnText, 'You will burn a common TerraKit \u2022 ');
+    c.pick('base', 3);
     assert.equal(c.cta.label, 'Terraform island');
+    assert.equal(c.burnReady, true);
+    assert.equal(c.burnText, 'Burns 1 epic TerraKit \u2022 or fuse 5 common \u2022 ');
     c.ctaClick();
     assert.equal(c.review, true);
+    assert.deepEqual(c.pay.single.map((d) => d.id), [11, 12]);
+    assert.equal(c.pay.canFuse, true);
+    assert.deepEqual(c.selected, [11], 'first epic TerraKit pre-picked');
     await tick();
-    const check = chain.calls.find((x) => x[0] === 'check')[1];
-    assert.equal(check.deeds[0].asset, 'KitA', 'the dry run gets the inventory objects (asset to burn)');
-    assert.equal(check.rarity, 'common');
     assert.equal(c.chainCheck, 'ok');
+    c.paySingle(c.inv.deeds[1]);
+    assert.deepEqual(c.selected, [12]);
+    assert.equal(c.understood, false, 'a new burn choice needs the confirmation again');
+    c.payFuse();
+    assert.equal(c.mode, 'fuse');
+    assert.deepEqual(c.selected, [21, 22, 23, 24, 25]);
+    assert.equal(c.deedsReady, true);
+    c.toggleDeed(c.inv.deeds.find((d) => d.id === 21));
+    assert.equal(c.deedsReady, false);
+    c.toggleDeed(c.inv.deeds.find((d) => d.id === 26));
+    assert.equal(c.deedsReady, true);
+    c.toggleDeed(c.inv.deeds[0]); // an epic kit isn't part of the fuse pool
+    assert.deepEqual(c.selected, [22, 23, 24, 25, 26]);
+    await tick();
+    const check = chain.calls.filter((x) => x[0] === 'check').at(-1)[1];
+    assert.equal(check.rarity, 'epic');
+    assert.deepEqual(check.deeds.map((d) => d.asset), ['C22', 'C23', 'C24', 'C25', 'C26'], 'the dry run gets the inventory objects to burn');
     assert.equal(c.canSign, false, 'needs the burn confirmation');
     c.understood = true;
+    assert.equal(c.canSign, true);
     await c.terraform();
     const t = chain.calls.find((x) => x[0] === 'terraform')[1];
-    assert.deepEqual(t.ids, [900000001]);
-    assert.equal(t.deeds[0].asset, 'KitA');
-    assert.equal(t.layers.base, 2);
+    assert.deepEqual(t.ids, [22, 23, 24, 25, 26]);
+    assert.equal(t.layers.base, 3);
     assert.equal(c.step, 'done');
     assert.equal(c.islandId, 42);
     assert.equal(c.txId, 'SIG1');
     assert.equal(c.designation(c.islandId), 'K313/0042');
+});
+
+test('v3 mint without a matching TerraKit: the dialog says what is needed and offers the rarities the wallet can pay', async () => {
+    const chain = fakeChain({packs: [31000047]});
+    const c = make(chain);
+    await c.init();
+    chain.login('Addr1');
+    await tick();
+    c.pick('base', 9); // legendary
+    assert.equal(c.canPay, false);
+    assert.equal(c.cta.label, 'Terraform island');
+    assert.equal(c.cta.hint, 'Needs 1 legendary TerraKit, or 5 epic TerraKits to fuse.');
+    c.ctaClick();
+    assert.equal(c.review, true);
+    assert.deepEqual(c.selected, []);
+    assert.equal(c.payHint, 'A legendary island needs 1 legendary TerraKit, or 5 epic TerraKits to fuse. This wallet has 1 common.');
+    assert.deepEqual(c.payableRarities, ['common']);
+    assert.deepEqual(c.packs, [31000047], 'unopened packs are offered in the dialog');
+    assert.equal(c.canSign, false);
+    c.designAs('common');
+    assert.equal(c.review, false);
+    assert.equal(c.rarity, 'common');
+    c.ctaClick();
+    assert.deepEqual(c.selected, [900000001]);
+    // a common island can't be fused (no tier below)
+    assert.equal(c.pay.lower, null);
 });
 
 test('a refused terraform goes back to the review with the adapter text; blocked() disables the CTA', async () => {
@@ -122,7 +225,6 @@ test('a refused terraform goes back to the review with the adapter text; blocked
     await c.init();
     chain.login('Addr1');
     await tick();
-    c.toggleDeed(c.inv.deeds[0]);
     c.openReview();
     await tick();
     c.understood = true;

@@ -34,7 +34,7 @@ test('scenes of real islands never carry the stamp (it is added only by the buil
 });
 
 test('every builder tab has an idle and a selected icon file', () => {
-    for (const k of ['deeds', 'sky', 'base', 'structure', 'fub', 'foreground', 'fx', 'tint']) {
+    for (const k of ['sky', 'base', 'structure', 'fub', 'display', 'foreground', 'fx', 'tint']) {
         for (const suffix of ['', '-on']) {
             const svg = fs.readFileSync(new URL('../../public/images/islands/tab-' + k + suffix + '.svg', import.meta.url), 'utf8');
             assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 380">'), k + suffix);

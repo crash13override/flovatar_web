@@ -350,7 +350,7 @@ class SolanaNavTest extends TestCase
         // the testnet builder v2 markup (shared partial) with the Solana component, in the site layout
         foreach (['<section class="isb" x-data="solAsteroidBuilder" data-islands="builder"', 'data-islands="grid"', 'data-islands="burn-badge"', 'data-islands="randomize"',
             'aria-label="Save a PNG of the preview"', 'data-islands="cta"', 'data-islands="review"', 'data-islands="understood"', 'data-islands="done"', 'Congratulations',
-            ':src="tabIcon(t.key, true)"', 'Reading your account on Solana', 'The islands program accepts this scene', 'about 0.005 SOL', 'id="main-nav"', 'window.SOL_ASTEROID = '] as $needle) {
+            ':src="tabIcon(t.key, true)"', 'data-islands="pay"', 'catClass(t.key)', 'Reading your account on Solana', 'The islands program accepts this scene', 'about 0.005 SOL', 'id="main-nav"', 'window.SOL_ASTEROID = '] as $needle) {
             $this->assertStringContainsString($needle, $html, $needle);
         }
         $this->assertMatchesRegularExpression('#window\.SOL_WALLET = .*?window\.SOL_ASTEROID = #s', $html, 'site wallet first, then the builder bundle (before app.js)');

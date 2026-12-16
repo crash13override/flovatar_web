@@ -4,10 +4,11 @@
  * Alpine components:
  *   islandsBelt        /islands             full-viewport WebGL belt (lazy chunk "b", ../islands/belt/*) with filters, search,
  *                                           tooltip + modal; island list as fallback / accessible view
- *   islandsBuilder     /islands/build       builder v2 (Sportvatar-builder UX): tabs TerraKits / scene layers / Tint with
- *                                           thumbnail grids, live animated preview, randomize, permalink hash; redeem =
- *                                           pick 1 TerraKit or fuse 5 (packs can be opened in place), review dialog (TerraKits are
- *                                           BURNED), sign the terraform tx. No size figures for users (sizeMeter flag)
+ *   islandsBuilder     /islands/build       builder v3 (Sportvatar-builder UX): layer tabs coloured by part rarity + Tint,
+ *                                           thumbnail grids of every rarity, island rarity derived from the parts, live
+ *                                           preview, randomize, permalink hash; redeem = review dialog that picks the
+ *                                           TerraKit (1, or fuse 5; packs open in place), TerraKits are BURNED, sign the
+ *                                           terraform tx. No size figures for users (sizeMeter flag)
  *   islandPage         /islands/{id}        scene with premium residents, standard-resident carousel, owner tools
  *                                           (name/description, residents: set / move / clear)
  *   islandsCollection  /collection/{addr}   "Islands" tab

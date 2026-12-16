@@ -1,8 +1,15 @@
 /**
- * Asteroid Islands builder v2 (KB islands-build.md §E): Sportvatar-builder layout and interaction — category tabs
- * (TerraKits, the scene layers, Tint) with thumbnail grids, a big live preview with rarity / burn badges and a tool bar,
- * review + sign in a dialog. Anyone can play with it (a preview rarity without a wallet); terraforming needs the
- * TerraKit(s). Size budgets are never shown to users (sizeMeter = internal flag ISLANDS_SHOW_SIZE_METER).
+ * Asteroid Islands builder (KB islands-build.md §E; v3 = KB asteroid-builder-solana.md §v3, Luca 16 Dec 2026):
+ * Sportvatar-builder layout — a sidebar with ONLY the scene layers (+ Tint), thumbnail grids, a big live preview with
+ * rarity / burn badges and a tool bar, review + sign in a dialog.
+ *
+ * v3 works like the Flovatar / Flobot / Psyche Likee builders: every layer always has a part (pre-selected on load),
+ * each layer offers the parts of ALL rarities, and each sidebar item shows the rarity colour of its part. The island's
+ * rarity is DERIVED from the parts (compose.mjs sceneRarity: the rarity of the rarity-bound parts, which the chain
+ * requires to be all the same; picking a part of another rarity moves the island to it — alignScene). The TerraKit is
+ * chosen at the end, in the review dialog, like the Flobot kit: 1 TerraKit of the island's rarity, or 5 of the tier
+ * below to fuse. Anyone can design without a wallet; terraforming needs the TerraKit(s). Size budgets are never shown
+ * to users (sizeMeter = internal flag ISLANDS_SHOW_SIZE_METER).
  *
  * Chain-neutral: the markup is resources/views/islands/partials/builder.blade.php, and everything that talks to a
  * wallet or a chain goes through the `chain` adapter handed to islandsBuilder(chain):
@@ -15,7 +22,7 @@
  *   loadTemplate(id)               {svg, svgFront, svgLength, svgFrontLength}
  *   sizeMeter                      internal size meter on (never for users)
  *   readInventory(addr)            {deeds: [{id, templateId, rarity, name}], packs: [...]} of that wallet
- *   packIds(inv)                   unopened TerraKit packs (ids) shown on the TerraKits tab
+ *   packIds(inv)                   unopened TerraKit packs (ids) offered in the review dialog
  *   openPack(id, onSent)           opens a pack (onSent() once the transaction is on its way); resolves when done
  *   errorText(e)                   user-facing text of a chain / wallet error
  *   readError                      text when the wallet can't be read
@@ -23,15 +30,18 @@
  *   terraform({ids, deeds, layers, tint, user, onTx, onStatus})  -> island id (or null when not found yet)
  *   signPrompt / waitText          status texts while signing / waiting for the chain
  *   blocked(cfg)                   optional: a reason the chain doesn't accept terraforms now (paused), or ''
+ *   deedImage(deed)                optional: TerraKit art URL (default /api/image/template/<templateId>)
  */
-import {composeScene, displayFix, sceneBytes, islandRarity, validateScene, isHexColor, RARITIES, DISPLAY_LAYER, isSharedLayer, isMutableLayer, mutableNoun,
-    listText, templateFits, postMintOnly, layerOptions, orderedLayers, templateScreen, screenFragment, insertScreen, SCREEN_PLACEHOLDER} from './compose.mjs';
+import {composeScene, displayFix, sceneBytes, validateScene, isHexColor, RARITIES, NEXT_TIER, DISPLAY_LAYER, isSharedLayer, isMutableLayer, mutableNoun,
+    listText, templateFits, postMintOnly, layerOptions, orderedLayers, templateScreen, screenFragment, insertScreen, SCREEN_PLACEHOLDER,
+    allLayerOptions, sceneRarity, boundRarities, alignScene, payOptions} from './compose.mjs';
 import {withWatermark} from './watermark.mjs';
 
 const svgs = {};               // template id -> {svg, svgFront, svgLength, svgFrontLength} (outside Alpine: big strings)
+const pending = {};            // template id -> in-flight load
 const thumbUrls = new Map();   // scene key -> object URL
 const LAYER_LABELS = {sky: 'Sky', base: 'Base', structure: 'Structure', fub: 'FUB', display: 'Display', foreground: 'Foreground', fx: 'Effects'};
-const TAB_ICONS = ['deeds', 'sky', 'base', 'structure', 'fub', 'display', 'foreground', 'fx', 'tint'];
+const TAB_ICONS = ['sky', 'base', 'structure', 'fub', 'display', 'foreground', 'fx', 'tint'];
 // what each tab tells the player: layers the contract lists as mutable (get_layer_rules mutableLayers, e.g. sky + fx)
 // get "You can change the … any time." (built in layerNote, never hardcoded per layer); the display explains itself
 const LAYER_NOTES = {
@@ -39,14 +49,23 @@ const LAYER_NOTES = {
     fub: 'Reserve a FUB Lot for your future FUB. The FUB building is added later, after your island is minted, when you commit a FUB to this island (permanent).',
 };
 const TINTS = ['#EF2AC1', '#91E3F9', '#FFEE50', '#52F618', '#FF6E03', '#AED7F7', '#8A4BFF', '#E8384F', '#2FD4B1'];
-// chance that Randomize fills an optional layer
-const RANDOM_FILL = {sky: 1, structure: 0.85, fub: 0.5, display: 1, foreground: 0.65, fx: 0.6};
+const an = (r) => (/^[aeiou]/.test(String(r)) ? 'an ' : 'a ') + r;
 
 let source = null;             // chain.loadTemplate of the page's builder
 
+/** Template art, loaded once; a failed read (e.g. a rate-limited API) is retried once after a short pause. */
 async function loadSvg(id) {
-    if (!svgs[id]) { svgs[id] = await source(id); }
-    return svgs[id];
+    if (svgs[id]) { return svgs[id]; }
+    if (!pending[id]) {
+        pending[id] = (async () => {
+            try { svgs[id] = await source(id); } catch (e) {
+                await new Promise((r) => setTimeout(r, 1500));
+                svgs[id] = await source(id);
+            }
+            return svgs[id];
+        })().finally(() => { delete pending[id]; });
+    }
+    return pending[id];
 }
 
 /** Builder scene: the chosen parts; a display shows the placeholder of the first standard NFT on its screen. */
@@ -78,10 +97,11 @@ export function islandsBuilder(chain) {
     packs: [],
     openingPack: null,
     packMessage: '',
+    // TerraKit(s) to burn, chosen in the review dialog: 1 of the island's rarity (single) or 5 of the tier below (fuse)
     mode: 'single',      // single | fuse
     selected: [],        // deed ids
-    tab: 'deeds',        // deeds | <layer> | tint
-    previewRarity: 'common',
+    tab: 'sky',          // <layer> | tint
+    designRarity: 'common', // rarity of a scene without rarity-bound parts (never, base is required) / of the defaults
     layers: {},
     tintOn: false,
     tint: TINTS[0],
@@ -105,23 +125,19 @@ export function islandsBuilder(chain) {
 
     async init() {
         try { this.cfg = await chain.loadConfig(); } catch (e) { this.cfgError = true; return; }
+        this.tab = this.tabs.length ? this.tabs[0].key : 'base';
         this.readHash();
-        if (!Object.keys(this.layers).length) { this.defaultScene(); } else { this.renderPreview(); }
+        if (!Object.keys(this.layers).length) { this.defaultScene(); } else { this.changed(); }
         this.prefetch(this.rarity);
         this.$watch('rarity', (r, old) => {
             if (!r || r === old) { return; }
-            const kept = Object.entries(this.layers).every(([name, id]) => templateFits(this.cfg, this.infos[id], name, r));
-            if (!kept) {
-                this.notice = this.fromDeeds ? 'Your island will be ' + r + ', so the parts switched to ' + r + ' art: every part matches the island\u2019s rarity.' : '';
-                this.defaultScene();
-            }
             if (!this.tintAllowed) { this.tintOn = false; }
-            if (this.tab !== 'deeds' && this.tab !== 'tint' && !this.sceneLayers.includes(this.tab)) { this.tab = 'base'; }
+            if (this.tab !== 'tint' && !this.sceneLayers.includes(this.tab)) { this.tab = 'base'; }
             if (this.tab === 'tint' && !this.tintAllowed) { this.tab = 'base'; }
             this.prefetch(r);
         });
         this.$watch('tab', () => this.renderThumbs());
-        this.$watch('notice', (n) => { clearTimeout(this._noticeTimer); if (n) { this._noticeTimer = setTimeout(() => { this.notice = ''; }, 7000); } });
+        this.$watch('notice', (n) => { clearTimeout(this._noticeTimer); if (n) { this._noticeTimer = setTimeout(() => { this.notice = ''; }, 8000); } });
         this.watchUser((u) => { if (u) { this.loadInventory(); } else { this.inv = null; this.selected = []; this.status = 'idle'; } });
     },
 
@@ -135,6 +151,7 @@ export function islandsBuilder(chain) {
             this.packs = chain.packIds(this.inv);
             this.selected = this.selected.filter((id) => this.inv.deeds.some((d) => d.id === id));
             this.status = 'ready';
+            if (this.review && this.step === 'review') { this.autoPay(); }
         } catch (e) {
             console.log(e);
             this.status = 'error';
@@ -144,6 +161,11 @@ export function islandsBuilder(chain) {
     deedsOf(r) { return this.inv ? this.inv.deeds.filter((d) => d.rarity === r) : []; },
     get hasDeeds() { return !!(this.inv && this.inv.deeds.length); },
     get deedCount() { return this.inv ? this.inv.deeds.length : 0; },
+    /** "2 common, 1 epic" (what this wallet holds), or "no TerraKits". */
+    get walletKits() {
+        const parts = RARITIES.map((r) => [r, this.deedsOf(r).length]).filter(([, n]) => n).map(([r, n]) => n + ' ' + r);
+        return parts.length ? listText(parts) : 'no TerraKits';
+    },
 
     async openPack(id) {
         if (this.openingPack) { return; }
@@ -162,56 +184,104 @@ export function islandsBuilder(chain) {
         this.openingPack = null;
     },
 
-    // ---------------- deed selection
-    setMode(m) { if (this.mode !== m) { this.mode = m; this.selected = []; } },
+    // ---------------- TerraKit to burn (review dialog, like the Flobot kit)
+    /** What this wallet can pay with for the current island: single kits of its rarity, the fuse pool below it. */
+    get pay() { return payOptions(this.inv ? this.inv.deeds : [], this.rarity); },
+    get canPay() { const p = this.pay; return p.single.length > 0 || p.canFuse; },
+    /** Rarities this wallet can pay for (to offer "design a common island instead"). */
+    get payableRarities() { return RARITIES.filter((r) => { const p = payOptions(this.inv ? this.inv.deeds : [], r); return p.single.length > 0 || p.canFuse; }); },
+    /** "1 epic TerraKit, or 5 common TerraKits to fuse" */
+    get needText() {
+        const p = this.pay;
+        return '1 ' + this.rarity + ' TerraKit' + (p.lower ? ', or 5 ' + p.lower + ' TerraKits to fuse' : '');
+    },
+    /** Pre-pick a payment for the dialog: keep a valid choice, else the first single kit, else the first 5 to fuse. */
+    autoPay() {
+        if (this.deedsReady) { return; }
+        const p = this.pay;
+        if (p.single.length) { this.mode = 'single'; this.selected = [p.single[0].id]; } else if (p.canFuse) { this.mode = 'fuse'; this.selected = p.pool.slice(0, 5).map((d) => d.id); } else { this.mode = 'single'; this.selected = []; }
+        this.payChanged();
+    },
+    paySingle(d) {
+        if (!d || d.rarity !== this.rarity || this.step === 'signing') { return; }
+        this.mode = 'single';
+        this.selected = [d.id];
+        this.payChanged();
+    },
+    payFuse() {
+        const p = this.pay;
+        if (!p.canFuse || this.step === 'signing') { return; }
+        if (this.mode !== 'fuse') { this.mode = 'fuse'; this.selected = p.pool.slice(0, 5).map((d) => d.id); this.payChanged(); }
+    },
+    /** Fuse: swap which 5 TerraKits of the tier below are burned (click one out, another in). */
+    toggleDeed(d) {
+        if (this.step === 'signing') { return; }
+        if (this.mode === 'single') { this.paySingle(d); return; }
+        const p = this.pay;
+        if (!p.lower || d.rarity !== p.lower) { return; }
+        if (this.isSelected(d.id)) { this.selected = this.selected.filter((x) => x !== d.id); } else if (this.selected.length < 5) { this.selected = [...this.selected, d.id]; }
+        this.payChanged();
+    },
+    payChanged() {
+        this.understood = false;
+        if (this.review && this.step === 'review') { this.checkOnChain(); }
+    },
     isSelected(id) { return this.selected.includes(id); },
     pickIndex(id) { return this.selected.indexOf(id) + 1; },
-    deedDisabled(d) { return this.mode === 'fuse' && d.rarity === 'legendary'; },
-    toggleDeed(d) {
-        if (this.deedDisabled(d)) { return; }
-        this.notice = '';
-        if (this.mode === 'single') { this.selected = this.isSelected(d.id) ? [] : [d.id]; return; }
-        if (this.isSelected(d.id)) { this.selected = this.selected.filter((x) => x !== d.id); return; }
-        const r = this.selectedRarity;
-        if (r && r !== d.rarity) { this.selected = []; }
-        if (this.selected.length < 5) { this.selected = [...this.selected, d.id]; }
-    },
-    pickFive(r) { this.mode = 'fuse'; this.selected = this.deedsOf(r).slice(0, 5).map((d) => d.id); },
-    canFuse(r) { return r !== 'legendary' && this.deedsOf(r).length >= 5; },
     get selectedDeeds() { return this.inv ? this.inv.deeds.filter((d) => this.selected.includes(d.id)) : []; },
     get selectedRarity() { const d = this.selectedDeeds[0]; return d ? d.rarity : null; },
-    /** The deed choice is complete: 1 deed, or 5 of one rarity in fuse mode. */
+    /** The burn pays for THIS island: 1 TerraKit of its rarity, or 5 of the tier below (same rarity) in fuse mode. */
     get deedsReady() {
         const ds = this.selectedDeeds;
-        if (this.mode === 'single') { return ds.length === 1; }
-        return ds.length === 5 && ds.every((d) => d.rarity === ds[0].rarity) && !!islandRarity(ds[0].rarity, 5);
+        if (this.mode === 'single') { return ds.length === 1 && ds[0].rarity === this.rarity; }
+        return ds.length === 5 && ds.every((d) => d.rarity === ds[0].rarity) && NEXT_TIER[ds[0].rarity] === this.rarity;
     },
-    /** Rarity being designed: from the deed choice (also while fusing is incomplete), else the preview rarity. */
-    get rarity() {
-        const r = this.selectedRarity;
-        if (r) { return this.mode === 'fuse' ? (islandRarity(r, 5) || r) : r; }
-        return this.previewRarity;
+    /** Design a `r` island instead (the wallet holds TerraKits for it): the rarity-bound parts switch to `r`. */
+    designAs(r) {
+        if (!RARITIES.includes(r) || r === this.rarity || this.step === 'signing') { return; }
+        this.setRarity(r);
+        if (this.review) { this.closeReview(); }
     },
-    get fromDeeds() { return !!this.selectedRarity; },
-    setPreviewRarity(r) { if (!this.fromDeeds && RARITIES.includes(r)) { this.previewRarity = r; } },
-    get selectionHint() {
+    get payHint() {
         if (!this.user) { return 'Connect the wallet that holds your TerraKits.'; }
         if (this.status === 'loading') { return 'Reading your wallet\u2026'; }
-        if (!this.hasDeeds) { return this.packs.length ? 'Open a TerraKit pack to get its Asteroid TerraKit.' : 'This wallet has no Asteroid TerraKits.'; }
-        if (this.mode === 'single') { return this.selected.length ? 'One ' + this.selectedRarity + ' TerraKit: ' + (/^[aeiou]/.test(this.rarity) ? 'an ' : 'a ') + this.rarity + ' island.' : 'Pick the TerraKit to redeem.'; }
-        const n = this.selected.length;
-        if (n < 5) { return n ? 'Pick ' + (5 - n) + ' more ' + this.selectedRarity + ' TerraKit' + (5 - n === 1 ? '' : 's') + ' to fuse.' : 'Pick 5 TerraKits of the same rarity.'; }
-        return '5 ' + this.selectedRarity + ' TerraKits fuse into one ' + this.rarity + ' island.';
+        if (this.canPay) {
+            if (!this.deedsReady) { return this.mode === 'fuse' ? 'Pick 5 ' + this.pay.lower + ' TerraKits to fuse.' : 'Pick the TerraKit to burn.'; }
+            return this.mode === 'fuse' ? '5 ' + this.pay.lower + ' TerraKits fuse into ' + an(this.rarity) + ' island.' : 'One ' + this.rarity + ' TerraKit: ' + an(this.rarity) + ' island.';
+        }
+        return (an(this.rarity).charAt(0).toUpperCase() + an(this.rarity).slice(1)) + ' island needs ' + this.needText + '. This wallet has ' + this.walletKits + '.';
     },
     deedImage(d) { return chain.deedImage ? chain.deedImage(d) : '/api/image/template/' + d.templateId; },
+    /** "a common" / "an epic" (copy helper for the markup). */
+    an(r) { return an(r); },
 
-    // ---------------- tabs
+    // ---------------- island rarity (derived from the parts)
+    get infos() { const m = {}; for (const t of ((this.cfg && this.cfg.templates) || [])) { m[t.id] = t; } return m; },
+    /** The island's rarity: the rarity of its rarity-bound parts (contract / program rarity lock). */
+    get rarity() { return (this.cfg && sceneRarity(this.cfg, this.layers, this.infos)) || this.designRarity; },
+    /** A hand-edited link can mix rarities: flagged, the chain would refuse it. */
+    get mixed() { return !!this.cfg && boundRarities(this.cfg, this.layers, this.infos).length > 1; },
+    /** Move the island to `r`: the rarity-bound parts switch to `r` art (alignScene), shared parts stay. */
+    setRarity(r, keep) {
+        if (!RARITIES.includes(r) || !this.cfg) { return []; }
+        const from = this.rarity;
+        const {layers, switched} = alignScene(this.cfg, keep ? {...this.layers, ...keep} : this.layers, r, this.infos);
+        this.designRarity = r;
+        this.layers = layers;
+        if (!this.tintAllowed) { this.tintOn = false; }
+        const moved = switched.filter((n) => !keep || !(n in keep));
+        this.notice = from !== r ? 'Your island is now ' + r + (moved.length ? ': ' + listText(moved.map((n) => this.layerLabel(n))) + ' switched to ' + r + ' parts too' : '') + '. An island\u2019s parts share its rarity.' : '';
+        this.changed();
+        return moved;
+    },
+
+    // ---------------- tabs (= the layers; Tint for the rarities that take one)
     get sceneLayers() {
         if (!this.cfg) { return []; }
         return orderedLayers(this.cfg).filter((name) => ((this.cfg.layers[name] || {}).allowed || []).includes(this.rarity));
     },
     get tabs() {
-        const t = [{key: 'deeds', label: 'TerraKits'}];
+        const t = [];
         for (const name of this.sceneLayers) { t.push({key: name, label: this.layerLabel(name)}); }
         if (this.tintAllowed) { t.push({key: 'tint', label: 'Tint'}); }
         return t;
@@ -227,16 +297,39 @@ export function islandsBuilder(chain) {
     /** The owner can change this layer after terraforming (contract mutableLayers, e.g. sky and fx). */
     isMutable(name) { return isMutableLayer(this.cfg, name); },
     isShared(name) { return isSharedLayer(this.cfg, name); },
-    setTab(k) { this.tab = k; this.$nextTick(() => { const g = this.$refs.grid; if (g) { g.scrollTop = 0; g.scrollLeft = 0; } }); },
-    isLayerTab() { return this.tab !== 'deeds' && this.tab !== 'tint'; },
-    tabBadge(k) {
-        if (k === 'deeds') { return this.selected.length ? String(this.selected.length) : ''; }
-        return '';
+    setTab(k) { this.tab = k; this.$nextTick(() => this.revealSelected()); },
+    /** Scroll the option list to the chosen part (lists hold every rarity: the pick can sit far down / right). */
+    revealSelected() {
+        const g = this.$refs.grid;
+        if (!g || !g.querySelector) { return; }
+        g.scrollTop = 0;
+        const list = g.querySelector('.isb-cards');
+        if (list) { list.scrollLeft = 0; }
+        const card = g.querySelector('.isb-options .isb-card.selected');
+        if (!card || !list) { return; }
+        const li = card.parentElement;
+        if (list.scrollWidth > list.clientWidth + 4) { list.scrollLeft = Math.max(0, li.offsetLeft - list.offsetLeft - 8); } else if (g.scrollHeight > g.clientHeight + 4) { g.scrollTop = Math.max(0, li.offsetTop - list.offsetTop - 8); }
     },
+    isLayerTab() { return this.tab !== 'tint'; },
     /** Category icon of a tab (public/images/islands/tab-<key>[-on].svg; "on" = brand colours, shown on the active tab). */
     tabIcon(k, on) { return TAB_ICONS.includes(k) ? '/images/islands/tab-' + k + (on ? '-on' : '') + '.svg' : ''; },
     /** An optional layer left on None: its tab icon is dimmed. */
-    tabEmpty(k) { return k !== 'deeds' && k !== 'tint' && !this.layers[k]; },
+    tabEmpty(k) { return k !== 'tint' && !this.layers[k]; },
+    /** Rarity of the part chosen for a layer, like the Flovatar / Flobot / Likee rail: common | epic | legendary;
+     *  'any' for shared parts and 'none' for an empty layer or the tint (neutral face). */
+    partRarity(k) {
+        if (k === 'tint') { return 'none'; }
+        const t = this.layers[k] ? this.infos[this.layers[k]] : null;
+        if (!t) { return 'none'; }
+        return RARITIES.includes(t.rarity) ? t.rarity : 'any';
+    },
+    /** Rail class of a layer: its part's rarity colour (isb-cat-r-<rarity>; shared / empty = neutral). */
+    catClass(k) { return 'isb-cat-r-' + this.partRarity(k); },
+    catTitle(k) {
+        const r = this.partRarity(k);
+        if (k === 'tint') { return 'Tint: ' + (this.tintValue ? this.tintValue.toUpperCase() : 'none'); }
+        return this.layerLabel(k) + ': ' + this.layerName(k) + (r === 'none' ? '' : r === 'any' ? ' (any rarity)' : ' (' + r + ')');
+    },
     nextTab() {
         const keys = this.tabs.map((t) => t.key);
         const i = keys.indexOf(this.tab);
@@ -249,15 +342,21 @@ export function islandsBuilder(chain) {
         if (((this.cfg.layers[name] || {}).required || []).includes(this.rarity)) { return true; }
         return name === DISPLAY_LAYER && this.optionsFor(name).length > 0;
     },
-    /** Shared layers (sky, effects, display) list every enabled template, whatever the rarity; others are rarity-locked. */
-    optionsFor(name) { return layerOptions(this.cfg, name, this.rarity); },
-    rarityTag(t) { return t && t.rarity !== this.rarity && t.rarity !== 'any' ? t.rarity : ''; },
-    get infos() { const m = {}; for (const t of ((this.cfg && this.cfg.templates) || [])) { m[t.id] = t; } return m; },
+    /** v3: every option of the layer, all rarities (rarity-bound parts of another rarity move the island to it). */
+    optionsFor(name) { return allLayerOptions(this.cfg, name); },
+    /** Options that fit the island's current rarity (defaults, randomize). */
+    fitOptions(name) { return layerOptions(this.cfg, name, this.rarity); },
+    /** Rarity chip of an option card: its rarity (shared "any" parts carry none). */
+    rarityTag(t) { return t && RARITIES.includes(t.rarity) ? t.rarity : ''; },
+    /** Picking this option changes the island's rarity. */
+    changesRarity(name, t) { return !!t && !this.isShared(name) && RARITIES.includes(t.rarity) && t.rarity !== this.rarity; },
     get tintAllowed() { return !!this.cfg && (this.cfg.tintRarities || []).includes(this.rarity); },
     get tintValue() { return this.tintAllowed && this.tintOn && isHexColor(this.tint) ? this.tint.toLowerCase() : null; },
     get problems() {
         if (!this.cfg) { return []; }
-        const p = validateScene(this.cfg, this.rarity, this.layers, this.tintValue, this.infos);
+        const p = [];
+        if (this.mixed) { p.push('Parts of different rarities: an island\u2019s parts must all be ' + this.rarity + ' (except sky, effects and display).'); }
+        p.push(...validateScene(this.cfg, this.rarity, this.layers, this.tintValue, this.infos));
         // the contract marks the display required (all rarities); before that the builder required it once art existed
         if (this.isRequired(DISPLAY_LAYER) && this.sceneLayers.includes(DISPLAY_LAYER) && !this.layers[DISPLAY_LAYER]) { p.push('Pick a display'); }
         return [...new Set(p)];
@@ -265,23 +364,26 @@ export function islandsBuilder(chain) {
     get selectedInfo() { const id = this.layers[this.tab]; return id ? this.infos[id] || null : null; },
     isAnimated(t) { return !!(t && t.metadata && (t.metadata.animated || /anim/i.test(String(t.metadata.motion || '')))) || /\(animated\)/i.test((t && t.description) || ''); },
     usedBy(t) { const n = Number((t && t.usage) || 0); return n === 1 ? '1 island' : n + ' islands'; },
-    missingLayers() { return this.sceneLayers.filter((n) => this.isRequired(n) && !this.optionsFor(n).length); },
+    missingLayers() { return this.sceneLayers.filter((n) => this.isRequired(n) && !this.fitOptions(n).length); },
+    /** v3 default: EVERY layer gets a part (the first option of the design rarity), optional ones too (they can be set
+     *  to None by hand where the rules allow it). */
     defaultScene() {
         const layers = {};
         for (const name of this.sceneLayers) {
-            const opts = this.optionsFor(name);
-            if (opts.length && (this.isRequired(name) || name === 'sky' || name === 'structure')) { layers[name] = opts[0].id; }
+            const opts = layerOptions(this.cfg, name, this.designRarity);
+            if (opts.length) { layers[name] = opts[0].id; }
         }
         this.layers = layers;
         this.tintOn = false;
         this.changed();
     },
+    /** Random parts for every layer, keeping the island's rarity (pick a part of another rarity to change it). */
     randomize() {
+        const r = this.rarity;
         const layers = {};
         for (const name of this.sceneLayers) {
-            const opts = this.optionsFor(name);
-            if (!opts.length) { continue; }
-            if (this.isRequired(name) || Math.random() < (RANDOM_FILL[name] ?? 0.6)) { layers[name] = opts[Math.floor(Math.random() * opts.length)].id; }
+            const opts = layerOptions(this.cfg, name, r);
+            if (opts.length) { layers[name] = opts[Math.floor(Math.random() * opts.length)].id; }
         }
         this.layers = layers;
         if (this.tintAllowed) {
@@ -292,12 +394,19 @@ export function islandsBuilder(chain) {
         this.changed();
     },
     pick(name, id) {
-        const l = {...this.layers};
         if (id === null || id === '' || id === undefined) {
             if (this.isRequired(name)) { return; }
+            const l = {...this.layers};
             delete l[name];
-        } else { l[name] = Number(id); }
-        this.layers = l;
+            this.layers = l;
+            this.notice = '';
+            this.changed();
+            return;
+        }
+        const t = this.infos[Number(id)];
+        if (!t || t.layer !== name || !t.enabled || postMintOnly(t)) { return; }
+        if (this.changesRarity(name, t)) { this.setRarity(t.rarity, {[name]: t.id}); return; }
+        this.layers = {...this.layers, [name]: t.id};
         this.notice = '';
         this.changed();
     },
@@ -312,7 +421,7 @@ export function islandsBuilder(chain) {
     },
     prefetch(r) {
         if (!this.cfg) { return; }
-        for (const t of (this.cfg.templates || []).filter((x) => x.enabled && (x.rarity === r || templateFits(this.cfg, x, x.layer, r)))) { loadSvg(t.id).catch(() => {}); }
+        for (const t of (this.cfg.templates || []).filter((x) => x.enabled && !postMintOnly(x) && templateFits(this.cfg, x, x.layer, r))) { loadSvg(t.id).catch(() => {}); }
     },
     async renderPreview() {
         if (!this.cfg) { return; }
@@ -326,11 +435,16 @@ export function islandsBuilder(chain) {
         } catch (e) { console.log(e); }
         this.previewBusy = false;
     },
-    /** Option thumbnails of the active tab: the current scene with that option swapped in (no sky, except on Sky). */
+    /** Option thumbnails of the active tab: the scene you get by clicking it (an option of another rarity shows the
+     *  island moved to that rarity), without the sky except on Sky. */
     optionLayers(name, id) {
-        const l = {...this.layers};
+        let l = {...this.layers};
+        if (id === null) { delete l[name]; } else {
+            l[name] = id;
+            const t = this.infos[id];
+            if (this.changesRarity(name, t)) { l = alignScene(this.cfg, l, t.rarity, this.infos).layers; }
+        }
         if (name !== 'sky') { delete l.sky; }
-        if (id === null) { delete l[name]; } else { l[name] = id; }
         return l;
     },
     thumbKey(name, id) { return name + ':' + (id === null ? 'none' : id); },
@@ -343,9 +457,15 @@ export function islandsBuilder(chain) {
         if (this.isLayerTab()) {
             const name = this.tab;
             if (!this.isRequired(name)) { jobs.push([this.thumbKey(name, null), this.optionLayers(name, null), this.tintValue]); }
-            for (const t of this.optionsFor(name)) { jobs.push([this.thumbKey(name, t.id), this.optionLayers(name, t.id), this.tintValue]); }
+            for (const t of this.optionsFor(name)) {
+                const l = this.optionLayers(name, t.id);
+                // tint only where the option's island takes one
+                const r = sceneRarity(this.cfg, l, this.infos) || this.rarity;
+                jobs.push([this.thumbKey(name, t.id), l, (this.cfg.tintRarities || []).includes(r) ? this.tintValue : null]);
+            }
         }
         const next = {};
+        let shown = 0;
         for (const [key, layers, tint] of jobs) {
             const sig = JSON.stringify([layers, tint]);
             let url = thumbUrls.get(sig);
@@ -356,17 +476,20 @@ export function islandsBuilder(chain) {
                 thumbUrls.set(sig, url);
             }
             next[key] = url;
+            // show the first ones while the rest of a long (all-rarity) list still loads
+            if (++shown % 12 === 0) { this.thumbs = {...next}; }
         }
         if (token !== this._thumbToken) { return; }
         this.thumbs = next;
         // keep the cache bounded: drop URLs no longer shown
-        if (thumbUrls.size > 160) {
+        if (thumbUrls.size > 240) {
             const live = new Set(Object.values(next));
             for (const [sig, url] of thumbUrls) { if (!live.has(url)) { URL.revokeObjectURL(url); thumbUrls.delete(sig); } }
         }
     },
 
-    // ---------------- permalink (#r=epic&sky=28&base=31&tint=ef2ac1), like the Sportvatar builder's hash
+    // ---------------- permalink (#r=epic&sky=28&base=31&tint=ef2ac1), like the Sportvatar builder's hash; r is
+    // informative (the rarity follows from the parts), kept so older links still open at their rarity
     writeHash() {
         const p = new URLSearchParams();
         p.set('r', this.rarity);
@@ -378,15 +501,18 @@ export function islandsBuilder(chain) {
         const h = window.location.hash.replace(/^#/, '');
         if (!h) { return; }
         const p = new URLSearchParams(h);
-        const r = p.get('r');
-        if (RARITIES.includes(r)) { this.previewRarity = r; }
-        const layers = {};
-        for (const name of this.sceneLayers) {
+        const picked = {};
+        for (const name of orderedLayers(this.cfg)) {
             const id = Number(p.get(name));
             const t = this.infos[id];
-            if (templateFits(this.cfg, t, name, this.rarity) && !postMintOnly(t)) { layers[name] = id; }
+            if (t && t.layer === name && t.enabled && !postMintOnly(t)) { picked[name] = id; }
         }
-        if (this.sceneLayers.every((n) => !this.isRequired(n) || layers[n])) { this.layers = layers; }
+        // rarity: the base's (always rarity-bound), else the link's r, else the parts'
+        const r = (this.infos[picked.base] && RARITIES.includes(this.infos[picked.base].rarity) && this.infos[picked.base].rarity)
+            || (RARITIES.includes(p.get('r')) ? p.get('r') : null) || sceneRarity(this.cfg, picked, this.infos) || this.designRarity;
+        if (!Object.keys(picked).length) { this.designRarity = r; return; }
+        this.designRarity = r;
+        this.layers = alignScene(this.cfg, picked, r, this.infos).layers;
         const tint = '#' + (p.get('tint') || '');
         if (this.tintAllowed && isHexColor(tint)) { this.tint = tint; this.tintOn = true; }
     },
@@ -427,49 +553,45 @@ export function islandsBuilder(chain) {
     // ---------------- main button (Sportvatar: one call to action under the preview, a warning tooltip above it)
     get cta() {
         if (!this.cfg) { return {label: 'Terraform', disabled: true, hint: ''}; }
+        if (this.missingLayers().length) { return {label: 'Terraform', disabled: true, hint: 'No ' + this.rarity + ' art for ' + this.missingLayers().map((n) => this.layerLabel(n)).join(', ') + ' yet.'}; }
+        if (this.problems.length) { return {label: 'Terraform', disabled: true, hint: this.problems[0]}; }
         if (!this.user) { return {label: 'Connect to terraform', action: 'connect', hint: ''}; }
         if (this.dapper()) { return {label: 'Terraform', disabled: true, hint: 'Dapper Wallet can\u2019t sign this transaction. Use Flow Wallet.'}; }
         if (this.status === 'loading') { return {label: 'Reading wallet\u2026', disabled: true, hint: ''}; }
         if (this.status === 'error') { return {label: 'Try again', action: 'reload', hint: this.error}; }
-        if (!this.hasDeeds) { return {label: this.packs.length ? 'Open a pack' : 'No TerraKits', action: this.packs.length ? 'deeds' : '', disabled: !this.packs.length, hint: this.selectionHint}; }
-        if (!this.deedsReady) { return {label: this.mode === 'fuse' ? 'Pick 5 TerraKits' : 'Pick your TerraKit', action: 'deeds', hint: this.tab === 'deeds' ? '' : this.selectionHint}; }
         const blocked = chain.blocked ? chain.blocked(this.cfg) : '';
         if (blocked) { return {label: 'Terraform', disabled: true, hint: blocked}; }
-        if (this.missingLayers().length) { return {label: 'Terraform', disabled: true, hint: 'No ' + this.rarity + ' art for ' + this.missingLayers().map((n) => this.layerLabel(n)).join(', ') + ' yet.'}; }
-        if (this.problems.length) { return {label: 'Terraform', disabled: true, hint: this.problems[0]}; }
-        return {label: 'Terraform island', action: 'review', hint: ''};
+        // the dialog picks the TerraKit, or explains what is missing (and opens packs)
+        return {label: 'Terraform island', action: 'review', hint: this.status === 'ready' && !this.canPay ? 'Needs ' + this.needText + '.' : ''};
     },
     ctaClick() {
         const c = this.cta;
         if (c.disabled) { return; }
-        if (c.action === 'connect') { this.connect(); } else if (c.action === 'reload') { this.loadInventory(); } else if (c.action === 'review') { this.openReview(); } else if (c.action === 'deeds') {
-            this.setTab('deeds');
-            this.$nextTick(() => { const g = this.$refs.grid; if (g && g.scrollIntoView) { g.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } });
-        }
+        if (c.action === 'connect') { this.connect(); } else if (c.action === 'reload') { this.loadInventory(); } else if (c.action === 'review') { this.openReview(); }
     },
     get stepState() {
+        const kit = this.step === 'done' || (this.review && this.deedsReady);
         return {
-            deeds: this.deedsReady || this.step === 'done' ? 'done' : (this.tab === 'deeds' && !this.review ? 'active' : ''),
-            design: this.review || this.step === 'done' ? 'done' : (this.tab !== 'deeds' ? 'active' : ''),
-            terraform: this.step === 'done' ? 'done' : (this.review ? 'active' : ''),
+            design: this.review || this.step === 'done' ? 'done' : 'active',
+            kit: kit ? 'done' : (this.review ? 'active' : ''),
+            terraform: this.step === 'done' ? 'done' : (this.review && this.deedsReady ? 'active' : ''),
         };
     },
+    /** The burn ring on the stage: what this island costs (and the ready flame once the wallet holds it). */
     get burnText() {
-        if (!this.fromDeeds) { return 'Pick a TerraKit to terraform \u2022 '; }
-        const n = this.selected.length;
-        if (this.mode === 'fuse' && n < 5) { return 'Fuse 5 ' + this.selectedRarity + ' TerraKits \u2022 ' + n + ' of 5 picked \u2022 '; }
-        return 'You will burn ' + (n === 1 ? 'a ' + this.selectedRarity + ' TerraKit' : n + ' ' + this.selectedRarity + ' TerraKits') + ' \u2022 ';
+        const p = this.pay;
+        return 'Burns 1 ' + this.rarity + ' TerraKit' + (p.lower ? ' \u2022 or fuse 5 ' + p.lower : '') + ' \u2022 ';
     },
+    get burnReady() { return this.status === 'ready' && this.canPay; },
 
-    // ---------------- review + sign (dialog)
+    // ---------------- review + pick the TerraKit + sign (dialog)
     openReview() {
-        if (!this.deedsReady || this.problems.length || !this.user || this.dapper()) { return; }
+        if (this.problems.length || !this.user || this.dapper()) { return; }
         this._returnFocus = document.activeElement;
         // snapshot: the dialog keeps showing what is being signed (the inventory reloads after the burn)
-        const deeds = this.selectedDeeds.map((d) => ({id: d.id, rarity: d.rarity, templateId: d.templateId}));
         this.snap = {
-            rarity: this.rarity, deeds, fused: deeds.length === 5, deedRarity: this.selectedRarity, tint: this.tintValue,
-            parts: this.sceneLayers.map((n) => ({key: n, layer: this.layerLabel(n), name: this.layerName(n),
+            rarity: this.rarity, tint: this.tintValue,
+            parts: this.sceneLayers.map((n) => ({key: n, layer: this.layerLabel(n), name: this.layerName(n), rarity: this.partRarity(n),
                 note: this.isMutable(n) ? 'change any time' : ''})),
             mutable: this.sceneLayers.filter((n) => this.isMutable(n)),
             mutableText: listText(this.sceneLayers.filter((n) => this.isMutable(n)).map(mutableNoun)),
@@ -480,10 +602,17 @@ export function islandsBuilder(chain) {
         this.understood = false;
         this.txError = '';
         this.txStatus = '';
+        this.chainCheck = '';
+        this.packMessage = '';
+        if (!this.deedsReady) { this.selected = []; }
         document.documentElement.classList.add('isb-modal-open');
-        this.checkOnChain();
+        if (this.status === 'ready') {
+            if (this.deedsReady) { this.checkOnChain(); } else { this.autoPay(); }
+        } else if (this.status !== 'loading') { this.loadInventory(); }
         this.$nextTick(() => { const el = this.$refs.reviewClose; if (el) { el.focus(); } });
     },
+    /** What the dialog burns (snapshot of the picked inventory objects). */
+    get burnDeeds() { return this.selectedDeeds.map((d) => ({id: d.id, rarity: d.rarity, templateId: d.templateId, asset: d.asset})); },
     closeReview() {
         if (this.step === 'signing') { return; }
         this.review = false;
@@ -502,11 +631,14 @@ export function islandsBuilder(chain) {
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     },
     async checkOnChain() {
+        if (!this.deedsReady) { this.chainCheck = ''; return; }
+        const token = this._checkToken = (this._checkToken || 0) + 1;
         this.chainCheck = 'checking';
+        let res = 'ok';
         try {
             await chain.checkScene({rarity: this.rarity, layers: {...this.layers}, tint: this.tintValue, deeds: this.selectedDeeds, user: this.user});
-            this.chainCheck = 'ok';
-        } catch (e) { this.chainCheck = chain.errorText(e) || 'The island contract can\u2019t check this scene right now.'; }
+        } catch (e) { res = chain.errorText(e) || 'The island contract can\u2019t check this scene right now.'; }
+        if (token === this._checkToken) { this.chainCheck = res; }
     },
     layerName(name) { const id = this.layers[name]; return id && this.infos[id] ? this.infos[id].name : 'None'; },
     get canSign() { return this.step === 'review' && this.understood && this.chainCheck === 'ok' && this.deedsReady && !this.dapper() && !!this.user; },
@@ -515,12 +647,14 @@ export function islandsBuilder(chain) {
         this.step = 'signing';
         this.txStatus = chain.signPrompt;
         this.txError = '';
+        this.snap = {...this.snap, deeds: this.burnDeeds, fused: this.mode === 'fuse'};
         try {
             // the adapter signs, waits for the chain and indexes the island (the island page reads it right away)
             this.islandId = await chain.terraform({ids: [...this.selected], deeds: this.selectedDeeds, layers: {...this.layers}, tint: this.tintValue, user: this.user,
                 onTx: (id) => { this.txId = id; }, onStatus: (s) => { this.txStatus = s; }});
             this.txStatus = '';
             this.step = 'done';
+            this.selected = [];
             this.loadInventory();
         } catch (e) {
             this.step = 'review';
@@ -534,8 +668,9 @@ export function islandsBuilder(chain) {
         this.step = 'build';
         this.islandId = null;
         this.txId = '';
+        this.selected = [];
         document.documentElement.classList.remove('isb-modal-open');
-        this.setTab('deeds');
+        this.setTab(this.tabs.length ? this.tabs[0].key : 'base');
     },
     });
 }

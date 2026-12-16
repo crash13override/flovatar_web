@@ -211,12 +211,22 @@ class IslandsTest extends TestCase
         // category tabs use the icon files (idle + selected), never inline placeholder symbols
         $this->assertStringContainsString(':src="tabIcon(t.key, true)"', $b->getContent());
         $this->assertStringNotContainsString('isb-i-sky', $b->getContent());
-        foreach (['deeds', 'sky', 'base', 'structure', 'fub', 'display', 'foreground', 'fx', 'tint'] as $tabKey) {
+        foreach (['sky', 'base', 'structure', 'fub', 'display', 'foreground', 'fx', 'tint'] as $tabKey) {
             $this->assertFileExists(public_path('images/islands/tab-' . $tabKey . '.svg'));
             $this->assertFileExists(public_path('images/islands/tab-' . $tabKey . '-on.svg'));
         }
         // copy: the redeemed items are "TerraKits" everywhere users read it (never "land deed(s)" / "Deeds")
-        $this->assertStringContainsString('<span class="n">1</span> TerraKits</button>', $b->getContent());
+        // builder v3 (Luca 16 Dec 2026): the sidebar = only the layers, each coloured by its part's rarity; the TerraKit
+        // (or fuse 5) is picked in the review dialog, like the Flobot kit
+        $this->assertStringContainsString('<span class="n">1</span> Design</button>', $b->getContent());
+        $this->assertStringContainsString('<span class="n">2</span> TerraKit</button>', $b->getContent());
+        foreach ([':class="[catClass(t.key), tab === t.key ? \'active\' : \'\']"', 'data-islands="pay"', 'data-islands="pay-fuse"', 'data-islands="fuse-pool"',
+            'data-islands="pay-missing"', 'data-islands="packs"', 'designAs(r)', 'x-text="rarity"'] as $v3) {
+            $this->assertStringContainsString($v3, $b->getContent(), $v3);
+        }
+        foreach (['data-islands="mode-fuse"', 'setPreviewRarity', 'isb-preview-rarity', "tab === 'deeds'", 'Just looking? Preview'] as $gone) {
+            $this->assertStringNotContainsString($gone, $b->getContent(), $gone);
+        }
         $this->assertStringContainsString('each holds an Asteroid TerraKit, a FUB TerraKit and a Flobot Kit', $b->getContent());
         foreach ([$r->getContent(), $b->getContent(), $this->get('/islands')->getContent()] as $html) {
             $this->assertStringNotContainsStringIgnoringCase('land deed', $html);

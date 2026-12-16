@@ -64,6 +64,16 @@ category column with icons, info card, thumbnail grid, big animated preview with
 PNG with the UNMINTED stamp / Terraform, review dialog with the burn confirmation, "Congratulations" → island page;
 phones = the Sportvatar mobile layout). It lives on Solana only; the old `/islands/terraform` page is gone.
 
+**v3 (Luca, 16 Dec 2026)** — same on both hosts (shared partial + component): the sidebar lists only the layers (+ Tint
+on epic/legendary), every layer has a part from the start, each layer offers the parts of all rarities, and each
+sidebar item has the rarity colour of its part (Flovatar/Flobot/Likee rail colours: common light grey + grey slab, epic
+yellow, legendary pink; shared sky/fx/display parts, empty layers and Tint = white). The island rarity is derived from
+the parts (`compose.mjs` `sceneRarity`): both chains require every rarity-bound part (base, structure, fub, foreground)
+to have the island's rarity, so picking a part of another rarity moves the island there and switches the other
+rarity-bound parts to that rarity's first option (`alignScene`). The TerraKit is chosen in the review dialog like the
+Flobot kit: 1 TerraKit of the island's rarity, or 5 of the tier below to fuse (`payOptions`); without one the dialog
+says what is needed, offers "Or design a <rarity> island" for the rarities the wallet can pay, and lists unopened packs.
+
 - **Routes** (`routes/solana-islands.php`, islands host only): `/builder/asteroid` → `SolanaIslandsController::builder`,
   registered only when the islands host IS the Solana site host (`SOLANA_SITE_HOST`), because the page uses the site
   layout (v2 navigation, chain pill, `window.FlovatarWallet`). `/islands/terraform` and `/islands/build` answer **302**
