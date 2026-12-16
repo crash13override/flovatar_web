@@ -157,7 +157,7 @@ class SolanaNavTest extends TestCase
         $this->assertStringContainsString("'.modal-wrapper, [aria-modal=\"true\"]", $html, 'steps aside for legacy modals and aria-modal dialogs');
         $this->assertStringContainsString('x-on:click="dismiss()" data-sol-welcome="close"', $html, 'still dismissible');
         $this->assertLessThan(strpos($html, 'data-sol-welcome>'), strpos($html, 'window.solWelcomeData'), 'factory defined before the element');
-        $this->assertStringContainsString('You\'re on <b>Flovatar Solana</b>. Sign in with Phantom, Solflare, Backpack or another Solana wallet.', $html, 'no Privy in the test env: no email promise');
+        $this->assertStringContainsString('You\'re on <b>Flovatar Solana</b>. Sign in with MetaMask, Phantom, Solflare, Backpack or another Solana wallet.', $html, 'no Privy in the test env: no email promise');
         $this->assertStringContainsString('href="/portal">Portal</a>', $html);
         $this->assertStringContainsString('href="https://testnet.flovatar.com/privacy">Flow site</a>', $html);
 
