@@ -28,6 +28,7 @@ import {islandsBuilder} from '../islands/builder.mjs';
 import {islandPage} from '../islands/page.mjs';
 import {islandsFromManifest, demoIslands, parseIslandQuery} from '../islands/belt/orbits.mjs';
 import {islandTerraformTx} from '../flow/island-terraform.tx';
+import {islandTerraformNamedTx} from '../flow/island-terraform-named.tx';
 import {islandSetNameDescriptionTx} from '../flow/island-set-name-description.tx';
 import {islandOpenPackTx} from '../flow/island-open-pack.tx';
 import {islandUpdateResidentsTx} from '../flow/island-update-residents.tx';
@@ -563,8 +564,16 @@ if (CFG) {
             ]});
         },
         signPrompt: 'Confirm the transaction in your wallet\u2026',
-        async terraform({ids, layers, tint, user, onTx, onStatus}) {
-            const txId = await islandTerraformTx(ids, layers, tint);
+        /** Optional name at terraform: contract setName (1..nameMaxLength characters, free). Hidden while edits are
+         *  paused or when the contract charges a "name" fee (the builder sends no payment). */
+        nameRules(cfg) {
+            const p = (cfg && cfg.paused) || {};
+            if (p.all || p.edit || ((cfg && cfg.fees) || []).includes('name')) { return null; }
+            return {max: Number(cfg.maxName) || 32, unit: 'chars', checked: false};
+        },
+        async terraform({ids, layers, tint, name, user, onTx, onStatus}) {
+            // a name = the named template (terraform + setName, one transaction); none = the pinned island-terraform as before
+            const txId = name ? await islandTerraformNamedTx(ids, layers, tint, name) : await islandTerraformTx(ids, layers, tint);
             onTx(txId);
             onStatus('Terraforming\u2026 waiting for the Flow blockchain to seal the transaction.');
             const tx = await sealed(txId);

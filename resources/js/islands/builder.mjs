@@ -26,8 +26,12 @@
  *   openPack(id, onSent)           opens a pack (onSent() once the transaction is on its way); resolves when done
  *   errorText(e)                   user-facing text of a chain / wallet error
  *   readError                      text when the wallet can't be read
- *   checkScene({rarity, layers, tint, deeds})   dry run of the terraform; throws when the chain refuses it
- *   terraform({ids, deeds, layers, tint, user, onTx, onStatus})  -> island id (or null when not found yet)
+ *   checkScene({rarity, layers, tint, deeds, name})   dry run of the terraform; throws when the chain refuses it
+ *   terraform({ids, deeds, layers, tint, name, user, onTx, onStatus})  -> island id (or null when not found yet); a
+ *                                  non-empty `name` is set IN THE SAME transaction (one signature), '' = no name
+ *   nameRules(cfg)                 optional: {max, unit: 'chars'|'bytes', checked} of the optional island name asked in
+ *                                  the review dialog, or null when the chain can't name an island right now (edit paused,
+ *                                  a name fee configured) — the field is then hidden. `checked`: checkScene uses the name
  *   signPrompt / waitText          status texts while signing / waiting for the chain
  *   blocked(cfg)                   optional: a reason the chain doesn't accept terraforms now (paused), or ''
  *   deedImage(deed)                optional: TerraKit art URL (default /api/image/template/<templateId>)
@@ -36,6 +40,7 @@ import {composeScene, displayFix, sceneBytes, validateScene, isHexColor, RARITIE
     listText, templateFits, postMintOnly, layerOptions, orderedLayers, templateScreen, screenFragment, insertScreen, SCREEN_PLACEHOLDER,
     allLayerOptions, sceneRarity, boundRarities, alignScene, payOptions} from './compose.mjs';
 import {withWatermark} from './watermark.mjs';
+import {nameLength, nameError, cleanName} from './island-name.mjs';
 
 const svgs = {};               // template id -> {svg, svgFront, svgLength, svgFrontLength} (outside Alpine: big strings)
 const pending = {};            // template id -> in-flight load
@@ -120,6 +125,7 @@ export function islandsBuilder(chain) {
     txStatus: '',
     txError: '',
     islandId: null,
+    islandName: '',      // optional name typed in the review dialog (signed with the terraform when valid + non-empty)
     tints: TINTS,
     rarities: RARITIES,
 
@@ -138,6 +144,7 @@ export function islandsBuilder(chain) {
         });
         this.$watch('tab', () => this.renderThumbs());
         this.$watch('notice', (n) => { clearTimeout(this._noticeTimer); if (n) { this._noticeTimer = setTimeout(() => { this.notice = ''; }, 8000); } });
+        this.$watch('islandName', () => this.nameChanged());
         this.watchUser((u) => { if (u) { this.loadInventory(); } else { this.inv = null; this.selected = []; this.status = 'idle'; } });
     },
 
@@ -641,21 +648,42 @@ export function islandsBuilder(chain) {
         this.chainCheck = 'checking';
         let res = 'ok';
         try {
-            await chain.checkScene({rarity: this.rarity, layers: {...this.layers}, tint: this.tintValue, deeds: this.selectedDeeds, user: this.user});
+            await chain.checkScene({rarity: this.rarity, layers: {...this.layers}, tint: this.tintValue, deeds: this.selectedDeeds, user: this.user, name: this.signName});
         } catch (e) { res = chain.errorText(e) || 'The island contract can\u2019t check this scene right now.'; }
         if (token === this._checkToken) { this.chainCheck = res; }
     },
     layerName(name) { const id = this.layers[name]; return id && this.infos[id] ? this.infos[id].name : 'None'; },
-    get canSign() { return this.step === 'review' && this.understood && this.chainCheck === 'ok' && this.deedsReady && !this.dapper() && !!this.user; },
+
+    // ---------------- optional island name (review dialog; signed in the SAME transaction as the terraform)
+    /** {max, unit, checked} of this chain, or null when an island can't be named right now (field hidden). */
+    get nameRules() { return this.cfg && chain.nameRules ? chain.nameRules(this.cfg) : null; },
+    get nameOn() { return !!this.nameRules; },
+    get nameMax() { return this.nameRules ? this.nameRules.max : 0; },
+    /** The name that is signed ('' = none: also when naming is off). */
+    get cleanName() { return this.nameOn ? cleanName(this.islandName) : ''; },
+    /** Why the typed name can't be signed ('' when fine or empty). Blocks the Sign button. */
+    get nameError() { return this.nameOn ? nameError(this.islandName, this.nameMax, this.nameRules.unit) : ''; },
+    /** "12/32" (Solana counts UTF-8 bytes, Flow characters). */
+    get nameCount() { return this.nameOn ? nameLength(this.cleanName, this.nameRules.unit) + '/' + this.nameMax : ''; },
+    /** The name that goes into the dry run / the transaction: only a valid, non-empty one. */
+    get signName() { return this.nameError ? '' : this.cleanName; },
+    nameChanged() {
+        // the chain's dry run includes the name (Solana simulation): re-check shortly after typing stops
+        if (!this.nameRules || !this.nameRules.checked || !this.review || this.step !== 'review') { return; }
+        clearTimeout(this._nameTimer);
+        this._nameTimer = setTimeout(() => { if (!this.nameError && this.review && this.step === 'review') { this.checkOnChain(); } }, 450);
+    },
+    get canSign() { return this.step === 'review' && this.understood && this.chainCheck === 'ok' && this.deedsReady && !this.dapper() && !!this.user && !this.nameError; },
     async terraform() {
         if (!this.canSign) { return; }
         this.step = 'signing';
         this.txStatus = chain.signPrompt;
         this.txError = '';
-        this.snap = {...this.snap, deeds: this.burnDeeds, fused: this.mode === 'fuse'};
+        const name = this.signName;
+        this.snap = {...this.snap, deeds: this.burnDeeds, fused: this.mode === 'fuse', name};
         try {
             // the adapter signs, waits for the chain and indexes the island (the island page reads it right away)
-            this.islandId = await chain.terraform({ids: [...this.selected], deeds: this.selectedDeeds, layers: {...this.layers}, tint: this.tintValue, user: this.user,
+            this.islandId = await chain.terraform({ids: [...this.selected], deeds: this.selectedDeeds, layers: {...this.layers}, tint: this.tintValue, name, user: this.user,
                 onTx: (id) => { this.txId = id; }, onStatus: (s) => { this.txStatus = s; }});
             this.txStatus = '';
             this.step = 'done';
@@ -676,6 +704,7 @@ export function islandsBuilder(chain) {
         this.islandId = null;
         this.txId = '';
         this.selected = [];
+        this.islandName = '';
         document.documentElement.classList.remove('isb-modal-open');
         this.setTab(this.tabs.length ? this.tabs[0].key : 'base');
     },

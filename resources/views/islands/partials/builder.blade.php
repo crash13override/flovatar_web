@@ -192,6 +192,20 @@
 @endif
                         </dl>
 
+                        {{-- optional island name: signed in the SAME transaction as the terraform (hidden when the chain
+                             can't name islands right now: edits paused, a name fee) --}}
+                        <div class="isb-name" data-islands="name" x-show="nameOn && !(status === 'ready' && !canPay)">
+                            <label for="isb-name-input" class="isb-name-label">Name your island <small>(optional)</small></label>
+                            <div class="isb-name-row">
+                                <input id="isb-name-input" type="text" class="isb-name-input" x-model="islandName" maxlength="200" autocomplete="off" autocapitalize="words" spellcheck="false"
+                                       placeholder="e.g. Kaax Haven" :disabled="step === 'signing'" :aria-invalid="nameError ? 'true' : 'false'"
+                                       aria-describedby="isb-name-count isb-name-hint isb-name-err" @keydown.enter.prevent data-islands="name-input">
+                                <span id="isb-name-count" class="isb-name-count" :class="{over: nameError}" x-text="nameCount" data-islands="name-count"></span>
+                            </div>
+                            <p id="isb-name-err" class="isb-name-err" x-show="nameError" x-text="nameError" role="alert" data-islands="name-error"></p>
+                            <p id="isb-name-hint" class="isb-name-hint">You can also set or change it later on the island page.</p>
+                        </div>
+
                         {{-- the TerraKit to burn (like the Flobot kit): 1 of the island's rarity, or 5 of the tier below to fuse --}}
                         <div class="isb-pay" data-islands="pay">
                             <h3>TerraKit to burn</h3>
@@ -293,11 +307,12 @@
                             <span x-show="chainCheck && chainCheck !== 'checking' && chainCheck !== 'ok'" x-text="chainCheck"></span>
                         </p>
                         <p class="isb-error" x-show="txError" x-text="txError" data-islands="tx-error"></p>
+                        <p class="isb-name-block" x-show="nameError && step === 'review'" data-islands="name-block">Fix the island name above, or clear it, to terraform.</p>
                         <p class="isb-notice" x-show="txStatus" x-text="txStatus" aria-live="polite" data-islands="tx-status"></p>
                         <p x-show="txId && step === 'signing'" class="muted">Transaction <a :href="explorer(txId)" target="_blank" rel="noopener" class="mono" x-text="short(txId)"></a></p>
                         <div class="isb-modal-actions">
                             <button type="button" class="isb-btn" @click="closeReview()" :disabled="step === 'signing'"><span>Back to the builder</span></button>
-                            <button type="button" class="isb-btn isb-btn-burn" :class="{disabled: !canSign}" :aria-disabled="!canSign" @click="terraform()" data-islands="sign" x-show="!(status === 'ready' && !canPay)">
+                            <button type="button" class="isb-btn isb-btn-burn" :class="{disabled: !canSign}" :aria-disabled="!canSign" :title="nameError ? 'Island name: ' + nameError : ''" @click="terraform()" data-islands="sign" x-show="!(status === 'ready' && !canPay)">
                                 <span x-text="step === 'signing' ? 'Terraforming…' : (txError ? 'Try again' : 'Burn & terraform')"></span></button>
                         </div>
                     </div>
@@ -305,7 +320,7 @@
                     {{-- done (Sportvatar's "Congratulations" message) --}}
                     <div class="isb-modal-body isb-done" x-show="step === 'done'" data-islands="done">
                         <h2>Congratulations</h2>
-                        <p>Your island is in orbit<span x-show="islandId">: <b class="isb-designation" x-text="designation(islandId)"></b></span>. Welcome to the Kaax Asteroid Belt.</p>
+                        <p>Your island is in orbit<span x-show="islandId">: <b class="isb-designation" x-text="designation(islandId)"></b></span><span x-show="snap.name"><span x-show="!islandId">:</span> <b class="isb-done-name" x-text="'\u201C' + snap.name + '\u201D'" data-islands="done-name"></b></span>. Welcome to the Kaax Asteroid Belt.</p>
                         <p class="muted" x-show="txId">Transaction <a :href="explorer(txId)" target="_blank" rel="noopener" class="mono" x-text="short(txId)"></a></p>
                         <div class="isb-modal-actions">
                             <a x-show="islandId" :href="'/islands/' + islandId + '?new=1' + (user ? '&owner=' + user.addr : '')" class="isb-btn isb-btn-cta" data-islands="visit"><span>Go check it out</span></a>

@@ -526,3 +526,21 @@ html.isb-modal-open { overflow: hidden; }
   font-family: $staatliches; text-transform: uppercase; b { font-size: 34px; line-height: 1; } span { font-size: 14px; } }
 .isb-pay-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .isb-btn-light { border-color: $isb-peri; color: $isb-peri; &:hover { background: $isb-peri; color: $isb-ink; } }
+
+// optional island name at terraform (review dialog; signed in the same transaction)
+.isb-name { margin: 0 0 14px; padding: 12px 14px; border-radius: 4px; background: rgba(174, 215, 247, .08); box-shadow: inset 4px 0 0 $isb-peri;
+  .isb-name-label { display: block; margin: 0 0 6px; font-family: $staatliches; font-size: 22px; line-height: 1.1; color: $isb-peri;
+    small { font-family: inherit; font-size: 15px; color: rgba(255, 255, 255, .65); } }
+  .isb-name-row { display: flex; align-items: center; gap: 10px; }
+  input.isb-name-input { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 2px solid rgba(174, 215, 247, .55); border-radius: 4px;
+    background: #fff; color: $isb-ink; font-size: 17px; font-weight: 600; line-height: 1.2; box-shadow: none;
+    &::placeholder { color: rgba(26, 30, 45, .45); font-weight: 400; }
+    &:focus { outline: 3px solid $isb-yellow; outline-offset: 2px; border-color: $isb-peri; }
+    &[aria-invalid='true'] { border-color: $isb-orange; }
+    &:disabled { opacity: .6; } }
+  .isb-name-count { flex: none; min-width: 48px; font-variant-numeric: tabular-nums; font-size: 14px; text-align: right; color: rgba(255, 255, 255, .7); &.over { color: $isb-orange; font-weight: 700; } }
+  .isb-name-err { margin: 6px 0 0; color: $isb-yellow; font-size: 14px; font-weight: 700; }
+  .isb-name-hint { margin: 6px 0 0; font-size: 13px; color: rgba(255, 255, 255, .7); }
+  @include media('<tablet') { padding: 10px 12px; .isb-name-label { font-size: 20px; } input.isb-name-input { font-size: 16px; } } }
+.isb-name-block { margin: 10px 0 0; color: $isb-yellow; font-size: 14px; }
+.isb-done-name { color: #fff; }
