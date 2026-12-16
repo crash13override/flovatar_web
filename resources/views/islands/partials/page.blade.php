@@ -147,7 +147,7 @@
                         <div x-show="island && island.terraformedAt"><dt>Terraformed</dt><dd x-text="island && island.terraformedAt && new Date(island.terraformedAt).toLocaleDateString()"></dd></div>
                     </dl>
                     <p class="isl-downloads" x-show="island && island.png"><a :href="island && island.png" target="_blank" rel="noopener">PNG</a> · <a :href="island && island.full" target="_blank" rel="noopener">SVG</a></p>
-                    <div class="isl-panel isl-new" x-show="isNew" x-cloak><p><b>Welcome to your island!</b> Name it and move your NFTs in: drag them from your collection below onto the scene or the display.</p></div>
+                    <div class="isl-panel isl-new" x-show="isNew" x-cloak><p><b>Welcome to your island!</b> <span x-text="island && island.rawName ? 'Move' : 'Name it and move'">Name it and move</span> your NFTs in: drag them from your collection below onto the scene or the display.</p></div>
 
                     <div class="isp-tools" x-show="isOwner" x-cloak data-islands="owner">
                         {{-- one "Change …" per layer the contract lists as mutable (API settableLayers ⊂ config mutableLayers) --}}
