@@ -27,6 +27,7 @@ Route::get('components/{id}/{address}', [ItemController::class, 'flobit'])->wher
 Route::get('collectibles/{id}', [ItemController::class, 'collectible'])->whereNumber('id')->name('sol.collectible');
 Route::get('collectibles/{id}/{address}', [ItemController::class, 'collectible'])->whereNumber('id')->name('sol.collectible.addr');
 Route::get('sol/image/flovatar/{id}.svg', [ItemController::class, 'flovatarSvg'])->whereNumber('id')->name('sol.image.flovatar');
+Route::get('sol/image/flow-nobg/{id}.svg', [ItemController::class, 'flowNobgSvg'])->whereNumber('id')->middleware('throttle:600,1')->name('sol.image.flow-nobg');
 Route::get('sol/image/{kind}/{id}.svg', [ItemController::class, 'composedSvg'])->where('kind', 'flobot|collectible')->whereNumber('id')->name('sol.image.composed');
 
 // base58 only: a Flow address or a name on this host still reaches the Flow collection routes

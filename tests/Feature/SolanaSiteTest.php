@@ -377,7 +377,7 @@ class SolanaSiteTest extends TestCase
         $this->assertStringContainsString('href="/portal" data-portal-cta="outro"', $html);
         $this->assertSame('noindex, nofollow', $r->headers->get('X-Robots-Tag'));
         // Solana cache entry kept apart from the Flow one
-        $this->assertTrue(Cache::has('sol:home-v2-picks-v2'));
+        $this->assertTrue(Cache::has('sol:home-v2-picks-v3'));
 
         // the Flow homepage (v2 on) keeps the builder call to action and no Portal band
         config(['stealth.features.site_v2' => 'on']);

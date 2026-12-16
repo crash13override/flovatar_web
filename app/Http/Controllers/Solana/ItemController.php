@@ -54,6 +54,30 @@ class ItemController extends Controller
         return response($svg)->header('Content-Type', 'image/svg+xml')->header('Cache-Control', 'public, max-age=15');
     }
 
+    /**
+     * A Flow mainnet Flovatar without background, as on flovatar.com (the homepage stage of the Solana host: Luca 16 Dec),
+     * fetched from the art host (SOLANA_CHAIN_ART_HOST) and kept a day: same origin, so the stage can read its layers.
+     */
+    public function flowNobgSvg(string $id)
+    {
+        $host = Art::host();
+        abort_if($host === '' || (int) $id < 1 || (int) $id > 100000, 404);
+        $svg = \Illuminate\Support\Facades\Cache::get($key = 'sol:flow-nobg:v1:'.(int) $id);
+        if (! is_string($svg)) {
+            try {
+                $r = \Illuminate\Support\Facades\Http::timeout(10)->get($host.'/api/image/nobg/'.(int) $id);
+            } catch (\Throwable $e) {
+                abort(503);
+            }
+            $svg = $r->successful() ? (string) $r->body() : '';
+            abort_unless($svg !== '' && str_contains(substr($svg, 0, 512), '<svg') && str_contains((string) $r->header('Content-Type'), 'svg'), $r->status() === 404 ? 404 : 503);
+            \Illuminate\Support\Facades\Cache::put($key, $svg, now()->addDay());
+        }
+
+        return response($svg)->header('Content-Type', 'image/svg+xml')->header('Cache-Control', 'public, max-age=86400')
+            ->header('X-Content-Type-Options', 'nosniff');
+    }
+
     /** Flobot / Likee art composed from the asset's template attributes (+ the background worn on Solana). */
     public function composedSvg(string $kind, string $id)
     {

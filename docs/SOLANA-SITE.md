@@ -305,7 +305,16 @@ on both hosts get `<link rel="alternate" href="…">` to the same item on the ot
 - **Homepage** (Solana host, `SOLANA_HOME_V2`): section "Flovatar on Solana" after the Portal band
   (`partials/v2/home-solana`): Flovatars / Flobits on Solana, arrivals through the Portal (`claim` events), ĐUST supply,
   the featured Flovatar (one of the 12 rarest by Flow rarity score, a different one each UTC day, preferring ones with
-  art), the latest 8 arrivals, a Portal call to action and links to ĐUST / rankings / activity.
+  art), the latest 8 arrivals, a Portal call to action and links to ĐUST / rankings / activity. A Flobit arrival shows its
+  template's art (`Art::templateImage`); one whose template has no art (test runs) is skipped (Luca 16 Dec).
+- **Stage** (Solana host, Luca 16 Dec): the same Flovatars as flovatar.com. `HomeController::v2Picks` reads the Flow
+  mainnet catalog (`SOLANA_CHAIN_FLOW_SCHEMA`, never this DB's testnet Flovatars that share the ids) and the art comes
+  through this host, `/sol/image/flow-nobg/{id}.svg` (fetched from `SOLANA_CHAIN_ART_HOST`, kept a day; same origin so
+  the stage can read the layers).
+- **Asteroid Islands promo** (Solana host with the islands, right under the stage; `partials/v2/home-islands`,
+  `App\Support\SolanaIslandsHome`, Luca 16 Dec): copy, live counts (islands, residents) and up to three showcase islands
+  from the belt manifest (most residents first; `/islands/{serial}/scene.svg?v=<art key>`), "Explore the belt" and
+  "Terraform yours". Cached 5 min; chain down = copy and buttons only.
 - **ĐUST page** (`/dust`, `sol-w1/dust-panel`, `js/sol-dust.js`): for the connected site wallet, the ĐUST balance, the
   drip waiting for each of its Flovatars and the per-day rate. Rule = the builders program (`claim_drip`, P1 spec v1.1;
   FlovatarInbox): claimable when more than one day passed since the start; amount = days × (3 + rarityScore) × 0.91447,
