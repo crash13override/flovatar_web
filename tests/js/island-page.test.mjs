@@ -44,6 +44,20 @@ test('planOps keeps Solana asset ids (Flow numeric ids unchanged)', () => {
     assert.deepEqual(planOps({A1: {type: 'T', id: '7'}}, {A1: {type: 'T', id: 7}, A2: {type: 'T', id: '8'}}), {clears: [], sets: [{slot: 'A2', type: 'T', id: 8}]});
 });
 
+test('an island keeps templates that were disabled after it was terraformed (name, anchors, display screen)', async () => {
+    const {layerOptions} = await import('../../resources/js/islands/compose.mjs');
+    const cfg = {...CFG, templates: CFG.templates.filter((t) => t.id !== 3)};   // display 3 retired / superseded
+    const old = {id: 3, layer: 'display', rarity: 'any', enabled: false, name: 'Giant Billboard', anchors: {}, screen: {x: 100, y: 100, w: 400, h: 300}, metadata: {}};
+    const oldBase = {id: 9, layer: 'base', rarity: 'common', enabled: false, name: 'Old Rock', anchors: {P1: [1200, 2500, 0.25, 'back', false]}, screen: null, metadata: {}};
+    const i = S.pageIsland({...RAW, layers: {sky: 1, base: 9, display: 3}, templates: [CFG.templates[0], oldBase, old]}, cfg);
+    assert.equal(i.layerNames.display, 'Giant Billboard', 'not "#3"');
+    assert.equal(i.layerNames.base, 'Old Rock');
+    assert.deepEqual(i.display, {screen: templateScreen(old)});
+    assert.deepEqual(i.anchors.P1, [1200, 2500, 0.25, 'back', false]);
+    assert.equal(cfg.templates.filter((t) => t.id === 1).length, 1, 'templates already listed are not duplicated');
+    assert.deepEqual(layerOptions(cfg, 'display', 'common').map((t) => t.id), [], 'a disabled template is never offered again');
+});
+
 test('Solana island → the Flow page shape', () => {
     const i = S.pageIsland(RAW, CFG);
     assert.equal(i.id, 4);

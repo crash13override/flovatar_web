@@ -150,6 +150,7 @@ class SolanaIslandsTest extends TestCase
 
         $one = $this->getJson('http://'.self::HOST.'/islands/api/islands/1')->assertOk()->json();
         $this->assertSame('E2E Outpost', $one['name']);
+        $this->assertIsArray($one['templates'], 'the island\'s own templates (enabled or not) ride along for its page');
         $p1 = collect($one['residentsList'])->firstWhere('slot', 'P1');
         $this->assertSame('valid', $p1['status']);
         $this->assertSame('Flovatar', $p1['family']);

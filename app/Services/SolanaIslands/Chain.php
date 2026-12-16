@@ -82,14 +82,10 @@ class Chain
             if (! $t['enabled']) {
                 continue;
             }
-            $a = $art->info($id, $t);
-            if (! $a) {
-                continue;
+            $row = $this->templateEntry($id, $t, $art);
+            if ($row) {
+                $templates[] = $row;
             }
-            $templates[] = ['id' => $id, 'layer' => $t['layer'], 'rarity' => $t['rarity'], 'enabled' => true, 'name' => $a['name'],
-                'description' => $a['description'], 'svgLength' => $a['svgLength'], 'svgFrontLength' => $a['svgFrontLength'],
-                'usage' => $t['usage'], 'anchors' => (object) $a['anchors'], 'screen' => $a['screen'],
-                'metadata' => (object) (['animated' => $a['animated']] + (($a['builder'] ?? null) === false ? ['builder' => false] : []))];
         }
         $byR = fn (array $v) => array_combine(Decoder::RARITIES, array_slice($v, 0, 3));
 
@@ -121,6 +117,39 @@ class Chain
             'tierScale' => config('solana_islands.tier_scale'),
             'templates' => $templates,
         ];
+    }
+
+    /** One template in the page-config shape (null when its art is missing or doesn't match the chain). */
+    public function templateEntry(int $id, array $t, Art $art): ?array
+    {
+        $a = $art->info($id, $t);
+        if (! $a) {
+            return null;
+        }
+
+        return ['id' => $id, 'layer' => $t['layer'], 'rarity' => $t['rarity'], 'enabled' => (bool) $t['enabled'], 'name' => $a['name'],
+            'description' => $a['description'], 'svgLength' => $a['svgLength'], 'svgFrontLength' => $a['svgFrontLength'],
+            'usage' => $t['usage'], 'anchors' => (object) $a['anchors'], 'screen' => $a['screen'],
+            'metadata' => (object) (['animated' => $a['animated']] + (($a['builder'] ?? null) === false ? ['builder' => false] : []))];
+    }
+
+    /**
+     * The templates an island is made of, enabled or not: the page config lists only enabled ones (what the builder may
+     * offer), but an island keeps a template that was disabled later (retired / superseded art), and its page still needs
+     * that template's name, anchors and display screen.
+     */
+    public function islandTemplates(array $island, Art $art): array
+    {
+        $all = $this->templates();
+        $out = [];
+        foreach ((array) $island['layers'] as $id) {
+            $id = (int) $id;
+            if ($id && isset($all[$id]) && ! isset($out[$id]) && ($row = $this->templateEntry($id, $all[$id], $art))) {
+                $out[$id] = $row;
+            }
+        }
+
+        return array_values($out);
     }
 
     /** Every island: state + current owner of its asset (cached 10 s). */

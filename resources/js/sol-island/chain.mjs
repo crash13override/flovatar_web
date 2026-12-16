@@ -64,6 +64,11 @@ export function slotsOf(cfg, rarity) {
 export function pageIsland(raw, cfg) {
     const rarity = raw.rarity;
     const layers = {...(raw.layers || {})};
+    // templates of this island that the config no longer lists (disabled after it was terraformed: retired or superseded
+    // art) join the config as enabled:false, so name, anchors and display screen still resolve but no picker offers them
+    const have = new Set((cfg.templates || []).map((t) => Number(t.id)));
+    const extra = (raw.templates || []).filter((t) => !have.has(Number(t.id))).map((t) => ({...t, enabled: false}));
+    if (extra.length) { cfg.templates = [...(cfg.templates || []), ...extra]; }
     const byId = Object.fromEntries((cfg.templates || []).map((t) => [Number(t.id), t]));
     const residentsList = (raw.residentsList || []).map((r) => ({
         slot: r.slot, chainSlot: r.slot, premium: String(r.slot).startsWith('P'),

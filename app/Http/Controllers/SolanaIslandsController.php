@@ -198,7 +198,8 @@ class SolanaIslandsController extends Controller
             $prefix = $this->chain->rawConfig()['designationPrefix'];
 
             return Chain::card($s, $prefix) + ['state' => $s['state'], 'deedIds' => $s['deedIds'], 'deedRarity' => $s['deedRarity'],
-                'fub' => $s['fub'], 'epoch' => $s['epoch'], 'residentsOwner' => $s['residentsOwner'], 'residentsList' => $this->chain->residents($s)];
+                'fub' => $s['fub'], 'epoch' => $s['epoch'], 'residentsOwner' => $s['residentsOwner'], 'residentsList' => $this->chain->residents($s),
+                'templates' => $this->chain->islandTemplates($s, $this->art)];
         }, 0);
     }
 
