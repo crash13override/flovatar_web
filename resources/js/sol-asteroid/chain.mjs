@@ -69,23 +69,12 @@ async function landedAfterAll(sig, tries = 6) {
     return false;
 }
 
-/**
- * The terraform transaction of this design (unsigned): 1 TerraKit, or 5 of one rarity. `bh` = blockhash (fetched when
- * absent). A non-empty `name` appends the islands program's `set_name` for the new island (its address is known before
- * the transaction: islandPda of the first TerraKit) — one transaction, one signature; CU limit = terraform + setName.
- */
-export async function terraformTx({owner, deeds, layers, tint, name}, bh = null) {
+/** The terraform transaction of this design (unsigned): 1 TerraKit, or 5 of one rarity. `bh` = blockhash (fetched when absent). */
+export async function terraformTx({owner, deeds, layers, tint}, bh = null) {
     const cfg = await loadConfig();
     const vouchers = deeds.map((d) => d.asset);
-    return {cfg, vouchers, ...buildTerraformTx({cfg, owner, vouchers, layers, tint, name, blockhash: bh || await blockhash()})};
-}
-
-/** Pure builder of terraformTx (tests): instructions [CU limit, terraform, set_name?]. Throws `tooBig` over 1,232 bytes. */
-export function buildTerraformTx({cfg, owner, vouchers, layers, tint, name, blockhash: bh}) {
-    const ixs = [P.terraformIx({program: cfg.program, owner, vouchers, layers, tint: tint || null, voucherCollection: cfg.voucherCollection})];
-    const n = String(name || '').trim();
-    if (n) { ixs.push(P.setNameIx({program: cfg.program, owner, island: P.islandPda(vouchers[0], cfg.program), name: n})); }
-    return P.ownerTx({payer: owner, blockhash: bh, ixs, cuLimit: P.CU.terraform(vouchers.length) + (n ? P.CU.setName : 0)});
+    const ix = P.terraformIx({program: cfg.program, owner, vouchers, layers, tint: tint || null, voucherCollection: cfg.voucherCollection});
+    return {cfg, vouchers, ...P.ownerTx({payer: owner, blockhash: bh || await blockhash(), ixs: [ix], cuLimit: P.CU.terraform(vouchers.length)})};
 }
 
 /** Dry run with the program (no signature needed). Throws with the program's reason. */
@@ -180,25 +169,19 @@ export const solanaChain = {
     },
     errorText,
     readError: 'We couldn\u2019t read your account on Solana. Try again.',
-    async checkScene({layers, tint, deeds, user, name}) {
+    async checkScene({layers, tint, deeds, user}) {
         if (!user || !deeds.length) { throw new Error('Connect your wallet and pick your TerraKit.'); }
-        const {tx} = await terraformTx({owner: user.addr, deeds, layers, tint, name});
+        const {tx} = await terraformTx({owner: user.addr, deeds, layers, tint});
         await simulate(tx);
-    },
-    /** Optional name at terraform: program set_name (1..config name_max UTF-8 bytes), hidden while edits are paused. */
-    nameRules(cfg) {
-        const f = (cfg && cfg.pausedFlags) || {};
-        if (f.all || f.edit) { return null; }
-        return {max: Number(cfg.nameMax) || 32, unit: 'bytes', checked: true};
     },
     signPrompt: SIGN_PROMPT,
-    async terraform({deeds, layers, tint, name, user, onTx, onStatus}) {
+    async terraform({deeds, layers, tint, user, onTx, onStatus}) {
         const W = wallet();
         if (!W || !user) { throw new Error('Connect your wallet first.'); }
-        const {cfg, vouchers, tx} = await terraformTx({owner: user.addr, deeds, layers, tint, name});
+        const {cfg, vouchers, tx} = await terraformTx({owner: user.addr, deeds, layers, tint});
         await simulate(tx);
         // ONE wallet request with a blockhash fetched right then (send.mjs: our compute-unit price, no re-ask)
-        const make = async ({blockhash: bh}) => (await terraformTx({owner: user.addr, deeds, layers, tint, name}, bh)).tx;
+        const make = async ({blockhash: bh}) => (await terraformTx({owner: user.addr, deeds, layers, tint}, bh)).tx;
         const island = P.islandPda(vouchers[0], cfg.program).toBase58();
         let sig = null;
         try {

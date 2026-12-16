@@ -27,9 +27,6 @@
     <div class="hv" id="hv">
         @include('partials.v2.home-icons')
         @include('partials.v2.home-hero')
-@if(\App\Support\SolanaIslandsHome::enabled())
-        @include('partials.v2.home-islands')
-@endif
 @if($hvPortal)
         @include('partials.v2.home-portal')
 @endif

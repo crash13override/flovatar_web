@@ -54,23 +54,7 @@ class SolFubDraftController extends Controller
 
         return response()->json(['wallet' => $w, 'drafts' => SolFubDraft::where('owner', $w)->where('status', '!=', 'abandoned')->orderByDesc('updated_at')->get()
             ->map(fn ($d) => ['id' => $d->id, 'name' => $d->name, 'status' => $d->status, 'fub' => $d->fub_address, 'chainId' => $d->chain_id,
-                'syncState' => $d->sync_state, 'items' => $d->items()->count(), 'updatedAt' => $d->updated_at->toIso8601String(),
-                'layers' => $d->layers()->count(), 'cover' => self::cover($d)])]);
-    }
-
-    /** Thumbnail of a draft in the studio's lists: the first item of every layer, back to front (content hashes). */
-    private static function cover($d): array
-    {
-        $items = $d->items()->get(['id', 'layer_key', 'sha256']);
-        $out = [];
-        foreach ($d->layers()->get(['key']) as $l) {
-            $first = $items->where('layer_key', $l->key)->sortBy('id')->first();
-            if ($first && $first->sha256) {
-                $out[] = (string) $first->sha256;
-            }
-        }
-
-        return $out;
+                'syncState' => $d->sync_state, 'items' => $d->items()->count(), 'updatedAt' => $d->updated_at->toIso8601String()])]);
     }
 
     public function store(Request $request): JsonResponse

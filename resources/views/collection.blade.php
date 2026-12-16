@@ -219,7 +219,7 @@
 @if(\App\Support\Islands::enabled() || \App\Support\CollectionCards::isSolana())
                             <option value="islands">Asteroid Islands</option>
 @endif
-@if(\App\Support\CollectionCards::isSolana() && \App\Support\CrossChain::fubListed())
+@if(\App\Support\CollectionCards::isSolana())
                             <option value="funs" x-text="'F.U.N.s ('+solFuns.length+')'"></option>
 @endif
                         </select>
@@ -239,9 +239,7 @@
 @endif
 @if(\App\Support\CollectionCards::isSolana())
                             <li x-bind:class="activeTab == 'islands' ? 'active' : ''" data-islands="collection-tab"><button @click.prevent.stop="activeTab = 'islands'">Islands  <span class="count" x-text="solIslands.length"></span></button></li>
-@if(\App\Support\CrossChain::fubListed())
                             <li x-bind:class="activeTab == 'funs' ? 'active' : ''" data-sol-collection="funs-tab"><button @click.prevent.stop="activeTab = 'funs'">F.U.N.s  <span class="count" x-text="solFuns.length"></span></button></li>
-@endif
 @endif
                         </ul>
                     </div>

@@ -85,7 +85,7 @@ class SolanaSeoController extends Controller
             $paths[] = 'islands';
             $paths[] = 'builder/asteroid';
         }
-        if (CrossChain::fubListed($request)) {
+        if (CrossChain::fubHere($request)) {
             $paths[] = 'fub';
         }
         if (CrossChain::marketHere($request)) {

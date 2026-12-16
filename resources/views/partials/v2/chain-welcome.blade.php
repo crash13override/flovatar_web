@@ -49,6 +49,6 @@
     };
 </script>
 <div class="sol-welcome" x-data="solWelcomeData()" x-show="show && !modal" x-cloak hidden x-bind:hidden="!(show && !modal)" role="region" aria-label="About this site" data-sol-welcome>
-    <p class="sol-welcome__text"><span class="sol-welcome__glyph" aria-hidden="true">&#9670;</span> You're on <b>Flovatar Solana</b>. Sign in with MetaMask, Phantom, Solflare, Backpack{{ config('solana_wallet.email', true) && \App\Support\PortalPrivy::boot() !== null ? ' or your email' : ' or another Solana wallet' }}. Items still on Flow? Bring them over with the <a href="{{ \App\Support\Chain::portalUrl() }}">Portal</a>, or visit the <a href="{{ \App\Support\Chain::samePageOnFlow() }}">Flow site</a>.</p>
+    <p class="sol-welcome__text"><span class="sol-welcome__glyph" aria-hidden="true">&#9670;</span> You're on <b>Flovatar Solana</b>. Sign in with Phantom, Solflare, Backpack{{ config('solana_wallet.email', true) && \App\Support\PortalPrivy::boot() !== null ? ' or your email' : ' or another Solana wallet' }}. Items still on Flow? Bring them over with the <a href="{{ \App\Support\Chain::portalUrl() }}">Portal</a>, or visit the <a href="{{ \App\Support\Chain::samePageOnFlow() }}">Flow site</a>.</p>
     <button type="button" class="sol-welcome__close" x-on:click="dismiss()" data-sol-welcome="close">Got it</button>
 </div>

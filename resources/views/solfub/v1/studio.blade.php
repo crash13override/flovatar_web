@@ -12,86 +12,54 @@
     <div class="flovatar-builder_frame">
         <div class="flovatar-builder_content">
 
-            {{-- ======== before a draft is open: one centred panel (connect, verify, loading) ======== --}}
-            <div class="fub-shell_gate" x-show="!d && !(wallet && !needsVerify && !id)">
+            {{-- ======== before a draft is open: one centred panel (connect, verify, your wallet, drafts, new FUB) ======== --}}
+            <div class="fub-shell_gate" x-show="!d">
                 <div class="widget-frame"><div class="widget-content">
                     <p class="isl-crumbs"><a href="/fub">FUB</a> › <span>Studio</span></p>
                     <div x-show="!wallet"><p>Connect your Solana wallet to open your studio.</p><button class="fub-btn" @click="connect()" data-fub="connect">Connect wallet</button></div>
                     <div x-show="needsVerify" x-cloak data-fub="verify"><p x-text="'Connected: ' + (wallet ? short(wallet.address) : '') + '. Verify it once with a free signature (no transaction).'"></p><button class="fub-btn" @click="verifyWallet()" :disabled="verifying" x-text="verifying ? 'Check your wallet…' : 'Verify wallet (free signature)'"></button></div>
                     <p x-show="wallet && loading">Loading your draft…</p>
                     <p class="isl-notice isl-error" x-show="error" x-text="error" x-cloak data-fub="error" role="alert"></p>
-                </div></div>
-            </div>
-
-            {{-- ======== studio home (Luca 16 Dec): the builder layout. LEFT = your drafts / your live FUBs (one section each),
-                 RIGHT = the form to start a new FUB (wallet: vouchers + free islands) ======== --}}
-            <template x-if="!d && wallet && !needsVerify && !id">
-            <div class="fub-shell_wrap fub-home" data-fub="home">
-                <div class="fub-shell_options">
-                    <div class="fub-shell_info">
-                        <div class="widget-frame"><div class="widget-content">
-                            <div class="fub-info-head">
-                                <p class="isl-crumbs"><a href="/fub">FUB</a> › <span>Studio</span></p>
-                                <h1>Your FUB studio</h1>
-                                <p class="fub-info-state"><span class="fub-badge" x-text="myDrafts.length + (myDrafts.length === 1 ? ' draft' : ' drafts')"></span><span class="fub-badge sync" x-text="myFubs.length + ' live'"></span></p>
-                            </div>
-                            <div class="fub-info-text" data-fub="wallet">
+                    <template x-if="wallet && !needsVerify && !id">
+                        <div data-fub="home">
+                            <p class="isl-eyebrow">Flovatar Universe Builder</p>
+                            <h1>Build your own F.U.N. collection</h1>
+                            <p>Turn your art into an on-chain builder. Upload your layers, set your prices, publish on your Asteroid Island, and collectors mint their own F.U.N.s in ĐUST. You keep 95% of every sale.</p>
+                            <div class="isl-panel" data-fub="wallet">
+                                <h2>Your wallet</h2>
                                 <p x-show="assetsLoading">Reading your vouchers and islands on Solana…</p>
                                 <p class="isl-error" x-show="assetsError" x-text="assetsError"></p>
-                                <p x-show="assets"><b x-text="voucherCount"></b> FUB voucher(s) <template x-for="c in voucherChips()" :key="c.r"><span class="isl-chip" :class="'isl-r-' + c.r" x-text="c.r + ' ' + c.n"></span></template></p>
-                                <p x-show="assets"><b x-text="freeIslands.length"></b> island(s) free for a FUB building</p>
+                                <p x-show="assets">
+                                    <b x-text="voucherCount"></b> FUB voucher(s)
+                                    <template x-for="c in voucherChips()" :key="c.r"><span class="isl-chip" :class="'isl-r-' + c.r" x-text="c.r + ' ' + c.n"></span></template>
+                                    · <b x-text="freeIslands.length"></b> island(s) free for a FUB building
+                                </p>
+                                <p class="muted" x-show="assets && !freeIslands.length">You need an Asteroid Island without a FUB to commit. <a href="/islands/terraform">Terraform one</a>.</p>
+                                <div class="fub-row">
+                                    <input type="text" maxlength="40" placeholder="Name your FUB" x-model="newName" @keydown.enter="createDraft()" aria-label="Name your FUB" class="fub-input fub-name" data-fub="new-name">
+                                    <button class="fub-btn" @click="createDraft()" :disabled="creating || !!busy" data-fub="new-draft">Start a new FUB</button>
+                                </div>
                             </div>
-                        </div></div>
-                        <span class="connector"></span>
-                    </div>
-                    <div class="fub-shell_panel">
-                        <div class="widget-frame">
-                            <div class="fub-shell_tabs" role="tablist" aria-label="Your FUBs">
-                                <button type="button" role="tab" class="btn btn-sm btn-gray" :class="{active: homeTabNow === 'drafts'}" :aria-selected="homeTabNow === 'drafts'" @click="homeTab = 'drafts'" data-fub="home-tab-drafts"><span class="inner" x-text="'Drafts (' + myDrafts.length + ')'">Drafts</span></button>
-                                <button type="button" role="tab" class="btn btn-sm btn-gray" :class="{active: homeTabNow === 'live'}" :aria-selected="homeTabNow === 'live'" @click="homeTab = 'live'" data-fub="home-tab-live"><span class="inner" x-text="'Live FUBs (' + myFubs.length + ')'">Live FUBs</span></button>
+                            <div x-show="myDrafts.length" x-cloak>
+                                <h2>Your drafts</h2>
+                                <div class="fub-cards">
+                                    <template x-for="x in myDrafts" :key="x.id">
+                                        <a :href="studioHref(x.id)" data-fub="draft-card"><div class="t"><b x-text="x.name"></b><small x-text="x.status + ' · ' + x.items + ' item(s)' + (x.chainId ? ' · FUB #' + x.chainId : '')"></small></div></a>
+                                    </template>
+                                </div>
                             </div>
-                            <div class="widget-content scrollable-frame">
-                                <div class="scroll-y" tabindex="-1">
-                                    <div class="fub-home-list" role="tabpanel">
-                                        <template x-for="x in homeList" :key="homeTabNow + x.id">
-                                            <a class="fub-home-card" :href="draftHref(x)" :data-fub="homeTabNow === 'live' ? 'fub-card' : 'draft-card'">
-                                                <span class="fub-home-thumb"><img x-show="draftCover(x)" :src="draftCover(x)" alt="" loading="lazy"><i x-show="!draftCover(x)" aria-hidden="true" x-text="(x.name || '?').slice(0, 1)"></i></span>
-                                                <span class="fub-home-t"><b x-text="x.name"></b><small x-text="draftMeta(x)"></small></span>
-                                                <span class="fub-home-go" aria-hidden="true" x-text="homeTabNow === 'live' ? 'View' : 'Open'"></span>
-                                            </a>
-                                        </template>
-                                        <p class="fub-home-empty" x-show="!homeList.length" x-text="homeTabNow === 'live' ? 'No live FUBs yet. Publish a draft and it shows up here.' : 'No drafts yet. Start your first FUB on the right.'"></p>
-                                    </div>
+                            <div x-show="myFubs.length" x-cloak>
+                                <h2>Your FUBs</h2>
+                                <div class="fub-cards">
+                                    <template x-for="x in myFubs" :key="'f' + x.id">
+                                        <a :href="'/fub/' + x.chainId"><div class="t"><b x-text="x.name"></b><small x-text="'#' + x.chainId + ' · published'"></small></div></a>
+                                    </template>
                                 </div>
                             </div>
                         </div>
-                        <span class="connector"></span>
-                    </div>
-                </div>
-
-                <div class="fub-shell_new">
-                    <div class="widget-frame"><div class="widget-content">
-                        <div class="fub-new" data-fub="new-form">
-                            <p class="isl-eyebrow">Flovatar Universe Builder</p>
-                            <h2>Build your own F.U.N. collection</h2>
-                            <p>Turn your art into an on-chain builder. Upload your layers, set your prices, publish on your Asteroid Island, and collectors mint their own F.U.N.s in ĐUST. You keep 95% of every sale.</p>
-                            <ol class="fub-new-steps">
-                                <li><b>Draft</b> your layers and items, free and private.</li>
-                                <li><b>Commit</b> with a FUB voucher and one of your islands.</li>
-                                <li><b>Publish</b> and collectors start minting.</li>
-                            </ol>
-                            <label class="fub-new-label" for="fub-new-name">Name your FUB</label>
-                            <div class="fub-row">
-                                <input id="fub-new-name" type="text" maxlength="40" placeholder="e.g. Orbit Pets" x-model="newName" @keydown.enter="createDraft()" class="fub-input fub-name" data-fub="new-name">
-                                <button class="fub-btn" @click="createDraft()" :disabled="creating || !!busy" data-fub="new-draft">Start a new FUB</button>
-                            </div>
-                            <p class="muted" x-show="assets && !freeIslands.length">You can draft now; to commit you need an Asteroid Island without a FUB. <a href="/islands/terraform">Terraform one</a>.</p>
-                            <p class="muted" x-show="assets && !voucherCount">Committing also needs a FUB voucher (from a TerraKit).</p>
-                        </div>
-                    </div></div>
-                </div>
+                    </template>
+                </div></div>
             </div>
-            </template>
 
             <template x-if="d">
             <div class="fub-shell_wrap">
@@ -204,7 +172,7 @@
                                                     <template x-for="v in voucherCards" :key="'v' + v.id">
                                                         <button type="button" class="fub-vcard" :class="{on: selVouchers.includes(v.id)}" :aria-pressed="selVouchers.includes(v.id) ? 'true' : 'false'"
                                                                 :aria-label="v.rarity + ' FUB voucher ' + v.label" @click="toggleVoucher(v.id)" data-fub="voucher" :data-voucher="v.id">
-                                                            <span class="fub-vimg"><img x-show="v.img" :src="v.img" alt="" loading="lazy" x-on:error="voucherImgError($event, v)"></span>
+                                                            <span class="fub-vimg"><img x-show="v.img" :src="v.img" alt="" loading="lazy"></span>
                                                             <span class="isl-chip" :class="'isl-r-' + v.rarity" x-text="v.rarity"></span>
                                                             <b x-text="v.label"></b>
                                                         </button>
@@ -241,53 +209,7 @@
                                     {{-- publish: the operator writes the draft, then the creator signs the exact manifest + terms --}}
                                     <div x-show="tab === 'publish'" class="fub-pad" data-fub="publish-panel" role="tabpanel">
                                         <h3>Publish</h3>
-                                        {{-- the operator build (Luca 16 Dec): a friendly 2-5 minute wait, the page checks by itself (build-wait.mjs) --}}
-                                        <template x-if="syncing || buildFailed">
-                                            <div class="sf-build" :class="{failed: buildFailed}" data-fub="build-wait" role="status" aria-live="polite">
-                                                <div class="sf-build-scene" aria-hidden="true">
-                                                    <svg viewBox="0 0 220 150" class="sf-build-svg">
-                                                        <g class="sf-build-stars"><circle cx="18" cy="20" r="1.6"/><circle cx="62" cy="12" r="1.2"/><circle cx="196" cy="26" r="1.8"/><circle cx="170" cy="8" r="1.1"/><circle cx="34" cy="60" r="1.1"/><circle cx="206" cy="70" r="1.3"/></g>
-                                                        <g class="sf-build-isle">
-                                                            <path d="M34 112 Q110 96 186 112 L170 126 Q140 146 110 148 Q80 146 52 128 Z" fill="#7B6CD9" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
-                                                            <path d="M34 112 Q110 96 186 112 Q110 122 34 112 Z" fill="#91E3F9" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
-                                                            <rect x="80" y="84" width="60" height="22" fill="#EF2AC1" stroke="#000" stroke-width="3"/>
-                                                            <rect class="sf-build-b2" x="86" y="64" width="48" height="20" fill="#FFEE50" stroke="#000" stroke-width="3"/>
-                                                            <rect class="sf-build-b3" x="94" y="46" width="32" height="18" fill="#91E3F9" stroke="#000" stroke-width="3"/>
-                                                            <rect x="104" y="92" width="12" height="14" fill="#000"/>
-                                                        </g>
-                                                        <g class="sf-build-crane">
-                                                            <path d="M168 110 V30 M168 30 H112 M168 30 L184 42" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/>
-                                                            <g class="sf-build-hook"><path d="M124 30 V40" stroke="#000" stroke-width="2"/><rect class="sf-build-block" x="116" y="40" width="16" height="12" fill="#FFEE50" stroke="#000" stroke-width="2.5"/></g>
-                                                        </g>
-                                                        <g class="sf-build-drop"><rect x="54" y="0" width="10" height="10" fill="#EF2AC1" stroke="#000" stroke-width="2"/></g>
-                                                    </svg>
-                                                </div>
-                                                <div class="sf-build-text">
-                                                    <template x-if="!buildFailed">
-                                                        <div>
-                                                            <h3>Building your FUB on chain</h3>
-                                                            <p class="sf-build-eta">This takes <b>2&ndash;5 minutes</b>. Stay on this page: it checks by itself and tells you as soon as it&rsquo;s done. You can also close it, the build carries on.</p>
-                                                            <div class="sf-build-bar" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="buildProg.pct"><i :style="'width:' + buildProg.pct + '%'"></i></div>
-                                                            <p class="sf-build-count"><span x-text="buildProg.total ? buildProg.done + ' of ' + buildProg.total + ' items on chain' : 'Starting'"></span> · <span x-text="buildElapsed" data-fub="build-elapsed"></span></p>
-                                                            <p class="sf-build-fun" x-text="buildFun" data-fub="build-fun"></p>
-                                                            <ol class="sf-build-steps" data-fub="build-steps">
-                                                                <template x-for="(st, i) in buildSteps" :key="i"><li :class="st.state"><i aria-hidden="true" x-text="st.state === 'done' ? '\u2713' : ''"></i><span x-text="st.label"></span></li></template>
-                                                            </ol>
-                                                            <p class="sf-build-last" x-show="buildLast"><small x-text="'Just written: ' + buildLast"></small></p>
-                                                        </div>
-                                                    </template>
-                                                    <template x-if="buildFailed">
-                                                        <div>
-                                                            <h3>The build hit a snag</h3>
-                                                            <p>Nothing is lost: your draft and your FUB are safe. Try again and the operator picks it up on its next run (2&ndash;5 minutes).</p>
-                                                            <p class="isl-error" x-show="d.syncError" x-text="d.syncError"></p>
-                                                            <button class="fub-btn" @click="requestSync()" :disabled="!!busy" data-fub="build-retry">Try again</button>
-                                                        </div>
-                                                    </template>
-                                                </div>
-                                            </div>
-                                        </template>
-                                        <div class="fub-bound" data-fub="publish-sync" x-show="!syncing && !buildFailed">
+                                        <div class="fub-bound" data-fub="publish-sync">
                                             <span class="fub-bound-label">On chain</span>
                                             <b x-text="syncLabel"></b>
                                             <span x-show="d.fub">FUB <a class="mono" :href="explorerAddr(d.fub)" target="_blank" rel="noopener" x-text="short(d.fub)"></a> on island <span class="mono" x-text="short(d.island)"></span></span>
@@ -295,16 +217,14 @@
                                             <small x-show="operatorCount === 0" data-fub="no-operator">No operator key is registered in the FUB program on this cluster yet, so nothing is written for now. Your draft stays safe here.</small>
                                             <small><button class="isl-link" @click="requestSync()" :disabled="!!busy" data-fub="request-sync">Write my latest changes</button></small>
                                         </div>
-                                        <template x-if="check && !syncing && !buildFailed">
+                                        <template x-if="check">
                                             <div>
                                                 <template x-for="b in check.blockers"><p class="isl-error" x-text="b"></p></template>
                                                 <template x-for="p in check.problems"><p class="isl-error" x-text="p" data-fub="problem"></p></template>
                                                 <template x-if="d.island">
-                                                    <div class="fub-bound sf-isl-bound" data-fub="publish-island">
-                                                        <span class="sf-isl-thumb" x-show="homeIsland"><img :src="homeIsland ? homeIsland.img : ''" alt="" loading="lazy"></span>
+                                                    <div class="fub-bound" data-fub="publish-island">
                                                         <span class="fub-bound-label">Island</span>
-                                                        <b x-text="homeIslandLabel"></b>
-                                                        <a class="isl-link" x-show="homeIsland && homeIsland.url" :href="homeIsland ? homeIsland.url : '#'">Visit</a>
+                                                        <b x-text="short(d.island)"></b>
                                                         <small>Chosen at commit, permanent: your FUB building already stands there and stays with the island.</small>
                                                     </div>
                                                 </template>
@@ -326,7 +246,7 @@
                                                 </template>
                                             </div>
                                         </template>
-                                        <button class="isl-link" x-show="!syncing" @click="preflight()">Check again</button>
+                                        <button class="isl-link" @click="preflight()">Check again</button>
                                         <details class="sf-oplog" x-show="syncLog.length"><summary>Operator log</summary>
                                             <ol class="sf-log" data-fub="sync-log"><template x-for="(e, i) in syncLog" :key="i"><li :class="{err: !e.ok}"><span x-text="e.label"></span> <a class="isl-link" x-show="explorerTx(e.signature)" :href="explorerTx(e.signature)" target="_blank" rel="noopener">tx</a><small class="isl-error" x-show="e.error" x-text="e.error"></small></li></template></ol>
                                         </details>
@@ -334,52 +254,6 @@
 
                                     {{-- manage (after publish) --}}
                                     <div x-show="tab === 'manage'" class="fub-pad" data-fub="manage-panel" role="tabpanel">
-                                        {{-- the operator build (Luca 16 Dec): a friendly 2-5 minute wait, the page checks by itself (build-wait.mjs) --}}
-                                        <template x-if="syncing || buildFailed">
-                                            <div class="sf-build" :class="{failed: buildFailed}" data-fub="build-wait" role="status" aria-live="polite">
-                                                <div class="sf-build-scene" aria-hidden="true">
-                                                    <svg viewBox="0 0 220 150" class="sf-build-svg">
-                                                        <g class="sf-build-stars"><circle cx="18" cy="20" r="1.6"/><circle cx="62" cy="12" r="1.2"/><circle cx="196" cy="26" r="1.8"/><circle cx="170" cy="8" r="1.1"/><circle cx="34" cy="60" r="1.1"/><circle cx="206" cy="70" r="1.3"/></g>
-                                                        <g class="sf-build-isle">
-                                                            <path d="M34 112 Q110 96 186 112 L170 126 Q140 146 110 148 Q80 146 52 128 Z" fill="#7B6CD9" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
-                                                            <path d="M34 112 Q110 96 186 112 Q110 122 34 112 Z" fill="#91E3F9" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
-                                                            <rect x="80" y="84" width="60" height="22" fill="#EF2AC1" stroke="#000" stroke-width="3"/>
-                                                            <rect class="sf-build-b2" x="86" y="64" width="48" height="20" fill="#FFEE50" stroke="#000" stroke-width="3"/>
-                                                            <rect class="sf-build-b3" x="94" y="46" width="32" height="18" fill="#91E3F9" stroke="#000" stroke-width="3"/>
-                                                            <rect x="104" y="92" width="12" height="14" fill="#000"/>
-                                                        </g>
-                                                        <g class="sf-build-crane">
-                                                            <path d="M168 110 V30 M168 30 H112 M168 30 L184 42" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round"/>
-                                                            <g class="sf-build-hook"><path d="M124 30 V40" stroke="#000" stroke-width="2"/><rect class="sf-build-block" x="116" y="40" width="16" height="12" fill="#FFEE50" stroke="#000" stroke-width="2.5"/></g>
-                                                        </g>
-                                                        <g class="sf-build-drop"><rect x="54" y="0" width="10" height="10" fill="#EF2AC1" stroke="#000" stroke-width="2"/></g>
-                                                    </svg>
-                                                </div>
-                                                <div class="sf-build-text">
-                                                    <template x-if="!buildFailed">
-                                                        <div>
-                                                            <h3>Building your FUB on chain</h3>
-                                                            <p class="sf-build-eta">This takes <b>2&ndash;5 minutes</b>. Stay on this page: it checks by itself and tells you as soon as it&rsquo;s done. You can also close it, the build carries on.</p>
-                                                            <div class="sf-build-bar" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="buildProg.pct"><i :style="'width:' + buildProg.pct + '%'"></i></div>
-                                                            <p class="sf-build-count"><span x-text="buildProg.total ? buildProg.done + ' of ' + buildProg.total + ' items on chain' : 'Starting'"></span> · <span x-text="buildElapsed" data-fub="build-elapsed"></span></p>
-                                                            <p class="sf-build-fun" x-text="buildFun" data-fub="build-fun"></p>
-                                                            <ol class="sf-build-steps" data-fub="build-steps">
-                                                                <template x-for="(st, i) in buildSteps" :key="i"><li :class="st.state"><i aria-hidden="true" x-text="st.state === 'done' ? '\u2713' : ''"></i><span x-text="st.label"></span></li></template>
-                                                            </ol>
-                                                            <p class="sf-build-last" x-show="buildLast"><small x-text="'Just written: ' + buildLast"></small></p>
-                                                        </div>
-                                                    </template>
-                                                    <template x-if="buildFailed">
-                                                        <div>
-                                                            <h3>The build hit a snag</h3>
-                                                            <p>Nothing is lost: your draft and your FUB are safe. Try again and the operator picks it up on its next run (2&ndash;5 minutes).</p>
-                                                            <p class="isl-error" x-show="d.syncError" x-text="d.syncError"></p>
-                                                            <button class="fub-btn" @click="requestSync()" :disabled="!!busy" data-fub="build-retry">Try again</button>
-                                                        </div>
-                                                    </template>
-                                                </div>
-                                            </div>
-                                        </template>
                                         <p><a class="fub-btn" :href="'/fub/' + d.chainId" data-fub="open-builder">Open the public builder</a></p>
                                         <div class="fub-row">
                                             <button class="fub-btn alt" @click="creatorAction('pause')">Pause minting</button>
@@ -606,25 +480,6 @@
         </div>
     </div>
     </template>
-    {{-- ======== the operator build is done: confetti (party-js) + go see it on the island (Luca 16 Dec) ======== --}}
-    <template x-if="buildDone">
-    <div class="fub-modal" @keydown.escape.window="closeBuildDone()" data-fub="build-done">
-        <div class="fub-modal_back" @click="closeBuildDone()" aria-hidden="true"></div>
-        <div class="fub-modal_box sf-built" role="dialog" aria-modal="true" aria-labelledby="fub-built-title" aria-describedby="fub-built-body" x-init="$nextTick(() => { const b = $el.querySelector('[data-fub=built-go]') || $el.querySelector('button'); b && b.focus(); })">
-            <span class="sf-built-img" x-show="homeIsland"><img :src="homeIsland ? homeIsland.img : ''" alt=""></span>
-            <h3 id="fub-built-title" x-text="buildDone.published ? 'Your new items are on chain!' : 'Your FUB is on chain!'"></h3>
-            <div id="fub-built-body">
-                <p x-text="(buildDone.published ? 'Every new item of \u201c' : 'Every layer and item of \u201c') + d.name + '\u201d is written to Solana. Its building stands on ' + homeIslandLabel + ': go and have a look!'"></p>
-                <p class="muted" x-text="buildDone.published ? 'Next: make the new items live in the Manage tab.' : 'Next: publish it to open minting (Publish tab).'"></p>
-            </div>
-            <div class="fub-modal_actions">
-                <button type="button" class="fub-btn alt" @click="closeBuildDone(true)" x-text="buildDone.published ? 'Stay here' : 'Publish next'"></button>
-                <a class="fub-btn" x-show="homeIsland && homeIsland.url" :href="homeIsland ? homeIsland.url : '#'" data-fub="built-go">Go to my island</a>
-            </div>
-        </div>
-    </div>
-    </template>
-
     {{-- ======== in-page confirm (no native confirm()) ======== --}}
     <template x-if="dlg">
     <div class="fub-modal" @keydown.escape.window="dlgClose(false)" data-fub="confirm-dialog">
