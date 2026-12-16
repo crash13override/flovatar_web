@@ -97,9 +97,9 @@
                     <div class="isp-zoom" x-show="zoom" x-transition.opacity.duration.300ms x-cloak role="dialog" aria-modal="true" aria-label="The island's display" x-ref="zoomPanel" @keydown="zoomKey($event)" data-islands="zoom">
                         <div class="isp-zoom-screen" :style="zoomBox">
                             <template x-if="carousel.length">
-                                <div class="isp-zoom-track" x-ref="track" @scroll.debounce.80ms="zoomScrolled()" data-islands="zoom-track">
+                                <div class="isp-zoom-track" x-ref="track" :style="'transform:translateX(' + (-100 * zoomIdx) + '%)'" @pointerdown="zoomSwipeStart($event)" @pointerup="zoomSwipeEnd($event)" @pointercancel="zoomSwipe = null" data-islands="zoom-track">
                                     <template x-for="(r, i) in carousel" :key="r.chainSlot">
-                                        <figure class="isp-zoom-item" :aria-label="(i + 1) + ' of ' + carousel.length" :data-slot="r.slot">
+                                        <figure class="isp-zoom-item" :aria-label="(i + 1) + ' of ' + carousel.length" :aria-hidden="i === zoomIdx ? 'false' : 'true'" :inert="i !== zoomIdx" :data-slot="r.slot">
                                             <span class="isp-zoom-img"><img :src="thumb(r)" :alt="nftName(r)" :loading="i < 2 ? 'eager' : 'lazy'" x-show="thumb(r)"></span>
                                             {{-- the picture only (Luca 16 Dec); the "i" button shows the details over it --}}
                                             <figcaption class="isp-zoom-info" x-show="zoomInfo" x-transition.opacity.duration.150ms :id="'isp-zoom-info-' + i"><b x-text="nftName(r)"></b><small x-text="typeLabel(r.type) + ' #' + r.id"></small>

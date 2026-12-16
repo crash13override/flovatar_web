@@ -595,7 +595,7 @@ export function islandPage(chain) {
             this.zoom = true;
             this.zoomIdx = 0;
             this.zoomInfo = false;
-            this.$nextTick(() => { const t = this.$refs.track; if (t) { t.scrollLeft = 0; } });
+
             this.$nextTick(() => {
                 this.applyZoom(true);
                 const btn = this.$refs.zoomClose;
@@ -643,18 +643,21 @@ export function islandPage(chain) {
             const el = this._zoomReturn;
             if (el && el.focus && document.contains(el)) { el.focus({preventScroll: true}); }
         },
+        // slides = a transformed track (translateX(-100% x zoomIdx), CSS transition): the arrows, the keys and a swipe all
+        // set zoomIdx (Luca 16 Dec: the scroll-based carousel showed slide 1 twice and stopped between slides)
         zoomGo(i) {
             const n = this.carousel.length;
             if (!n) { return; }
-            this.zoomIdx = (i + n) % n;
-            // one slide = the track's width (the x-for <template> is the track's first child: never index the children)
-            const track = this.$refs.track;
-            if (track) { track.scrollTo({left: this.zoomIdx * track.clientWidth, behavior: this.reducedMotion() ? 'auto' : 'smooth'}); }
+            this.zoomIdx = ((i % n) + n) % n;
         },
-        zoomScrolled() {
-            const track = this.$refs.track;
-            if (!track || !track.clientWidth) { return; }
-            this.zoomIdx = Math.max(0, Math.min(this.carousel.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+        zoomSwipe: null,
+        zoomSwipeStart(e) { this.zoomSwipe = {x: e.clientX, y: e.clientY}; },
+        zoomSwipeEnd(e) {
+            const s = this.zoomSwipe;
+            this.zoomSwipe = null;
+            if (!s) { return; }
+            const dx = e.clientX - s.x, dy = e.clientY - s.y;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { this.zoomGo(this.zoomIdx + (dx < 0 ? 1 : -1)); }
         },
         zoomKey(e) {
             if (e.key === 'ArrowRight') { e.preventDefault(); this.zoomGo(this.zoomIdx + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.zoomGo(this.zoomIdx - 1); } else if (e.key === 'Escape') { e.preventDefault(); this.closeZoom(); } else if (e.key === 'Tab') {

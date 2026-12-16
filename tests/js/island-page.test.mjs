@@ -261,17 +261,18 @@ test('studio ?island=<asset>: preselected once when free, kept for the visit', (
     assert.equal(pref.take(), '', 'one shot: a later pick by hand is never overridden');
 });
 
-test('display carousel: slide i = i x the track width (Luca 16 Dec: slides 1 and 2 were the same), info hidden until "i"', () => {
+test('display carousel: arrows / keys / swipe step one slide, wrapping (Luca 16 Dec: slides 1 and 2 were the same)', () => {
     const p = islandPage({walletMixin: () => ({})})(1);
-    const calls = [];
-    // the track's first child is Alpine's <template>: indexing children was one slide behind
-    const track = {clientWidth: 400, scrollLeft: 0, children: [{offsetLeft: 0}, {offsetLeft: 0}, {offsetLeft: 400}, {offsetLeft: 800}], scrollTo(o) { calls.push(o.left); this.scrollLeft = o.left; }};
     Object.defineProperty(p, 'carousel', {get: () => [{}, {}, {}]});
-    p.$refs = {track};
-    p.zoomGo(1); p.zoomGo(2); p.zoomGo(3); p.zoomGo(-1);
-    assert.deepEqual(calls, [400, 800, 0, 800]);
-    assert.equal(p.zoomIdx, 2);
-    track.scrollLeft = 400; p.zoomScrolled();
-    assert.equal(p.zoomIdx, 1);
+    const seen = [];
+    for (const i of [1, 2, 3, -1]) { p.zoomGo(i); seen.push(p.zoomIdx); }
+    assert.deepEqual(seen, [1, 2, 0, 2]);
+    p.zoomGo(0);
+    p.zoomSwipeStart({clientX: 300, clientY: 100}); p.zoomSwipeEnd({clientX: 200, clientY: 110});
+    assert.equal(p.zoomIdx, 1, 'swipe left = next');
+    p.zoomSwipeStart({clientX: 200, clientY: 100}); p.zoomSwipeEnd({clientX: 230, clientY: 100});
+    assert.equal(p.zoomIdx, 1, 'a tap / short move does nothing');
+    p.zoomSwipeStart({clientX: 100, clientY: 100}); p.zoomSwipeEnd({clientX: 220, clientY: 100});
+    assert.equal(p.zoomIdx, 0, 'swipe right = previous');
     assert.equal(p.zoomInfo, false);
 });
