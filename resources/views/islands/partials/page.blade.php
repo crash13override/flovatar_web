@@ -100,13 +100,16 @@
                                 <div class="isp-zoom-track" x-ref="track" @scroll.debounce.80ms="zoomScrolled()" data-islands="zoom-track">
                                     <template x-for="(r, i) in carousel" :key="r.chainSlot">
                                         <figure class="isp-zoom-item" :aria-label="(i + 1) + ' of ' + carousel.length" :data-slot="r.slot">
-                                            <span class="isp-zoom-img"><img :src="thumb(r)" :alt="nftName(r)" loading="lazy" x-show="thumb(r)"></span>
-                                            <figcaption><b x-text="nftName(r)"></b><small x-text="typeLabel(r.type) + ' #' + r.id"></small>
+                                            <span class="isp-zoom-img"><img :src="thumb(r)" :alt="nftName(r)" :loading="i < 2 ? 'eager' : 'lazy'" x-show="thumb(r)"></span>
+                                            {{-- the picture only (Luca 16 Dec); the "i" button shows the details over it --}}
+                                            <figcaption class="isp-zoom-info" x-show="zoomInfo" x-transition.opacity.duration.150ms :id="'isp-zoom-info-' + i"><b x-text="nftName(r)"></b><small x-text="typeLabel(r.type) + ' #' + r.id"></small>
                                                 <a :href="nftLink(r)" class="isp-zoom-link">View</a></figcaption>
                                         </figure>
                                     </template>
                                 </div>
                             </template>
+                            <button type="button" class="isp-zoom-i" x-show="carousel.length" :class="{on: zoomInfo}" @click="zoomInfo = !zoomInfo" :aria-pressed="zoomInfo ? 'true' : 'false'"
+                                    :aria-controls="'isp-zoom-info-' + zoomIdx" aria-label="About this NFT" title="About this NFT" data-islands="zoom-info">i</button>
                             <p class="isp-zoom-empty" x-show="!carousel.length">Nothing on the display yet.<span x-show="isOwner"> Drag NFTs from your collection onto it.</span></p>
                         </div>
                         <div class="isp-zoom-bar">

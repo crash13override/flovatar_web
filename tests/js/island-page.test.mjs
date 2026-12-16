@@ -260,3 +260,18 @@ test('studio ?island=<asset>: preselected once when free, kept for the visit', (
     assert.equal(pref.take(), ASSET);
     assert.equal(pref.take(), '', 'one shot: a later pick by hand is never overridden');
 });
+
+test('display carousel: slide i = i x the track width (Luca 16 Dec: slides 1 and 2 were the same), info hidden until "i"', () => {
+    const p = islandPage({walletMixin: () => ({})})(1);
+    const calls = [];
+    // the track's first child is Alpine's <template>: indexing children was one slide behind
+    const track = {clientWidth: 400, scrollLeft: 0, children: [{offsetLeft: 0}, {offsetLeft: 0}, {offsetLeft: 400}, {offsetLeft: 800}], scrollTo(o) { calls.push(o.left); this.scrollLeft = o.left; }};
+    Object.defineProperty(p, 'carousel', {get: () => [{}, {}, {}]});
+    p.$refs = {track};
+    p.zoomGo(1); p.zoomGo(2); p.zoomGo(3); p.zoomGo(-1);
+    assert.deepEqual(calls, [400, 800, 0, 800]);
+    assert.equal(p.zoomIdx, 2);
+    track.scrollLeft = 400; p.zoomScrolled();
+    assert.equal(p.zoomIdx, 1);
+    assert.equal(p.zoomInfo, false);
+});

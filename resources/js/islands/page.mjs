@@ -94,6 +94,7 @@ export function islandPage(chain) {
         zoom: false,
         zoomOn: false,       // transform applied (animation running / done)
         zoomIdx: 0,
+        zoomInfo: false, // the NFT details over the picture ("i" button of the zoomed display)
         camStyle: '',
         zoomBox: '',
         // collection + pick & place
@@ -593,6 +594,8 @@ export function islandPage(chain) {
             this._zoomReturn = document.activeElement;
             this.zoom = true;
             this.zoomIdx = 0;
+            this.zoomInfo = false;
+            this.$nextTick(() => { const t = this.$refs.track; if (t) { t.scrollLeft = 0; } });
             this.$nextTick(() => {
                 this.applyZoom(true);
                 const btn = this.$refs.zoomClose;
@@ -644,9 +647,9 @@ export function islandPage(chain) {
             const n = this.carousel.length;
             if (!n) { return; }
             this.zoomIdx = (i + n) % n;
+            // one slide = the track's width (the x-for <template> is the track's first child: never index the children)
             const track = this.$refs.track;
-            const item = track && track.children[this.zoomIdx];
-            if (item) { track.scrollTo({left: item.offsetLeft - track.offsetLeft, behavior: this.reducedMotion() ? 'auto' : 'smooth'}); }
+            if (track) { track.scrollTo({left: this.zoomIdx * track.clientWidth, behavior: this.reducedMotion() ? 'auto' : 'smooth'}); }
         },
         zoomScrolled() {
             const track = this.$refs.track;
