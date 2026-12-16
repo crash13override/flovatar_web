@@ -82,7 +82,7 @@ class SolanaPointersTest extends TestCase
         $this->assertStringContainsString('<details class="v2-chain v2-chain--flow" data-chain="flow"', $html);
         $this->assertStringContainsString('<span class="v2-chain__name">Flow</span>', $html);
         $this->assertStringContainsString('aria-label="You are on Flovatar Flow. Go to the Solana side or visit the Portal"', $html);
-        $this->assertStringContainsString('href="https://solana.flovatar.com/dust?x=1" data-chain-switch="solana"', $html, 'same page on the other side');
+        $this->assertStringContainsString('href="https://solana.flovatar.com/" data-chain-switch="solana"', $html, 'the other side\'s home, never the same subpage');
         $this->assertStringContainsString('Go to the Solana side</a>', $html);
         $this->assertStringContainsString('href="https://solana.flovatar.com/" data-chain-portal', $html);
         $this->assertStringContainsString('Visit the Portal</a>', $html);
@@ -99,7 +99,7 @@ class SolanaPointersTest extends TestCase
         $html = $this->get('/dust')->assertOk()->getContent();
         $this->assertStringContainsString('site-v2', $this->bodyTag($html));
         $this->assertSame(1, substr_count($html, '<details class="v2-chain v2-chain--flow"'));
-        $this->assertStringContainsString('href="https://solana.flovatar.com/dust" data-chain-switch="solana"', $html);
+        $this->assertStringContainsString('href="https://solana.flovatar.com/" data-chain-switch="solana"', $html);
         $this->assertStringContainsString('href="https://solana.flovatar.com/" data-chain-portal', $html);
     }
 
@@ -108,7 +108,7 @@ class SolanaPointersTest extends TestCase
         $this->on();
         config(['solana_pointers.portal_url' => 'https://solana.example.test/portal', 'solana_pointers.url' => 'https://sol.example.test']);
         $html = $this->get('/dust')->assertOk()->getContent();
-        $this->assertStringContainsString('href="https://sol.example.test/dust" data-chain-switch="solana"', $html);
+        $this->assertStringContainsString('href="https://sol.example.test/" data-chain-switch="solana"', $html);
         $this->assertStringContainsString('href="https://solana.example.test/portal" data-chain-portal', $html);
         // SOLANA_SITE_URL (feature/solana-site config) wins over the pointers' default origin
         config(['solana_site.url' => 'https://solana.flovatar.com', 'solana_pointers.portal_url' => '']);

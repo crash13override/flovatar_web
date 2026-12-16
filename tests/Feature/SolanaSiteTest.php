@@ -212,7 +212,7 @@ class SolanaSiteTest extends TestCase
         $this->assertStringNotContainsString('<script', $pill[0]);
         // the menu: its title as before, then the two ways out
         $this->assertStringContainsString('<p class="v2-chain__now">You are on Flovatar <b>Solana</b></p>', $nav);
-        $this->assertStringContainsString('href="https://testnet.flovatar.com/privacy?ref=x" data-chain-switch="flow"', $nav, 'same page on the Flow host');
+        $this->assertStringContainsString('href="https://testnet.flovatar.com/" data-chain-switch="flow"', $nav, 'the Flow home, never the same subpage');
         $this->assertStringContainsString('aria-hidden="true">●</span>Go to the Flow side</a>', $nav);
         $this->assertStringContainsString('href="/portal" data-chain-portal><span class="v2-chain__glyph v2-chain__glyph--portal" aria-hidden="true"></span>Visit the Portal</a>', $nav);
         $this->assertSame(2, substr_count($pill[0], '<a class="v2-chain__item"'), 'two menu items');
@@ -265,7 +265,7 @@ class SolanaSiteTest extends TestCase
         $this->assertStringContainsString('aria-label="You are on Flovatar Flow. Go to the Solana side or visit the Portal"><span class="v2-chain__porthole" aria-hidden="true">', $nav);
         $this->assertStringContainsString('<span class="v2-chain__core"></span></span><span class="v2-chain__name">Flow</span></summary>', $nav);
         $this->assertStringContainsString('<p class="v2-chain__now">You are on Flovatar <b>Flow</b></p>', $nav);
-        $this->assertStringContainsString('href="https://'.self::SOL.'/privacy" data-chain-switch="solana"', $nav);
+        $this->assertStringContainsString('href="https://'.self::SOL.'/" data-chain-switch="solana"', $nav);
         $this->assertStringContainsString('aria-hidden="true">◆</span>Go to the Solana side</a>', $nav);
         // "Visit the Portal" on the Flow host: SOLANA_PORTAL_URL (develop: the Portal is the root of the deployed Solana site)
         $this->assertStringContainsString('href="'.config('solana_pointers.portal_url').'" data-chain-portal><span class="v2-chain__glyph v2-chain__glyph--portal" aria-hidden="true"></span>Visit the Portal</a>', $nav);
@@ -340,9 +340,9 @@ class SolanaSiteTest extends TestCase
         $used = array_unique(preg_split('/\s+/', implode(' ', $classes[1]), -1, PREG_SPLIT_NO_EMPTY));
         $this->assertSame([], array_values(array_intersect($used, ['btn', 'btn-sm', 'container', 'nav', 'logo', 'sub-nav', 'sub-menu', 'menu-drop', 'user-menu', 'nav-wrap', 'inner'])));
 
-        // other pages of the host: the pill still offers the same page on Flow and the Portal is not "this page"
+        // other pages of the host: the pill still offers the Flow home and the Portal is not "this page"
         $other = $this->nav($this->get(self::SOL_URL.'/privacy')->getContent());
-        $this->assertStringContainsString('href="https://testnet.flovatar.com/privacy" data-chain-switch="flow"', $other);
+        $this->assertStringContainsString('href="https://testnet.flovatar.com/" data-chain-switch="flow"', $other);
         $this->assertStringContainsString('href="/portal" data-chain-portal><span', $other);
 
         // SOLANA_SITE_V2=false (and SITE_V2_MODE off): no v2 site round it, the page keeps its own header

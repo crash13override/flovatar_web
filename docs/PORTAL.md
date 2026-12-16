@@ -215,7 +215,7 @@ How it is built:
 - **No first-visit banner** (`partials/v2/chain-welcome`) on this page: it floats over the bottom of the window, where
   this page has its buttons, and half of it is a link to this page. Other pages of the host keep it.
 - **Chain pill**: "Visit the Portal" carries `aria-current="page"` (yellow). The Portal has no twin on Flow, so "Go to
-  the Flow side" goes to the Flow site's home (`Chain::samePageOnOtherChain()`).
+  the Flow side" goes to the Flow site's home (`Chain::otherHomeUrl()`, like on every page).
 - **Scrolling.** With a footer after the page, two things that the end of the document used to do for free are done by
   the component: `focusStep()` never scrolls past the end of the page's own content, and `holdPageEnd()` keeps the
   window at that end when a step closes and the content gets shorter (otherwise the footer slides in and pushes the
