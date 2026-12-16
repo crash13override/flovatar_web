@@ -36,7 +36,7 @@ export function createApi(base) {
         template: (id) => call('/templates/' + Number(id)),
         islands: () => call('/islands'),
         island: (serial, fresh) => call('/islands/' + Number(serial) + (fresh ? '?fresh=1' : '')),
-        wallet: (address) => call('/wallet/' + encodeURIComponent(address)),
+        wallet: (address, opts) => call('/wallet/' + encodeURIComponent(address) + (opts && opts.all ? '?all=1' : '')),
         rpc: (method, params) => call('/rpc', {method, params}).then((d) => d.result),
         send: (transaction) => call('/send', {transaction}, 45000),
         artUrl: (asset) => base + '/art/' + encodeURIComponent(asset),

@@ -54,6 +54,38 @@ class ItemController extends Controller
         return response($svg)->header('Content-Type', 'image/svg+xml')->header('Cache-Control', 'public, max-age=15');
     }
 
+    /**
+     * A Flow mainnet Flovatar without background, as on flovatar.com (the homepage stage of the Solana host: Luca 16 Dec),
+     * fetched from the art host (SOLANA_CHAIN_ART_HOST) and kept a day: same origin, so the stage can read its layers.
+     */
+    public function flowNobgSvg(string $id)
+    {
+        $host = Art::host();
+        abort_if($host === '' || (int) $id < 1 || (int) $id > 100000, 404);
+        // kept with no expiry and refreshed once a day; a failed refresh serves the copy we have (the stage never goes blank)
+        $key = 'sol:flow-nobg:v2:'.(int) $id;
+        $have = \Illuminate\Support\Facades\Cache::get($key);
+        $svg = is_array($have) ? (string) ($have['svg'] ?? '') : '';
+        if ($svg === '' || (int) ($have['at'] ?? 0) < time() - 86400) {
+            $status = 503;
+            try {
+                $r = \Illuminate\Support\Facades\Http::timeout(10)->retry(2, 200, throw: false)->get($host.'/api/image/nobg/'.(int) $id);
+                $body = $r->successful() ? (string) $r->body() : '';
+                $status = $r->status() === 404 ? 404 : 503;
+                if ($body !== '' && str_contains(substr($body, 0, 512), '<svg') && str_contains((string) $r->header('Content-Type'), 'svg')) {
+                    $svg = $body;
+                    \Illuminate\Support\Facades\Cache::forever($key, ['at' => time(), 'svg' => $svg]);
+                }
+            } catch (\Throwable $e) {
+                // keep what we have
+            }
+            abort_if($svg === '', $status);
+        }
+
+        return response($svg)->header('Content-Type', 'image/svg+xml')->header('Cache-Control', 'public, max-age=86400')
+            ->header('X-Content-Type-Options', 'nosniff');
+    }
+
     /** Flobot / Likee art composed from the asset's template attributes (+ the background worn on Solana). */
     public function composedSvg(string $kind, string $id)
     {

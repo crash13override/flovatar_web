@@ -161,18 +161,12 @@ class Chain
     }
 
     /**
-     * The same page (path + query) on the other chain's host. The Portal exists on the Solana side only: from there
-     * the other side is the Flow site's home.
+     * Where "Go to the <other> side" goes, the same on every page (a subpage may not exist on the other side, Luca 16 Dec):
+     * from Flow the Solana site's Portal (<Solana site>/portal: it says where you are going), from Solana the Flow home.
      */
-    public static function samePageOnOtherChain(?Request $request = null): string
+    public static function otherHomeUrl(?Request $request = null): string
     {
-        $request ??= self::currentRequest();
-        $uri = $request ? $request->getRequestUri() : '/';
-        if ($request && self::isSolana($request) && $request->routeIs('portal', 'portal.home')) {
-            $uri = '/';
-        }
-
-        return self::otherUrl($request).($uri === '' ? '/' : $uri);
+        return self::isSolana($request) ? rtrim(self::flowUrl(), '/').'/' : rtrim(self::solanaUrl(), '/').'/portal';
     }
 
     /** The same page on the Flow host (Flow-only features). */

@@ -144,6 +144,12 @@ class CrossChain
         return SolFub::active() && SolFub::host() === strtolower($request->getHost());
     }
 
+    /** The Solana FUB is linked from the site (SOLANA_FUB_LISTED): off = unlisted, reachable only by its URLs. */
+    public static function fubListed(?Request $request = null): bool
+    {
+        return self::fubHere($request) && (bool) config('solfub.listed', false);
+    }
+
     /** Solana market pages (/market, W2's SOLANA_MARKET + SOLANA_MARKET_HOST) on this host. */
     public static function marketHere(?Request $request = null): bool
     {

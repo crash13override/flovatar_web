@@ -39,7 +39,7 @@
 @if(\App\Support\Chain::isSolana())
                             <li><a href="{{ route('builder.asteroid') }}">Asteroid</a></li>
 @endif
-@if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::fubHere())
+@if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::fubListed())
                             <li><a href="/builder/fub" data-sol-nav="builder-fub">FUB</a></li>
 @endif
                         </ul>
@@ -77,7 +77,7 @@
                     </div>
                 </li>
 @endif
-@if(\App\Support\Chain::isSolana() && (\App\Support\CrossChain::islandsHere() || \App\Support\CrossChain::fubHere()))
+@if(\App\Support\Chain::isSolana() && (\App\Support\CrossChain::islandsHere() || \App\Support\CrossChain::fubListed()))
                 <li class="{{ request()->is('islands', 'islands/*', 'builder/asteroid', 'fub', 'fub/*') ? 'active ' : '' }}" id="nav-sol-worlds" data-sol-nav="worlds">
                     <a href="{{ \App\Support\CrossChain::islandsHere() ? '/islands' : '/fub' }}">{{ \App\Support\CrossChain::islandsHere() ? 'Islands' : 'FUB' }}</a>
                     <div class="sub-menu menu-drop" id="sub-nav-sol-worlds">
@@ -86,7 +86,7 @@
                             <li><a href="/islands">Asteroid belt</a></li>
                             <li><a href="/builder/asteroid">Terraform</a></li>
 @endif
-@if(\App\Support\CrossChain::fubHere())
+@if(\App\Support\CrossChain::fubListed())
                             <li><a href="/fub">Universe Builder (FUB)</a></li>
                             <li><a href="/fub/studio">FUB studio</a></li>
 @endif
@@ -97,15 +97,14 @@
 @if(\App\Support\PortalPage::enabled())
                 <li class="{{ request()->routeIs('portal.page') ? 'active ' : '' }}" id="nav-portal" data-portal-page="nav"><a href="{{ route('portal.page') }}">The Portal</a></li>
 @endif
-                <li class="{{request()->routeIs('story', 'explore', 'getstarted') ? 'active ' : ''}}" id="nav-explore">
-                    <a href="{{ route('story') }}">Story</a>
+                {{-- "More" like the Solana host (Luca 16 Dec): Story · Explore · Brand Styleguide · DAO (Flow DAO = Toucans) --}}
+                <li class="{{request()->routeIs('story', 'explore', 'getstarted') ? 'active ' : ''}}" id="nav-explore" data-nav="more">
+                    <a role="button" tabindex="0" aria-haspopup="true" class="v2-nav-more">More</a>
                     <div class="sub-menu menu-drop" id="sub-nav-explore">
                         <ul class="sub-nav">
-                            <li><a href="{{ route('story') }}">A Dust Odyssey</a></li>
+                            <li><a href="{{ route('story') }}">Story</a></li>
                             <li><a href="{{ route('explore') }}">Explore</a></li>
-@if(\App\Support\Chain::isSolana())
-                            <li><a href="{{ url('/get-started') }}">Get started</a></li>
-@endif
+                            <li><a href="{{ config('solana_nav.brand_url') }}" target="_blank" rel="noopener">Brand Styleguide</a></li>
                             <li><a href="https://toucans.ecdao.org/p/FlovatarDAO/" target="_blank" rel="noopener">DAO</a></li>
                         </ul>
                     </div>

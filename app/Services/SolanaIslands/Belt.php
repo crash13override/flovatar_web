@@ -3,6 +3,7 @@
 namespace App\Services\SolanaIslands;
 
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * The WebGL belt of /islands on the Solana host (resources/js/islands/belt/*, resources/js/sol-belt): the same compact
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class Belt
 {
-    public const VERSION = 1;
+    public const VERSION = 2; // 2: residents drawn in the art (key includes them)
 
     public const RARITY_INDEX = ['common' => 0, 'epic' => 1, 'legendary' => 2];
 
@@ -27,7 +28,7 @@ class Belt
 
     public const ART_H = 512;
 
-    public function __construct(private Chain $chain, private Art $art) {}
+    public function __construct(private Chain $chain, private Scene $scene) {}
 
     /** Atlas grid: the Flow belt's (config islands.belt.*), so the shaders and orbits.mjs stay the same. */
     public static function grid(): array
@@ -41,13 +42,27 @@ class Belt
         return ['w' => $w, 'h' => $h, 'cols' => $cols, 'rows' => $rows, 'per' => $cols * $rows, 'size' => $size, 'pad' => 2];
     }
 
-    /** Content key of an island's belt art: changes with every layer / tint / rarity change (never with the name). */
-    public static function key(array $s): string
+    /**
+     * Content key of an island's belt art: changes with every layer / tint / rarity change and with the residents drawn
+     * in it (Scene::drawn: slot + asset), never with the name.
+     */
+    public static function key(array $s, array $drawn = []): string
     {
         $layers = (array) ($s['layers'] ?? []);
         ksort($layers);
+        $res = array_map(fn ($r) => $r['slot'].':'.$r['asset'], $drawn);
 
-        return substr(sha1(json_encode([self::VERSION, $s['rarity'] ?? '', $layers, (string) ($s['tint'] ?? '')])), 0, 12);
+        return substr(sha1(json_encode([self::VERSION, $s['rarity'] ?? '', $layers, (string) ($s['tint'] ?? ''), $res])), 0, 12);
+    }
+
+    /** Residents drawn in the belt art of an island (null when the chain can't be read now). */
+    public function drawn(array $s): ?array
+    {
+        try {
+            return $this->scene->drawn($s);
+        } catch (Throwable $e) {
+            return null;
+        }
     }
 
     /** Compact manifest (cached 10 s, like the island list it is read from). */
@@ -63,14 +78,20 @@ class Belt
         $owners = [];
         $rows = [];
         $counts = ['common' => 0, 'epic' => 0, 'legendary' => 0];
-        foreach ($this->chain->islands() as $s) {
+        $islands = $this->chain->islands();
+        try {
+            $residents = $this->chain->residentsOfMany(array_filter($islands, fn ($s) => $s['owner'] && $s['layers']));
+        } catch (Throwable $e) {
+            $residents = []; // keys without residents: the art route answers with today's art, short-cached
+        }
+        foreach ($islands as $s) {
             if (! $s['owner']) {
                 continue; // burned
             }
             $o = $owners[$s['owner']] ??= count($owners);
             $counts[$s['rarity']] = ($counts[$s['rarity']] ?? 0) + 1;
             $rows[] = [(int) $s['serial'], self::RARITY_INDEX[$s['rarity']] ?? 0, trim((string) $s['name']), count($s['residents']), $o,
-                (int) $s['terraformedAt'], $s['layers'] ? 1 : 0, $s['layers'] ? self::key($s) : ''];
+                (int) $s['terraformedAt'], $s['layers'] ? 1 : 0, $s['layers'] ? self::key($s, $this->scene->drawn($s, $residents[$s['serial']] ?? [])) : ''];
         }
 
         return [
@@ -93,51 +114,24 @@ class Belt
     }
 
     /**
-     * The island scene without its sky (and without residents), sized ART_W x ART_H.
-     * Returns ['svg' => string, 'complete' => bool]; complete = every layer's art was available (then it is cached by
-     * content key for a day and browsers may keep it; otherwise it is retried after a minute).
+     * The island scene without its sky, with its residents (Scene::compose: valid premium residents at their anchors, the
+     * first standard resident on the display screen), sized ART_W x ART_H.
+     * Returns ['svg' => string, 'complete' => bool]; complete = every layer's and resident's art was available (then it is
+     * cached by content key for a day and browsers may keep it; otherwise it is retried after a minute).
      */
-    public function art(array $s): array
+    public function art(array $s, ?array $drawn = null): array
     {
-        $cacheKey = 'sol-islands:belt-art:'.$this->chain->program().':'.$s['serial'].':'.self::key($s);
+        $drawn ??= $this->drawn($s);
+        $cacheKey = 'sol-islands:belt-art:'.$this->chain->program().':'.$s['serial'].':'.self::key($s, $drawn ?? []);
         $hit = Cache::get($cacheKey);
         if (is_array($hit) && isset($hit['svg'])) {
             return $hit;
         }
-        $templates = $this->chain->templates();
-        $open = (string) config('solana_islands.svg_open');
-        $sized = str_replace('width="100%" height="100%"', 'width="'.self::ART_W.'" height="'.self::ART_H.'"', $open);
-        if ($sized === $open) {
-            $sized .= ' width="'.self::ART_W.'" height="'.self::ART_H.'"';
+        $doc = $this->scene->compose($s, self::SKIP, [self::ART_W, self::ART_H], $drawn ?? []);
+        if ($drawn === null) {
+            $doc['complete'] = false;
         }
-        $parts = [$sized];
-        if ($s['tint']) {
-            $parts[] = ' style="--island-tint:'.$s['tint'].'"';
-        }
-        $parts[] = ' data-island="'.(int) $s['serial'].'">';
-        $missing = 0;
-        foreach (config('solana_islands.scene_order') as $entry) {
-            if ($entry[0] === '@') {
-                continue;
-            }
-            $front = str_ends_with($entry, ':front');
-            $layer = $front ? substr($entry, 0, -6) : $entry;
-            if (in_array($layer, self::SKIP, true)) {
-                continue;
-            }
-            $id = $s['layers'][$layer] ?? null;
-            $svg = $id && isset($templates[$id]) ? $this->art->svg($id, $templates[$id]) : null;
-            if ($id && ! $svg) {
-                $missing++;
-            }
-            $body = $svg ? ($front ? $svg['svgFront'] : $svg['svg']) : '';
-            if ($body !== '') {
-                $parts[] = '<g id="layer-'.$layer.($front ? '-front' : '').'">'.$body.'</g>';
-            }
-        }
-        $parts[] = '</svg>';
-        $doc = ['svg' => implode('', $parts), 'complete' => $missing === 0];
-        Cache::put($cacheKey, $doc, $missing ? 60 : 86400);
+        Cache::put($cacheKey, $doc, $doc['complete'] ? 86400 : 60);
 
         return $doc;
     }

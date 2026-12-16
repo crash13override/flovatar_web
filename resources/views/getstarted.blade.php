@@ -98,7 +98,7 @@
                                     <h2>Flovatar lives on the <span class="highlight-txt">Solana blockchain</span></h2>
                                     <p>Flovatar started on Flow in 2021 and now lives on Solana too: the same Flovatars, Flobits and ĐUST, with the same ids. Holders bring their items over with the <a href="{{ \App\Support\Chain::portalUrl() }}">Portal</a>. Why Solana:</p>
                                     <ol>
-                                        <li>Sign in with Phantom, Solflare, Backpack or simply your email</li>
+                                        <li>Sign in with MetaMask, Phantom, Solflare, Backpack or simply your email</li>
                                         <li>Transaction fees are a fraction of a cent</li>
                                         <li>Your Flovatars trade on the biggest NFT marketplaces, with royalties paid to the creators</li>
                                     </ol>

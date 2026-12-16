@@ -63,6 +63,7 @@ return [
     'island-set-name-description' => ['sha256' => 'c2ba2948379c2b9243684300c3d443644ce9b27bdefa8b4da2d0bf8ee1e710d1', 'label' => 'Name your island'],
     'island-set-residents' => ['sha256' => '8ef4d0d53f6c9e3faba6d1e0bb58c0433d21cba38f79ce4eda8cba9146f30d61', 'label' => 'Place residents on your island'],
     'island-terraform' => ['sha256' => '416b426583bbb8779b75d4d38c78b24a69d0427c121a65ca17ea68a0b7629885', 'label' => 'Redeem land deeds into an Asteroid Island (burns the deeds)'],
+    'island-terraform-named' => ['sha256' => '2506e555f3bcaf0f76914a0e0d907a925ec74a39686959c271c333d71e0247c0', 'label' => 'Redeem land deeds into a named Asteroid Island (burns the deeds)'],
     'init-account' => ['sha256' => '34999fee0803c671fc90fbf3e2638bd69766dcb4d4078138e4d489b643ca2849', 'label' => 'Set up your Flovatar collections'],
     'init-account-dust' => ['sha256' => 'f17116e0f3d072dcb33fc603e11ea7aaf6ec06b94fabf6a07768942b3e678fa0', 'label' => 'Set up your Flovatar collections'],
     'init-metadata-views' => ['sha256' => '9caad143098ae260dcce63205f7f68c26962847827113e9e462ca1d0b89651cd', 'label' => 'Update your collection views'],
@@ -70,5 +71,6 @@ return [
     'pack-buy-v2' => ['sha256' => 'b0699ee81be3c43873ddfc7e88319563fa16ec7b4a08e10f4c8cb8091d9dab65', 'label' => 'Buy a pack'],
     'pack-open' => ['sha256' => 'a7c7e3706eb0f745d259e9e45f36e4ab90c83863e276e12d47a088fd660e456e', 'label' => 'Open a pack'],
     'send-dust-to-address' => ['sha256' => 'd2498de89eff48d6dc23746dceb8ea30c1d4babf4c78aea9d1b56bb2d6ef8ecd', 'label' => 'Send ĐUST'],
-    'upgrade-flobits' => ['sha256' => 'f1ec9554a2f654cc0f316b1e8252a6c91ed813d695083ab8d7210b7caea532c4', 'label' => 'Upgrade Flobits (ĐUST)'],
+    // 'upgrade-flobits' (one-step upgrade) was retired with resources/js/flow/upgrade-flobits.tx.js (commit 8532969, two-step
+    // commit/reveal); the new upgrade-flobits-commit / -reveal templates are in the manifest but not pinned for passkeys.
 ];

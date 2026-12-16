@@ -117,41 +117,92 @@ access(all) fun main(address: Address, islandId: UInt64): [{String: AnyStruct}]?
 `;
 
 /**
- * Every NFT the account holds, any project (stored collections), with its MetadataViews.Display — the resident picker.
- * Collections are read in slices of \`size\` ids per collection (\`start\` offset) to stay under the script limits.
+ * Step 1 of the resident picker: every NFT collection stored in the account (storage path "/storage/<id>" + collection type),
+ * any project. Calls no collection code, so a collection whose contract is broken (e.g. a "recovered" Cadence 1.0
+ * contract that panics) can't abort the list; step 2 reads the collections in small batches.
+ */
+export const WALLET_COLLECTIONS_CADENCE = `
+import NonFungibleToken from 0xNonFungible
+
+access(all) fun main(address: Address): [{String: String}] {
+    let acct = getAuthAccount<auth(BorrowValue) &Account>(address)
+    let out: [{String: String}] = []
+    let colType = Type<@{NonFungibleToken.Collection}>()
+    acct.storage.forEachStored(fun (path: StoragePath, type: Type): Bool {
+        if type.isSubtype(of: colType) { out.append({"path": path.toString(), "type": type.identifier}) }
+        return true
+    })
+    return out
+}
+`;
+
+/**
+ * Step 2: the NFTs of some collections (storage path identifiers from step 1) with their MetadataViews.Display, in
+ * slices of \`size\` ids per collection from \`start\` (\`display\` false = no Display: for a collection whose views panic,
+ * the NFTs still list under their contract name). Rows: {type, id, name, thumbnail, total, path, why}; a collection
+ * with no NFT in the slice gives one row {path, total} without type. \`why\` (per NFT type, same rules as the island
+ * contract's setResident: isTypeAllowed + checkOwnership) = "" placeable, "type-not-allowed", or "not-published" (the
+ * public capability at the path the NFT's contract names in NFTCollectionData is missing or is another collection, so
+ * the contract can't verify the owner).
  */
 export const WALLET_NFTS_CADENCE = `
 import NonFungibleToken from 0xNonFungible
 import MetadataViews from 0xMetadataViews
 import ViewResolver from 0xNonFungible
+import FlovatarAsteroidIsland from 0xIslands
 
-access(all) fun main(address: Address, start: Int, size: Int, skipTypes: [String]): [{String: AnyStruct}] {
+access(all) fun why(owner: Address, col: &{NonFungibleToken.Collection}, t: Type): String {
+    if !FlovatarAsteroidIsland.isTypeAllowed(list: "resident", nftType: t) && !FlovatarAsteroidIsland.isTypeAllowed(list: "premium", nftType: t) {
+        return "type-not-allowed"
+    }
+    let parts = t.identifier.split(separator: ".")
+    if parts.length < 4 || parts[0] != "A" { return "not-published" }
+    if let ca = Address.fromString("0x".concat(parts[1])) {
+        if let resolver = getAccount(ca).contracts.borrow<&{ViewResolver}>(name: parts[2]) {
+            if let data = resolver.resolveContractView(resourceType: t, viewType: Type<MetadataViews.NFTCollectionData>()) as? MetadataViews.NFTCollectionData {
+                if let anyRef = getAccount(owner).capabilities.borrow<&AnyResource>(data.publicPath) {
+                    if let shared = anyRef as? &{NonFungibleToken.CollectionPublic} {
+                        if shared.uuid == col.uuid { return "" }
+                    }
+                }
+            }
+        }
+    }
+    return "not-published"
+}
+
+access(all) fun main(address: Address, paths: [String], start: Int, size: Int, skipTypes: [String], display: Bool): [{String: AnyStruct}] {
     let acct = getAuthAccount<auth(BorrowValue) &Account>(address)
     let out: [{String: AnyStruct}] = []
-    let colType = Type<@{NonFungibleToken.Collection}>()
-    acct.storage.forEachStored(fun (path: StoragePath, type: Type): Bool {
-        if !type.isSubtype(of: colType) { return true }
+    for p in paths {
+        let path = StoragePath(identifier: p) ?? panic("bad path")
         if let col = acct.storage.borrow<&{NonFungibleToken.Collection}>(from: path) {
             let ids = col.getIDs()
+            let reasons: {String: String} = {}
+            var n = 0
             var i = start
             while i < ids.length && i < start + size {
                 let id = ids[i]
                 i = i + 1
                 if let nft = col.borrowNFT(id) {
-                    let t = nft.getType().identifier
-                    if skipTypes.contains(t) { continue }
+                    let t = nft.getType()
+                    if skipTypes.contains(t.identifier) { continue }
+                    if reasons[t.identifier] == nil { reasons[t.identifier] = why(owner: address, col: col, t: t) }
                     var name = ""
                     var thumb = ""
-                    if let d = nft.resolveView(Type<MetadataViews.Display>()) as? MetadataViews.Display {
-                        name = d.name
-                        thumb = d.thumbnail.uri()
+                    if display {
+                        if let d = nft.resolveView(Type<MetadataViews.Display>()) as? MetadataViews.Display {
+                            name = d.name
+                            thumb = d.thumbnail.uri()
+                        }
                     }
-                    out.append({"type": t, "id": id, "name": name, "thumbnail": thumb, "total": ids.length, "path": path.toString()})
+                    out.append({"type": t.identifier, "id": id, "name": name, "thumbnail": thumb, "total": ids.length, "path": p, "why": reasons[t.identifier]!})
+                    n = n + 1
                 }
             }
+            if n == 0 { out.append({"path": p, "total": ids.length}) }
         }
-        return true
-    })
+    }
     return out
 }
 `;

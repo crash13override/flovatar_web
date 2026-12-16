@@ -76,7 +76,9 @@ test('page component: filters, My islands, search, links (no DOM)', async () => 
 
     // links: full scene for cards, owner → explorer (no Solana collection pages here) or /collection/{address}
     const one = c.find(1);
-    assert.equal(c.image(one), '/islands/1/scene.svg');
+    assert.equal(c.image(one), '/islands/1/scene.svg' + (one.key ? '?v=' + one.key : ''), 'versioned by the art key (residents)');
+    assert.equal(c.image({...one, key: 'abc123abc123'}), '/islands/1/scene.svg?v=abc123abc123');
+    assert.equal(c.image({...one, key: ''}), '/islands/1/scene.svg');
     assert.equal(c.title(c.find(2)), 'Unnamed island');
     assert.equal(c.ownerUrl(OWNER_A), 'https://explorer.solana.com/address/' + OWNER_A + '?cluster=devnet');
     window.SOL_BELT.collection = true; // the host serves Solana collection pages (route sol.collection)

@@ -96,6 +96,24 @@
             </template>
         </div>
     </div>
+    {{-- the mint is done: confetti (party-js) + the new F.U.N. (Luca 16 Dec) --}}
+    <template x-if="mintDone">
+    <div class="fub-modal" @keydown.escape.window="closeMintDone()" data-fub="mint-done">
+        <div class="fub-modal_back" @click="closeMintDone()" aria-hidden="true"></div>
+        <div class="fub-modal_box sf-built sf-minted" role="dialog" aria-modal="true" aria-labelledby="fub-minted-title" aria-describedby="fub-minted-body" x-init="$nextTick(() => { const b = $el.querySelector('[data-fub=minted-see]'); b && b.focus(); })">
+            <span class="sf-built-img sf-minted-img" x-show="mintDone.img"><img :src="mintDone.img" alt="Your new F.U.N."></span>
+            <h3 id="fub-minted-title" x-text="'F.U.N. #' + mintDone.serial + ' is yours!'"></h3>
+            <div id="fub-minted-body">
+                <p x-text="'Minted on Solana' + (mintDone.name ? ' from \u201c' + mintDone.name + '\u201d' : '') + (mintDone.picks && mintDone.picks.length ? ': ' + mintDone.picks.join(', ') + '.' : '.')"></p>
+                <p class="muted"><a class="isl-link" x-show="explorerTx(mintDone.signature)" :href="explorerTx(mintDone.signature)" target="_blank" rel="noopener">View the transaction</a></p>
+            </div>
+            <div class="fub-modal_actions">
+                <button type="button" class="fub-btn alt" @click="closeMintDone()" data-fub="minted-again">Mint another</button>
+                <a class="fub-btn" :href="funUrl(mintDone.serial)" data-fub="minted-see" x-text="'See F.U.N. #' + mintDone.serial"></a>
+            </div>
+        </div>
+    </div>
+    </template>
     @include('solfub.partials.wallet')
     <div class="fub-busy" x-show="busy || walletBusy" x-text="busy || walletBusy" x-cloak role="status"></div>
 </section>

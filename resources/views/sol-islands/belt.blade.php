@@ -73,6 +73,15 @@
         </div>
     </div>
 
+    {{-- Top-right demo switch (not rendered on mainnet): 2k placeholder islands around the real ones, same as ?demo. --}}
+@if(!empty($boot['demo']))
+    <button type="button" class="belt-demo-btn" data-belt="demo-toggle" x-show="demoAllowed && view === 'belt' && ready" x-cloak
+            :class="{'active': demo > 0}" :aria-pressed="demo > 0 ? 'true' : 'false'" @click="toggleDemo()"
+            :title="demo > 0 ? 'Back to the real belt' : 'Demo mode: fill the belt with placeholder islands'">
+        <span x-text="demo > 0 ? 'Demo on' : demoLabel()">Demo</span>
+    </button>
+@endif
+
     {{-- ------------------------------------------------------------ title, filters, search --}}
     <div class="belt-panel" :class="{'is-open': panelOpen}">
         <header class="belt-head">

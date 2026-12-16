@@ -971,6 +971,21 @@
       "customSigners": false,
       "cadence": "\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(islandId: UInt64, slots: [String], nftTypes: [String], nftIds: [UInt64]) {\n    let island: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.NFT\n    prepare(signer: auth(BorrowValue) &Account) {\n        assert(slots.length == nftTypes.length && slots.length == nftIds.length, message: \"length mismatch\")\n        let col = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)\n            ?? panic(\"No island collection\")\n        self.island = col.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n    }\n    execute {\n        var i = 0\n        while i < slots.length {\n            let t = CompositeType(nftTypes[i]) ?? panic(\"Unknown NFT type\")\n            self.island.setResident(slot: slots[i], nftType: t, nftId: nftIds[i], collectionPath: nil, metadata: {})\n            i = i + 1\n        }\n    }\n}\n"
     },
+    "island-terraform-named": {
+      "id": "island-terraform-named",
+      "file": "resources/js/flow/island-terraform-named.tx.js",
+      "function": "islandTerraformNamedTx",
+      "sha256": "2506e555f3bcaf0f76914a0e0d907a925ec74a39686959c271c333d71e0247c0",
+      "argTypes": [
+        "Array(UInt64)",
+        "Dictionary(String,UInt64)",
+        "Optional(String)",
+        "String"
+      ],
+      "limit": 9999,
+      "customSigners": false,
+      "cadence": "\nimport NonFungibleToken from 0xNonFungible\nimport FlovatarComponent from 0xFlovatar\nimport FlovatarAsteroidIsland from 0xIslands\n\ntransaction(deedIds: [UInt64], layers: {String: UInt64}, tint: String?, name: String) {\n    let deeds: @[FlovatarComponent.NFT]\n    let collection: auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection\n\n    prepare(signer: auth(Storage, Capabilities) &Account) {\n        if signer.storage.type(at: FlovatarAsteroidIsland.CollectionStoragePath) == nil {\n            signer.storage.save(<-FlovatarAsteroidIsland.createEmptyCollection(nftType: Type<@FlovatarAsteroidIsland.NFT>()), to: FlovatarAsteroidIsland.CollectionStoragePath)\n        }\n        if !signer.capabilities.get<&FlovatarAsteroidIsland.Collection>(FlovatarAsteroidIsland.CollectionPublicPath).check() {\n            signer.capabilities.unpublish(FlovatarAsteroidIsland.CollectionPublicPath)\n            signer.capabilities.publish(\n                signer.capabilities.storage.issue<&FlovatarAsteroidIsland.Collection>(FlovatarAsteroidIsland.CollectionStoragePath),\n                at: FlovatarAsteroidIsland.CollectionPublicPath)\n        }\n        self.collection = signer.storage.borrow<auth(FlovatarAsteroidIsland.Edit) &FlovatarAsteroidIsland.Collection>(from: FlovatarAsteroidIsland.CollectionStoragePath)!\n\n        let components = signer.storage.borrow<auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath)\n            ?? panic(\"No FlovatarComponent collection\")\n        self.deeds <- []\n        for id in deedIds {\n            self.deeds.append(<-(components.withdraw(withdrawID: id) as! @FlovatarComponent.NFT))\n        }\n    }\n\n    execute {\n        let islandId = FlovatarAsteroidIsland.terraform(deeds: <-self.deeds, layers: layers, tint: tint, collection: self.collection, payment: nil)\n        let island = self.collection.borrowIslandForEdit(id: islandId) ?? panic(\"Island not found\")\n        island.setName(name, payment: nil)\n    }\n}\n"
+    },
     "island-terraform": {
       "id": "island-terraform",
       "file": "resources/js/flow/island-terraform.tx.js",
@@ -1141,17 +1156,29 @@
       "customSigners": false,
       "cadence": "\ntransaction(message: String) {\n\n    prepare(account: &Account) {\n\n    }\n\n    execute {\n\n    }\n}\n"
     },
-    "upgrade-flobits": {
-      "id": "upgrade-flobits",
-      "file": "resources/js/flow/upgrade-flobits.tx.js",
-      "function": "upgradeFlobitsTx",
-      "sha256": "f1ec9554a2f654cc0f316b1e8252a6c91ed813d695083ab8d7210b7caea532c4",
+    "upgrade-flobits-commit": {
+      "id": "upgrade-flobits-commit",
+      "file": "resources/js/flow/upgrade-flobits-commit.tx.js",
+      "function": "upgradeFlobitsCommitTx",
+      "sha256": "5625b8b500587eeb5dde9eda947eb11c9eac4a0fb8eca43dfebec72a8b4f0393",
       "argTypes": [
         "Array(UInt64)"
       ],
-      "limit": 9999,
+      "limit": 2500,
       "customSigners": false,
-      "cadence": "\nimport Flovatar, FlovatarComponent, FlovatarComponentTemplate, FlovatarPack, FlovatarMarketplace, FlovatarDustToken, FlovatarDustCollectible, FlovatarDustCollectibleAccessory, FlovatarDustCollectibleTemplate, FlovatarComponentUpgrader from 0xFlovatar\nimport NonFungibleToken from 0xNonFungible\nimport FungibleToken from 0xFungible\nimport FlowToken from 0xFlowToken\n\ntransaction(\n    componentIds: [UInt64]\n    ) {\n\n    let componentCollection: auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection\n    let upgradeNFT: @[FlovatarComponent.NFT]\n    let vaultCap: Capability<&FlovatarDustToken.Vault>\n    let temporaryVault: @{FungibleToken.Vault}\n    let address: Address\n\n    prepare(account: auth(Storage) &Account) {\n\n        self.componentCollection = account.storage.borrow<auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath)!\n\n        self.upgradeNFT <-[]\n        for componentId in componentIds {\n            let tempNFT <-self.componentCollection.withdraw(withdrawID: componentId) as! @FlovatarComponent.NFT\n            self.upgradeNFT.append(<-tempNFT)\n        }\n\n        self.vaultCap = account.capabilities.get<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultReceiverPath)\n\n        let vaultRef = account.storage.borrow<auth(FungibleToken.Withdraw) &{FungibleToken.Provider}>(from: FlovatarDustToken.VaultStoragePath) ?? panic(\"Could not borrow owner's Vault reference\")\n\n        // withdraw tokens from the buyer's Vault\n        self.temporaryVault <- vaultRef.withdraw(amount: 20.0)\n\n        self.address = account.address\n    }\n\n    execute {\n        FlovatarComponentUpgrader.upgradeFlovatarComponent(components: <- self.upgradeNFT, vault: <- self.temporaryVault, address: self.address)\n    }\n}\n"
+      "cadence": "\nimport FlovatarComponent, FlovatarDustToken, FlovatarComponentUpgrader from 0xFlovatar\nimport NonFungibleToken from 0xNonFungible\nimport FungibleToken from 0xFungible\n\ntransaction(componentIds: [UInt64]) {\n\n    let components: @[FlovatarComponent.NFT]\n    let payment: @{FungibleToken.Vault}\n    let recipient: Address\n\n    prepare(signer: auth(BorrowValue) &Account) {\n        assert(componentIds.length == 10, message: \"Select exactly 10 Flobits\")\n        let collection = signer.storage.borrow<auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection>(\n            from: FlovatarComponent.CollectionStoragePath\n        ) ?? panic(\"Could not borrow your Flobit collection\")\n        self.components <- []\n        for id in componentIds {\n            self.components.append(<- (collection.withdraw(withdrawID: id) as! @FlovatarComponent.NFT))\n        }\n        let dust = signer.storage.borrow<auth(FungibleToken.Withdraw) &FlovatarDustToken.Vault>(\n            from: FlovatarDustToken.VaultStoragePath\n        ) ?? panic(\"Could not borrow your DUST vault\")\n        self.payment <- dust.withdraw(amount: FlovatarComponentUpgrader.getUpgradePrice())\n        self.recipient = signer.address\n    }\n\n    execute {\n        FlovatarComponentUpgrader.commitUpgrade(\n            components: <- self.components,\n            vault: <- self.payment,\n            address: self.recipient\n        )\n    }\n}\n"
+    },
+    "upgrade-flobits-reveal": {
+      "id": "upgrade-flobits-reveal",
+      "file": "resources/js/flow/upgrade-flobits-reveal.tx.js",
+      "function": "upgradeFlobitsRevealTx",
+      "sha256": "c49f204999cc98a153de93021c8782fcff3fc1f87d93a2db874cbee995480149",
+      "argTypes": [
+        "Int"
+      ],
+      "limit": 7500,
+      "customSigners": false,
+      "cadence": "\nimport FlovatarComponentUpgrader from 0xFlovatar\n\ntransaction(max: Int) {\n    prepare(signer: &Account) {}\n\n    execute {\n        FlovatarComponentUpgrader.revealUpgrades(max: max)\n    }\n}\n"
     }
   }
 }

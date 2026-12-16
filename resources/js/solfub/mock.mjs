@@ -104,7 +104,11 @@ export function createDemo({speed = 1, storage = null, program = 'DemoFub1111111
 
     const api = {
         async login() { await wait(400); return {address: DEMO_WALLET}; },
-        async drafts() { await wait(150); return {drafts: db.drafts.map((d) => ({id: d.id, name: d.name, status: d.status, fub: d.fub, items: d.items.length}))}; },
+        async drafts() {
+            await wait(150);
+            return {drafts: db.drafts.map((d) => ({id: d.id, name: d.name, status: d.status, fub: d.fub, chainId: d.chainId || null, items: d.items.length,
+                layers: (d.layers || []).length, coverImg: d.items.length ? d.items[d.items.length - 1].img : ''}))};
+        },
         async create(name) { await wait(250); return snap(seedDraft(name || 'Orbit Pets')); },
         async show(id) { await wait(150); return snap(find(id)); },
         async patch(id, patch) {

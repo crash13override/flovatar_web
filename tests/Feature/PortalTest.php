@@ -176,13 +176,16 @@ class PortalTest extends TestCase
         $response->assertSee('"flowSite":"https:\/\/flovatar.com"', false);
         $response->assertSee('"flowscan":"https:\/\/www.flowscan.io"', false);
         // the banner, the proof step, the notices; no lock transaction
-        foreach (['Prova generale', 'Rehearsal', 'Nothing leaves your Flow wallet', "Prove they're yours", "Sign to prove they're yours",
+        foreach (['Rehearsal', 'Nothing leaves your Flow wallet', "Prove they're yours", "Sign to prove they're yours",
             'Used Blocto?', 'Dapper works for this rehearsal', 'A rehearsal: nothing leaves Flow.', 'Connect and sign with Flow Wallet or Dapper'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
         foreach (['Send through the portal', 'One way, for now.', 'Follow the Flow transaction', 'This portal works with Flow Wallet.', 'txCode'] as $absent) {
             $this->assertStringNotContainsString($absent, $html, "$absent not in the rehearsal");
         }
+        // English only (Luca 16 Dec: no Italian on the portal)
+        $this->assertStringNotContainsString('Prova generale', $html);
+        $this->assertStringNotContainsString('lang="it"', $html);
         // no Flow testnet anywhere on the page (Phantom's own setting is called \"Testnet mode\": that one is Solana devnet)
         $this->assertSame(0, preg_match('/flow testnet|testnet\.flow|testnet\.flovatar|rest-testnet|\/testnet\//i', $html), 'no Flow testnet reference');
         $response->assertSee('<meta name="robots" content="noindex, nofollow">', false);
@@ -201,7 +204,7 @@ class PortalTest extends TestCase
             $html = $this->get('/portal')->assertOk()->getContent();
             $this->assertStringContainsString('"mode":"lock"', $html);
             $this->assertStringContainsString('Send through the portal', $html);
-            $this->assertStringNotContainsString('Prova generale', $html);
+            $this->assertStringNotContainsString('pt-rehearsal__title', $html);
         }
         // lock mode on the site's own network: FCL untouched
         $this->loadRoutes(['portal.enabled' => true, 'portal.host' => '', 'portal.mode' => 'lock', 'portal.flow_network' => '']);

@@ -14,7 +14,7 @@
 import {createApi} from '../sol-islands/api.mjs';
 import * as P from '../sol-islands/program.mjs';
 import {anchorsFor} from '../sol-islands/scene.mjs';
-import {templateScreen, setDesignationPrefix} from '../islands/compose.mjs';
+import {templateScreen, setDesignationPrefix, httpUrl} from '../islands/compose.mjs';
 import {walletMixin, errorText} from '../sol-asteroid/chain.mjs';
 import {relayFromApi} from '../sol-wallet/send.mjs';
 
@@ -64,6 +64,11 @@ export function slotsOf(cfg, rarity) {
 export function pageIsland(raw, cfg) {
     const rarity = raw.rarity;
     const layers = {...(raw.layers || {})};
+    // templates of this island that the config no longer lists (disabled after it was terraformed: retired or superseded
+    // art) join the config as enabled:false, so name, anchors and display screen still resolve but no picker offers them
+    const have = new Set((cfg.templates || []).map((t) => Number(t.id)));
+    const extra = (raw.templates || []).filter((t) => !have.has(Number(t.id))).map((t) => ({...t, enabled: false}));
+    if (extra.length) { cfg.templates = [...(cfg.templates || []), ...extra]; }
     const byId = Object.fromEntries((cfg.templates || []).map((t) => [Number(t.id), t]));
     const residentsList = (raw.residentsList || []).map((r) => ({
         slot: r.slot, chainSlot: r.slot, premium: String(r.slot).startsWith('P'),
@@ -94,14 +99,41 @@ export function pageIsland(raw, cfg) {
     };
 }
 
-/** The owner's NFTs (GET /islands/api/wallet) as collection items: scene-capable Flovatars, then what the display takes. */
+/** Reasons shown on collection items that can't be placed (greyed out, never hidden). */
+export const BLOCKED = {
+    rules: 'The island rules don\u2019t allow this collection.',
+    spl: 'Token Metadata NFTs can\u2019t be placed from this page yet: Solana islands take Metaplex Core NFTs.',
+    compressed: 'Compressed NFTs can\u2019t live on islands: the islands program can only verify NFTs that have their own account.',
+};
+
+/**
+ * The owner's NFTs (GET /islands/api/wallet?all=1) as collection items: every NFT the wallet holds. Scene-capable
+ * Flovatars, then what the display takes (other Core NFTs, TerraKits, the wallet's other islands); what the program
+ * would refuse (collection rules) and what the page can't place (non-Core NFTs) stays in the list, greyed out with
+ * the reason (`disabled`). This island itself is left out (it can't live on itself).
+ */
 export function walletItems(h, islandAsset) {
     const out = [];
+    const blocked = (ok, why) => (ok ? {} : {disabled: why});
     for (const f of (h.flovatars || [])) {
-        out.push({type: f.premium ? FLOVATAR : NFT, id: String(f.asset), name: f.name || 'Flovatar', thumbnail: api.artUrl(f.asset), flowId: f.flowId || null});
+        out.push({type: f.premium ? FLOVATAR : NFT, id: String(f.asset), name: f.name || 'Flovatar', thumbnail: api.artUrl(f.asset), flowId: f.flowId || null, label: 'Flovatar'});
     }
     for (const o of (h.others || [])) {
-        if (o.standard && o.asset !== islandAsset) { out.push({type: NFT, id: String(o.asset), name: o.name || 'NFT', thumbnail: api.artUrl(o.asset)}); }
+        if (o.asset === islandAsset) { continue; }
+        out.push({type: NFT, id: String(o.asset), name: o.name || 'NFT', thumbnail: api.artUrl(o.asset), ...blocked(o.standard, BLOCKED.rules)});
+    }
+    for (const k of (h.terrakits || [])) {
+        out.push({type: NFT, id: String(k.asset), name: k.name || 'TerraKit', thumbnail: api.artUrl(k.asset), label: 'TerraKit',
+            ...blocked(k.standard !== false, BLOCKED.rules)});
+    }
+    for (const i of (h.islands || [])) {
+        if (i.asset === islandAsset) { continue; }
+        const name = 'Asteroid ' + (i.designation || '') + (i.name ? ' \u00b7 ' + i.name : '');
+        out.push({type: NFT, id: String(i.asset), name, thumbnail: api.artUrl(i.asset), label: 'Island', ...blocked(i.standard !== false, BLOCKED.rules)});
+    }
+    for (const n of (h.nonCore || [])) {
+        out.push({type: NFT, id: String(n.asset), name: n.name || 'NFT', thumbnail: httpUrl(n.image || ''), label: n.kind === 'compressed' ? 'Compressed NFT' : 'NFT',
+            disabled: n.kind === 'compressed' ? BLOCKED.compressed : BLOCKED.spl});
     }
     return out;
 }
@@ -149,7 +181,7 @@ export const solanaIslandChain = {
     idOf: (id) => String(id),
     typeLabel: (type) => (type === NFT ? 'NFT' : String(type)),
     thumb: (r) => api.artUrl(r.id),
-    nftThumb: (n) => api.artUrl(n.id),
+    nftThumb: (n) => n.thumbnail || api.artUrl(n.id),
     artUrl: (type, id) => api.artUrl(id),
     /** Flovatars: their page on this site (Solana data pages) when served; else the owner's collection / the explorer. */
     nftLink(r, f, island) {
@@ -159,7 +191,7 @@ export const solanaIslandChain = {
     },
     ownerLink: (island) => (BOOT.collection ? '/collection/' + island.owner : (BOOT.explorer || 'https://explorer.solana.com') + '/address/' + island.owner + (BOOT.explorerSuffix || '')),
     async walletNfts(user, serial) {
-        const h = await api.wallet(user.addr);
+        const h = await api.wallet(user.addr, {all: true});
         const own = (h.islands || []).find((i) => Number(i.serial) === Number(serial));
         return walletItems(h, own ? own.asset : null);
     },

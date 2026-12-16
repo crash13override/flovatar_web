@@ -4,10 +4,11 @@
  * Alpine components:
  *   islandsBelt        /islands             full-viewport WebGL belt (lazy chunk "b", ../islands/belt/*) with filters, search,
  *                                           tooltip + modal; island list as fallback / accessible view
- *   islandsBuilder     /islands/build       builder v2 (Sportvatar-builder UX): tabs TerraKits / scene layers / Tint with
- *                                           thumbnail grids, live animated preview, randomize, permalink hash; redeem =
- *                                           pick 1 TerraKit or fuse 5 (packs can be opened in place), review dialog (TerraKits are
- *                                           BURNED), sign the terraform tx. No size figures for users (sizeMeter flag)
+ *   islandsBuilder     /islands/build       builder v3 (Sportvatar-builder UX): layer tabs coloured by part rarity + Tint,
+ *                                           thumbnail grids of every rarity, island rarity derived from the parts, live
+ *                                           preview, randomize, permalink hash; redeem = review dialog that picks the
+ *                                           TerraKit (1, or fuse 5; packs open in place), TerraKits are BURNED, sign the
+ *                                           terraform tx. No size figures for users (sizeMeter flag)
  *   islandPage         /islands/{id}        scene with premium residents, standard-resident carousel, owner tools
  *                                           (name/description, residents: set / move / clear)
  *   islandsCollection  /collection/{addr}   "Islands" tab
@@ -19,7 +20,8 @@
  */
 import Alpine from 'alpinejs';
 import * as fcl from '@onflow/fcl';
-import {WALLET_CADENCE, PREVIEW_CADENCE, RESIDENTS_CADENCE, WALLET_NFTS_CADENCE, DISPLAYS_CADENCE, OWNERSHIP_CADENCE} from '../islands/cadence.mjs';
+import {WALLET_CADENCE, PREVIEW_CADENCE, RESIDENTS_CADENCE, WALLET_NFTS_CADENCE, WALLET_COLLECTIONS_CADENCE, DISPLAYS_CADENCE, OWNERSHIP_CADENCE} from '../islands/cadence.mjs';
+import {readWalletNfts, noteText} from '../islands/wallet-read.mjs';
 import {composeScene, displayFix, friendlyChainError, slotList, httpUrl, designation, setDesignationPrefix, normalizeAddress, RARITIES,
     DISPLAY_LAYER, isMutableLayer, mutableNoun, layerOptions, orderedLayers, templateScreen, screenFragment, insertScreen, screenBox, SCREEN_PLACEHOLDER, planOps,
     residentGroupSvg, injectResidents, slotBox, residentTransform} from '../islands/compose.mjs';
@@ -27,6 +29,7 @@ import {islandsBuilder} from '../islands/builder.mjs';
 import {islandPage} from '../islands/page.mjs';
 import {islandsFromManifest, demoIslands, parseIslandQuery} from '../islands/belt/orbits.mjs';
 import {islandTerraformTx} from '../flow/island-terraform.tx';
+import {islandTerraformNamedTx} from '../flow/island-terraform-named.tx';
 import {islandSetNameDescriptionTx} from '../flow/island-set-name-description.tx';
 import {islandOpenPackTx} from '../flow/island-open-pack.tx';
 import {islandUpdateResidentsTx} from '../flow/island-update-residents.tx';
@@ -562,8 +565,16 @@ if (CFG) {
             ]});
         },
         signPrompt: 'Confirm the transaction in your wallet\u2026',
-        async terraform({ids, layers, tint, user, onTx, onStatus}) {
-            const txId = await islandTerraformTx(ids, layers, tint);
+        /** Optional name at terraform: contract setName (1..nameMaxLength characters, free). Hidden while edits are
+         *  paused or when the contract charges a "name" fee (the builder sends no payment). */
+        nameRules(cfg) {
+            const p = (cfg && cfg.paused) || {};
+            if (p.all || p.edit || ((cfg && cfg.fees) || []).includes('name')) { return null; }
+            return {max: Number(cfg.maxName) || 32, unit: 'chars', checked: false};
+        },
+        async terraform({ids, layers, tint, name, user, onTx, onStatus}) {
+            // a name = the named template (terraform + setName, one transaction); none = the pinned island-terraform as before
+            const txId = name ? await islandTerraformNamedTx(ids, layers, tint, name) : await islandTerraformTx(ids, layers, tint);
             onTx(txId);
             onStatus('Terraforming\u2026 waiting for the Flow blockchain to seal the transaction.');
             const tx = await sealed(txId);
@@ -626,10 +637,15 @@ if (CFG) {
             return island ? '/collection/' + island.owner : '#';
         },
         async walletNfts(user, islandId) {
-            const out = await fcl.query({cadence: WALLET_NFTS_CADENCE, args: (arg, t) => [arg(user.addr, t.Address), arg('0', t.Int), arg('300', t.Int), arg([], t.Array(t.String))]});
+            const {items, notes} = await readWalletNfts({
+                addr: user.addr,
+                listCollections: (addr) => fcl.query({cadence: WALLET_COLLECTIONS_CADENCE, args: (arg, t) => [arg(addr, t.Address)]}),
+                readItems: (addr, paths, start, size, display) => fcl.query({cadence: WALLET_NFTS_CADENCE, args: (arg, t) => [
+                    arg(addr, t.Address), arg(paths, t.Array(t.String)), arg(String(start), t.Int), arg(String(size), t.Int), arg([], t.Array(t.String)), arg(display, t.Bool),
+                ]}),
+            });
             const self = 'A.' + CFG.contract.slice(2) + '.FlovatarAsteroidIsland.NFT';
-            return (out || []).map((n) => ({type: n.type, id: Number(n.id), name: n.name, thumbnail: n.thumbnail}))
-                .filter((n) => !(n.type === self && n.id === islandId));
+            return {items: items.filter((n) => !(n.type === self && n.id === islandId)), notes: notes.map(noteText)};
         },
         async checkOwnership(user, sets) {
             const ok = await fcl.query({cadence: OWNERSHIP_CADENCE, args: (arg, t) => [

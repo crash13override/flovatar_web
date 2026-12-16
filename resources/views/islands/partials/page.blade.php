@@ -97,16 +97,19 @@
                     <div class="isp-zoom" x-show="zoom" x-transition.opacity.duration.300ms x-cloak role="dialog" aria-modal="true" aria-label="The island's display" x-ref="zoomPanel" @keydown="zoomKey($event)" data-islands="zoom">
                         <div class="isp-zoom-screen" :style="zoomBox">
                             <template x-if="carousel.length">
-                                <div class="isp-zoom-track" x-ref="track" @scroll.debounce.80ms="zoomScrolled()" data-islands="zoom-track">
+                                <div class="isp-zoom-track" x-ref="track" :style="'transform:translateX(' + (-100 * zoomIdx) + '%)'" @pointerdown="zoomSwipeStart($event)" @pointerup="zoomSwipeEnd($event)" @pointercancel="zoomSwipe = null" data-islands="zoom-track">
                                     <template x-for="(r, i) in carousel" :key="r.chainSlot">
-                                        <figure class="isp-zoom-item" :aria-label="(i + 1) + ' of ' + carousel.length" :data-slot="r.slot">
-                                            <span class="isp-zoom-img"><img :src="thumb(r)" :alt="nftName(r)" loading="lazy" x-show="thumb(r)"></span>
-                                            <figcaption><b x-text="nftName(r)"></b><small x-text="typeLabel(r.type) + ' #' + r.id"></small>
+                                        <figure class="isp-zoom-item" :aria-label="(i + 1) + ' of ' + carousel.length" :aria-hidden="i === zoomIdx ? 'false' : 'true'" :inert="i !== zoomIdx" :data-slot="r.slot">
+                                            <span class="isp-zoom-img"><img :src="thumb(r)" :alt="nftName(r)" :loading="i < 2 ? 'eager' : 'lazy'" x-show="thumb(r)"></span>
+                                            {{-- the picture only (Luca 16 Dec); the "i" button shows the details over it --}}
+                                            <figcaption class="isp-zoom-info" x-show="zoomInfo" x-transition.opacity.duration.150ms :id="'isp-zoom-info-' + i"><b x-text="nftName(r)"></b><small x-text="typeLabel(r.type) + ' #' + r.id"></small>
                                                 <a :href="nftLink(r)" class="isp-zoom-link">View</a></figcaption>
                                         </figure>
                                     </template>
                                 </div>
                             </template>
+                            <button type="button" class="isp-zoom-i" x-show="carousel.length" :class="{on: zoomInfo}" @click="zoomInfo = !zoomInfo" :aria-pressed="zoomInfo ? 'true' : 'false'"
+                                    :aria-controls="'isp-zoom-info-' + zoomIdx" aria-label="About this NFT" title="About this NFT" data-islands="zoom-info">i</button>
                             <p class="isp-zoom-empty" x-show="!carousel.length">Nothing on the display yet.<span x-show="isOwner"> Drag NFTs from your collection onto it.</span></p>
                         </div>
                         <div class="isp-zoom-bar">
@@ -147,7 +150,7 @@
                         <div x-show="island && island.terraformedAt"><dt>Terraformed</dt><dd x-text="island && island.terraformedAt && new Date(island.terraformedAt).toLocaleDateString()"></dd></div>
                     </dl>
                     <p class="isl-downloads" x-show="island && island.png"><a :href="island && island.png" target="_blank" rel="noopener">PNG</a> · <a :href="island && island.full" target="_blank" rel="noopener">SVG</a></p>
-                    <div class="isl-panel isl-new" x-show="isNew" x-cloak><p><b>Welcome to your island!</b> Name it and move your NFTs in: drag them from your collection below onto the scene or the display.</p></div>
+                    <div class="isl-panel isl-new" x-show="isNew" x-cloak><p><b>Welcome to your island!</b> <span x-text="island && island.rawName ? 'Move' : 'Name it and move'">Name it and move</span> your NFTs in: drag them from your collection below onto the scene or the display.</p></div>
 
                     <div class="isp-tools" x-show="isOwner" x-cloak data-islands="owner">
                         {{-- one "Change …" per layer the contract lists as mutable (API settableLayers ⊂ config mutableLayers) --}}
@@ -240,15 +243,19 @@
                     <p x-show="walletStatus === 'done' && !colItems.length" class="muted">Nothing here<span x-show="colQuery"> for that search</span>.</p>
                     <ul class="isp-col-grid" data-islands="col-grid">
                         <template x-for="n in colItems" :key="nftKey(n)">
-                            <li><button type="button" class="isp-nft" :class="{selected: selected === nftKey(n), placed: !!placedAt(n), family: isPremiumType(n.type)}"
+                            <li><button type="button" class="isp-nft" :class="{selected: selected === nftKey(n), placed: !!placedAt(n), family: isPremiumType(n.type), blocked: !!blockedWhy(n)}"
                                         @click="clicked(() => selectNft(n))" @pointerdown="dragStart($event, nftKey(n))" @contextmenu.prevent" :data-nft="nftKey(n)" :data-label="n.name || (typeLabel(n.type) + ' #' + n.id)"
-                                        :aria-pressed="selected === nftKey(n)" :title="(n.name || typeLabel(n.type) + ' #' + n.id) + (placedAt(n) ? ' (on the island: ' + placedAt(n) + ')' : '')">
-                                <span class="isp-nft-img"><img :src="nftThumb(n)" alt="" loading="lazy" draggable="false" x-show="nftThumb(n)"></span>
+                                        :aria-pressed="selected === nftKey(n)" :aria-disabled="blockedWhy(n) ? 'true' : null" :title="(n.name || typeLabel(n.type) + ' #' + n.id) + (placedAt(n) ? ' (on the island: ' + placedAt(n) + ')' : '') + (blockedWhy(n) ? ' \u2014 ' + blockedWhy(n) : '')">
+                                <span class="isp-nft-img" x-data="{broken: false}"><img :src="nftThumb(n)" alt="" loading="lazy" draggable="false" x-show="nftThumb(n) && !broken" x-on:error="broken = true"><i class="isp-nft-ph" aria-hidden="true" x-show="broken || !nftThumb(n)" x-text="(n.label || n.name || typeLabel(n.type) || '?').slice(0, 1)"></i></span>
                                 <span class="isp-nft-name" x-text="n.name || (typeLabel(n.type) + ' #' + n.id)"></span>
                                 <span class="isp-nft-at" x-show="placedAt(n)" x-text="placedAt(n)"></span>
+                                <span class="isp-nft-why" x-show="blockedWhy(n)">Can’t be placed</span>
                             </button></li>
                         </template>
                     </ul>
+                    <template x-for="t in walletNotes" :key="t">
+                        <p class="isp-col-note muted" x-text="t" data-islands="col-note"></p>
+                    </template>
                 </div>
                 {{-- residents: read-only for visitors; the owner edits them here and in the scene (pending until Save) --}}
                 <div class="isp-card isp-residents" data-islands="residents">
