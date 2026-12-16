@@ -88,7 +88,8 @@ class Chain
             }
             $templates[] = ['id' => $id, 'layer' => $t['layer'], 'rarity' => $t['rarity'], 'enabled' => true, 'name' => $a['name'],
                 'description' => $a['description'], 'svgLength' => $a['svgLength'], 'svgFrontLength' => $a['svgFrontLength'],
-                'usage' => $t['usage'], 'anchors' => (object) $a['anchors'], 'screen' => $a['screen'], 'metadata' => (object) ['animated' => $a['animated']]];
+                'usage' => $t['usage'], 'anchors' => (object) $a['anchors'], 'screen' => $a['screen'],
+                'metadata' => (object) (['animated' => $a['animated']] + (($a['builder'] ?? null) === false ? ['builder' => false] : []))];
         }
         $byR = fn (array $v) => array_combine(Decoder::RARITIES, array_slice($v, 0, 3));
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\SolanaIslands\Art;
 use Illuminate\Http\Request;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Cache;
@@ -167,6 +168,47 @@ class SolanaIslandsTest extends TestCase
         $meta = $this->getJson('http://'.self::HOST.'/islands/meta/1.json')->assertOk()->json();
         $this->assertSame('Asteroid K313/0001 · E2E Outpost', $meta['name']);
         $this->assertStringEndsWith('/islands/1/scene.svg', $meta['image']);
+    }
+
+    public function test_art_file_gz_serves_solana_only_templates_and_flags_post_mint_buildings(): void
+    {
+        // release export (resources/islands/solana-devnet-art.json.gz shape): gzip JSON list, Flow-shaped string metadata
+        $tmp = tempnam(sys_get_temp_dir(), 'art').'.json.gz';
+        $body = '<g id="b"/>';
+        $front = '<g id="f"/>';
+        file_put_contents($tmp, gzencode(json_encode([
+            ['id' => 1072, 'name' => 'Eggshell Hatchery', 'description' => 'd', 'svg' => $body, 'svgFront' => '',
+                'metadata' => ['builder' => 'false', 'animated' => '6s', 'code' => 'fdeu3']],
+            ['id' => 1044, 'name' => 'Rocket Pad', 'description' => 'r', 'svg' => $body, 'svgFront' => $front,
+                'metadata' => ['anchors' => '[{"slot":"P1","x":1773,"y":1715,"scale":0.2,"z":"back","flip":false},{"slot":"P6","x":529,"y":2454,"scale":0.259,"z":"front","flip":false}]']],
+        ])));
+        config(['solana_islands.art_file' => $tmp]);
+        $art = app(\App\Services\SolanaIslands\Art::class);
+
+        $b = $art->info(1072, ['sha256' => hash('sha256', $body)]);
+        $this->assertSame('Eggshell Hatchery', $b['name']);
+        $this->assertFalse($b['builder']);
+        $this->assertSame('6s', $b['animated']);
+        $this->assertNull($art->info(1072, ['sha256' => str_repeat('0', 64)]), 'bytes must match the chain');
+
+        $chain = Art::chainHash($body, $front);
+        $r = $art->info(1044, ['sha256' => $chain]);
+        $this->assertNull($r['builder']);
+        $this->assertSame([1773.0, 1715.0, 0.2, 'back', false], $r['anchors']['P1']);
+        $this->assertArrayHasKey('P6', $r['anchors']);
+        $this->assertSame(['svg' => $body, 'svgFront' => $front], $art->svg(1044, ['sha256' => $chain]));
+        @unlink($tmp);
+        Cache::flush();
+
+        // the shipped export reads and every row hashes to the sha256 it was registered with on chain
+        config(['solana_islands.art_file' => resource_path('islands/solana-devnet-art.json.gz')]);
+        $rows = json_decode((string) gzdecode((string) file_get_contents(resource_path('islands/solana-devnet-art.json.gz'))), true);
+        $this->assertCount(133, $rows);
+        $art = app(\App\Services\SolanaIslands\Art::class);
+        foreach ($rows as $t) {
+            $this->assertSame($t['sha256'], Art::chainHash($t['svg'], $t['svgFront']), $t['code']);
+            $this->assertNotNull($art->info((int) $t['id'], ['sha256' => $t['sha256']]), $t['code']);
+        }
     }
 
     public function test_rpc_proxy_is_read_only_and_send_is_guarded(): void

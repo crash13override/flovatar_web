@@ -25,7 +25,7 @@
  *   blocked(cfg)                   optional: a reason the chain doesn't accept terraforms now (paused), or ''
  */
 import {composeScene, displayFix, sceneBytes, islandRarity, validateScene, isHexColor, RARITIES, DISPLAY_LAYER, isSharedLayer, isMutableLayer, mutableNoun,
-    listText, templateFits, layerOptions, orderedLayers, templateScreen, screenFragment, insertScreen, SCREEN_PLACEHOLDER} from './compose.mjs';
+    listText, templateFits, postMintOnly, layerOptions, orderedLayers, templateScreen, screenFragment, insertScreen, SCREEN_PLACEHOLDER} from './compose.mjs';
 import {withWatermark} from './watermark.mjs';
 
 const svgs = {};               // template id -> {svg, svgFront, svgLength, svgFrontLength} (outside Alpine: big strings)
@@ -384,7 +384,7 @@ export function islandsBuilder(chain) {
         for (const name of this.sceneLayers) {
             const id = Number(p.get(name));
             const t = this.infos[id];
-            if (templateFits(this.cfg, t, name, this.rarity)) { layers[name] = id; }
+            if (templateFits(this.cfg, t, name, this.rarity) && !postMintOnly(t)) { layers[name] = id; }
         }
         if (this.sceneLayers.every((n) => !this.isRequired(n) || layers[n])) { this.layers = layers; }
         const tint = '#' + (p.get('tint') || '');

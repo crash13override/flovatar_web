@@ -13,8 +13,10 @@
  *                           browser: the page reads through /islands/api/* and broadcasts through /islands/api/send.
  *   SOLANA_ISLANDS_CLUSTER  devnet (default) | mainnet-beta. Explorer links + the Solana account's chain.
  *   SOLANA_ISLANDS_PROGRAM  islands program id (devnet FH1Q…)
- *   SOLANA_ISLANDS_ART_FILE optional JSON export of the island templates (id, svg, svgFront, metadata) for machines
- *                           without the testnet DB (local work, CI). The server first reads `island_templates`.
+ *   SOLANA_ISLANDS_ART_FILE JSON export (or .json.gz) of island templates (id, svg, svgFront, metadata): the art of the
+ *                           Solana-only templates (devnet ids 1001+) and the source for machines without the testnet DB
+ *                           (local work, CI). Default resources/islands/solana-devnet-art.json.gz. The server reads
+ *                           `island_templates` first and falls back to the file when that row doesn't match the chain.
  *   SOLANA_ISLANDS_TESTNET_ART  origin for the art of Flovatars that crossed from Flow testnet (/api/image/nobg/{id});
  *                           empty = this site (the solana host shares the testnet DB).
  *   SOLANA_ISLANDS_MAINNET_FLOVATAR_COLLECTIONS  comma list of Flovatar collections whose items are copies of Flow
@@ -29,7 +31,8 @@ return [
     'rpc_url' => (string) env('SOLANA_ISLANDS_RPC_URL', ''),
     'cluster' => (string) env('SOLANA_ISLANDS_CLUSTER', 'devnet'),
     'program' => (string) env('SOLANA_ISLANDS_PROGRAM', 'FH1QbyfWsJkmamkuTx9iYRyAKaWn6qnYhRDEvZwcvJv6'),
-    'art_file' => (string) env('SOLANA_ISLANDS_ART_FILE', ''),
+    // default = the art of the Solana-only templates (devnet ids 1001+, release of 15 Dec 2026; docs/SOLANA-ISLANDS.md)
+    'art_file' => (string) env('SOLANA_ISLANDS_ART_FILE', resource_path('islands/solana-devnet-art.json.gz')),
 
     // Flovatar collections on Solana that may stand in PREMIUM slots (the on-chain premium allowlist decides; this list
     // only says how to label and draw them). `art` = URL of the no-background SVG by Flow id.

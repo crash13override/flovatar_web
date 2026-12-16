@@ -137,9 +137,16 @@ export function templateFits(cfg, t, layer, rarity) {
 
 const RARITY_SORT = {any: 0, common: 1, epic: 2, legendary: 3};
 
+/** Post-mint-only templates (FUB buildings, template metadata `builder: false`): listed in the config so islands that
+ *  carry one render, but never offered in a picker (builder or island page). */
+export function postMintOnly(t) {
+    const b = t && t.metadata ? t.metadata.builder : undefined;
+    return b === false || b === 'false';
+}
+
 /** Options of a layer for a rarity: shared layers list every enabled template (rarity "any" first, then by rarity, id). */
 export function layerOptions(cfg, layer, rarity) {
-    return ((cfg && cfg.templates) || []).filter((t) => templateFits(cfg, t, layer, rarity))
+    return ((cfg && cfg.templates) || []).filter((t) => templateFits(cfg, t, layer, rarity) && !postMintOnly(t))
         .slice().sort((a, b) => (RARITY_SORT[a.rarity] ?? 9) - (RARITY_SORT[b.rarity] ?? 9) || a.id - b.id);
 }
 
