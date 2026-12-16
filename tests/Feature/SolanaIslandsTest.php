@@ -24,6 +24,11 @@ class SolanaIslandsTest extends TestCase
 
     private array $rpcCalls = [];
 
+    /** DAS answers of the fake RPC (getAsset by id, getAssetsByOwner items) */
+    private array $dasAsset = [];
+
+    private array $dasOwned = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -68,6 +73,8 @@ class SolanaIslandsTest extends TestCase
                     : array_values(array_map(fn ($n) => ['pubkey' => $this->fx['accounts'][$n]['address'], 'account' => $acc($n)],
                         array_filter(['flovatarTest', 'island1', 'voucher'], fn ($n) => substr(base64_decode($this->fx['accounts'][$n]['data']), 1, 32) === \App\Services\SolanaIslands\Decoder::b58decode($p[1]['filters'][0]['memcmp']['bytes'])))),
                 'getBalance' => ['value' => 60000000],
+                'getAsset' => $this->dasAsset[$p['id'] ?? ''] ?? null,
+                'getAssetsByOwner' => ['items' => $this->dasOwned],
                 'getLatestBlockhash' => ['value' => ['blockhash' => 'GHtXQBsoZHVnNFa9YevAzFr17DJjgHXk3ycTKD5xD3Zi', 'lastValidBlockHeight' => 1]],
                 'sendTransaction' => $this->fx['signedSetLayerTx']['signature'],
                 default => null,
@@ -163,12 +170,46 @@ class SolanaIslandsTest extends TestCase
         $this->assertSame('K313/0001', $w['islands'][0]['designation']);
         $this->assertSame(60000000, $w['balance']);
         $luca = $this->getJson('http://'.self::HOST.'/islands/api/wallet/A4K8xriGFToMLSkBq2kYsEriEQX2THzgCzF3SuJYD8Dy')->assertOk()->json();
-        $this->assertSame([['asset' => $this->fx['accounts']['voucher']['address'], 'flowId' => '910000007', 'rarity' => 'common', 'templateId' => 69, 'test' => true, 'name' => 'Flobit #910000007']], $luca['terrakits']);
+        $this->assertSame([['asset' => $this->fx['accounts']['voucher']['address'], 'flowId' => '910000007', 'rarity' => 'common', 'templateId' => 69, 'test' => true, 'name' => 'Flobit #910000007',
+            'standard' => true]], $luca['terrakits'], 'TerraKits carry the program rule too: the island page lists them as display residents');
+        $this->assertTrue($w['islands'][0]['standard'], 'islands are NFTs: another island of the wallet may live on the display');
+        $this->assertSame([], $luca['nonCore'], 'non-Core NFTs only on ?all=1 (the island page)');
         $this->get('http://'.self::HOST.'/islands/api/wallet/not-an-address')->assertNotFound();
 
         $meta = $this->getJson('http://'.self::HOST.'/islands/meta/1.json')->assertOk()->json();
         $this->assertSame('Asteroid K313/0001 · E2E Outpost', $meta['name']);
         $this->assertStringEndsWith('/islands/1/scene.svg', $meta['image']);
+    }
+
+    public function test_wallet_all_lists_non_core_nfts_from_das_and_art_falls_back_to_the_das_image(): void
+    {
+        $this->enable();
+        config(['solana_chain.rpc_url' => 'https://rpc.example.test/?api-key=secret', 'solana_chain.das' => true]);
+        $this->fakeRpc();
+        $voucher = $this->fx['accounts']['voucher']['address'];
+        $this->dasOwned = [
+            ['id' => $voucher, 'interface' => 'MplCoreAsset', 'content' => ['metadata' => ['name' => 'core: listed by the chain read']]],
+            ['id' => 'Spl1111111111111111111111111111111111111111', 'interface' => 'ProgrammableNFT', 'content' => ['metadata' => ['name' => 'Mad Lad #1'],
+                'links' => ['image' => 'https://img.example.test/1.png']], 'grouping' => [['group_key' => 'collection', 'group_value' => 'J1S9H3QjnRtBbbuD4HjPV6RpRhwuk4zKbxsnCHuTgh9w']]],
+            ['id' => 'Cnft111111111111111111111111111111111111111', 'interface' => 'V1_NFT', 'compression' => ['compressed' => true], 'content' => ['metadata' => ['name' => 'Tiny']]],
+            ['id' => 'Fung111111111111111111111111111111111111111', 'interface' => 'FungibleToken', 'content' => ['metadata' => ['name' => 'USDC']]],
+            ['id' => 'Burn111111111111111111111111111111111111111', 'interface' => 'V1_NFT', 'burnt' => true],
+        ];
+        $w = $this->getJson('http://'.self::HOST.'/islands/api/wallet/A4K8xriGFToMLSkBq2kYsEriEQX2THzgCzF3SuJYD8Dy?all=1')->assertOk()->json();
+        $this->assertSame([
+            ['asset' => 'Spl1111111111111111111111111111111111111111', 'name' => 'Mad Lad #1', 'collection' => 'J1S9H3QjnRtBbbuD4HjPV6RpRhwuk4zKbxsnCHuTgh9w', 'kind' => 'spl', 'image' => 'https://img.example.test/1.png'],
+            ['asset' => 'Cnft111111111111111111111111111111111111111', 'name' => 'Tiny', 'collection' => null, 'kind' => 'compressed', 'image' => ''],
+        ], $w['nonCore'], 'Core assets come from the chain read; fungibles and burnt ones are left out');
+        $this->assertCount(1, $w['terrakits']);
+
+        // art: the voucher's metadata JSON host is gone -> the image DAS cached for it
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $this->dasAsset = [$voucher => ['content' => ['links' => ['image' => 'https://flovatar.com/api/image/template/74']]]];
+        Http::fake(['flovatar.com/api/image/template/74' => Http::response($png, 200, ['Content-Type' => 'image/png']), '*' => Http::response('', 404)]);
+        $r = $this->get('http://'.self::HOST.'/islands/api/art/'.$voucher);
+        $r->assertOk();
+        $this->assertSame('image/png', $r->headers->get('Content-Type'));
+        $this->assertSame($png, $r->getContent());
     }
 
     public function test_art_file_gz_serves_solana_only_templates_and_flags_post_mint_buildings(): void

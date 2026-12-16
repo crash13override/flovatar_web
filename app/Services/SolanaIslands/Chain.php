@@ -241,8 +241,11 @@ class Chain
         return isset(config('solana_islands.flovatar_collections')[$core['group'] ?? '']) ? 'Flovatar' : null;
     }
 
-    /** What an address holds: TerraKits (by rarity), Flovatars, islands, other Core NFTs (standard resident candidates). */
-    public function wallet(string $owner): array
+    /**
+     * What an address holds: TerraKits (by rarity), Flovatars, islands, other Core NFTs (standard resident candidates);
+     * $all = also the non-Core NFTs (nonCoreNfts: the island page's collection box lists them greyed out).
+     */
+    public function wallet(string $owner, bool $all = false): array
     {
         if (! Decoder::isAddress($owner)) {
             throw new InvalidArgumentException('bad address');
@@ -263,7 +266,8 @@ class Chain
             $flowId = (string) ($a['attributes']['flow_id'] ?? '');
             if ($group === $cfg['voucherCollection'] && isset($rarityOf[(string) ($a['attributes']['template_id'] ?? '')])) {
                 $out['terrakits'][] = ['asset' => $addr, 'flowId' => $flowId, 'rarity' => Decoder::RARITIES[$rarityOf[(string) $a['attributes']['template_id']]],
-                    'templateId' => (int) $a['attributes']['template_id'], 'test' => $flowId !== '' && (float) $flowId >= $testMin, 'name' => $a['name']];
+                    'templateId' => (int) $a['attributes']['template_id'], 'test' => $flowId !== '' && (float) $flowId >= $testMin, 'name' => $a['name'],
+                    'standard' => Decoder::typeAllowed($cfg, 1, $group)];
             } elseif (isset($flovatarColls[$group])) {
                 $out['flovatars'][] = ['asset' => $addr, 'flowId' => $flowId, 'name' => $a['name'], 'collection' => $group,
                     'label' => $flovatarColls[$group]['label'], 'premium' => Decoder::typeAllowed($cfg, 0, $group),
@@ -280,10 +284,67 @@ class Chain
         usort($out['flovatars'], fn ($a, $b) => [$a['collection'] !== 'GrrGfMfdi73js8m5xzKymEK78GUp1ndzMmGka4X4SUmg', $num($a)] <=> [$b['collection'] !== 'GrrGfMfdi73js8m5xzKymEK78GUp1ndzMmGka4X4SUmg', $num($b)]);
         usort($out['others'], fn ($a, $b) => strnatcmp($a['name'], $b['name']));
         $mine = array_flip(array_column($out['islands'], 'asset'));
-        $out['islands'] = array_values(array_map(fn ($s) => self::card($s, $cfg['designationPrefix']), array_filter($this->islands(true), fn ($s) => isset($mine[$s['asset']]))));
+        // islands are NFTs too: another island of the wallet may live on this one (standard list of the program rules)
+        $islandStd = Decoder::typeAllowed($cfg, 1, $cfg['islandCollection']);
+        $out['islands'] = array_values(array_map(fn ($s) => self::card($s, $cfg['designationPrefix']) + ['standard' => $islandStd],
+            array_filter($this->islands(true), fn ($s) => isset($mine[$s['asset']]))));
         $out['balance'] = (int) (($this->rpc->call('getBalance', [$owner, ['commitment' => 'confirmed']])['value'] ?? 0));
+        $out['nonCore'] = $all ? $this->nonCoreNfts($owner) : [];
 
         return $out;
+    }
+
+    /**
+     * NFTs of the wallet that are not Metaplex Core assets (Token Metadata / pNFT, compressed), from the RPC's DAS index
+     * (Helius): the page lists them greyed out with the reason, because the island page places Core assets only (the
+     * program also reads SPL NFTs, the page and the resident checks don't yet; compressed NFTs have no account to read).
+     * [] when the RPC has no DAS. Cached 60 s.
+     */
+    public function nonCoreNfts(string $owner): array
+    {
+        $rpc = \App\Chain\Solana\SolanaRpc::make();
+        if (! $rpc->hasDas()) {
+            return [];
+        }
+        try {
+            return Cache::remember('sol-islands:noncore:'.$owner, 60, function () use ($owner, $rpc) {
+                $out = [];
+                for ($page = 1; $page <= 3; $page++) {
+                    $r = $rpc->call('getAssetsByOwner', ['ownerAddress' => $owner, 'page' => $page, 'limit' => 1000,
+                        'displayOptions' => ['showFungible' => false]], 10);
+                    $items = (array) ($r['items'] ?? []);
+                    foreach ($items as $it) {
+                        $iface = (string) ($it['interface'] ?? '');
+                        $compressed = (bool) ($it['compression']['compressed'] ?? false);
+                        if ($iface === 'MplCoreAsset' || $iface === 'MplCoreCollection' || ($it['burnt'] ?? false)) {
+                            continue;
+                        }
+                        if (! $compressed && ! in_array($iface, ['V1_NFT', 'V2_NFT', 'LEGACY_NFT', 'ProgrammableNFT'], true)) {
+                            continue; // fungible / print editions / unknown
+                        }
+                        $grp = null;
+                        foreach ((array) ($it['grouping'] ?? []) as $g) {
+                            if (($g['group_key'] ?? '') === 'collection') {
+                                $grp = (string) $g['group_value'];
+                            }
+                        }
+                        $out[] = ['asset' => (string) ($it['id'] ?? ''), 'name' => mb_substr((string) ($it['content']['metadata']['name'] ?? ''), 0, 64),
+                            'collection' => $grp, 'kind' => $compressed ? 'compressed' : 'spl',
+                            'image' => (string) ($it['content']['links']['image'] ?? '')];
+                        if (count($out) >= 300) {
+                            return $out;
+                        }
+                    }
+                    if (count($items) < 1000) {
+                        break;
+                    }
+                }
+
+                return $out;
+            });
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     /** One Core asset (for the art endpoints). */

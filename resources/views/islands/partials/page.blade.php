@@ -240,15 +240,19 @@
                     <p x-show="walletStatus === 'done' && !colItems.length" class="muted">Nothing here<span x-show="colQuery"> for that search</span>.</p>
                     <ul class="isp-col-grid" data-islands="col-grid">
                         <template x-for="n in colItems" :key="nftKey(n)">
-                            <li><button type="button" class="isp-nft" :class="{selected: selected === nftKey(n), placed: !!placedAt(n), family: isPremiumType(n.type)}"
+                            <li><button type="button" class="isp-nft" :class="{selected: selected === nftKey(n), placed: !!placedAt(n), family: isPremiumType(n.type), blocked: !!blockedWhy(n)}"
                                         @click="clicked(() => selectNft(n))" @pointerdown="dragStart($event, nftKey(n))" @contextmenu.prevent" :data-nft="nftKey(n)" :data-label="n.name || (typeLabel(n.type) + ' #' + n.id)"
-                                        :aria-pressed="selected === nftKey(n)" :title="(n.name || typeLabel(n.type) + ' #' + n.id) + (placedAt(n) ? ' (on the island: ' + placedAt(n) + ')' : '')">
-                                <span class="isp-nft-img"><img :src="nftThumb(n)" alt="" loading="lazy" draggable="false" x-show="nftThumb(n)"></span>
+                                        :aria-pressed="selected === nftKey(n)" :aria-disabled="blockedWhy(n) ? 'true' : null" :title="(n.name || typeLabel(n.type) + ' #' + n.id) + (placedAt(n) ? ' (on the island: ' + placedAt(n) + ')' : '') + (blockedWhy(n) ? ' \u2014 ' + blockedWhy(n) : '')">
+                                <span class="isp-nft-img" x-data="{broken: false}"><img :src="nftThumb(n)" alt="" loading="lazy" draggable="false" x-show="nftThumb(n) && !broken" x-on:error="broken = true"><i class="isp-nft-ph" aria-hidden="true" x-show="broken || !nftThumb(n)" x-text="(n.label || typeLabel(n.type) || '?').slice(0, 1)"></i></span>
                                 <span class="isp-nft-name" x-text="n.name || (typeLabel(n.type) + ' #' + n.id)"></span>
                                 <span class="isp-nft-at" x-show="placedAt(n)" x-text="placedAt(n)"></span>
+                                <span class="isp-nft-why" x-show="blockedWhy(n)">Can’t be placed</span>
                             </button></li>
                         </template>
                     </ul>
+                    <template x-for="t in walletNotes" :key="t">
+                        <p class="isp-col-note muted" x-text="t" data-islands="col-note"></p>
+                    </template>
                 </div>
                 {{-- residents: read-only for visitors; the owner edits them here and in the scene (pending until Save) --}}
                 <div class="isp-card isp-residents" data-islands="residents">

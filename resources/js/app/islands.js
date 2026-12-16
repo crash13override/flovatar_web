@@ -20,7 +20,8 @@
  */
 import Alpine from 'alpinejs';
 import * as fcl from '@onflow/fcl';
-import {WALLET_CADENCE, PREVIEW_CADENCE, RESIDENTS_CADENCE, WALLET_NFTS_CADENCE, DISPLAYS_CADENCE, OWNERSHIP_CADENCE} from '../islands/cadence.mjs';
+import {WALLET_CADENCE, PREVIEW_CADENCE, RESIDENTS_CADENCE, WALLET_NFTS_CADENCE, WALLET_COLLECTIONS_CADENCE, DISPLAYS_CADENCE, OWNERSHIP_CADENCE} from '../islands/cadence.mjs';
+import {readWalletNfts, noteText} from '../islands/wallet-read.mjs';
 import {composeScene, displayFix, friendlyChainError, slotList, httpUrl, designation, setDesignationPrefix, normalizeAddress, RARITIES,
     DISPLAY_LAYER, isMutableLayer, mutableNoun, layerOptions, orderedLayers, templateScreen, screenFragment, insertScreen, screenBox, SCREEN_PLACEHOLDER, planOps,
     residentGroupSvg, injectResidents, slotBox, residentTransform} from '../islands/compose.mjs';
@@ -636,10 +637,15 @@ if (CFG) {
             return island ? '/collection/' + island.owner : '#';
         },
         async walletNfts(user, islandId) {
-            const out = await fcl.query({cadence: WALLET_NFTS_CADENCE, args: (arg, t) => [arg(user.addr, t.Address), arg('0', t.Int), arg('300', t.Int), arg([], t.Array(t.String))]});
+            const {items, notes} = await readWalletNfts({
+                addr: user.addr,
+                listCollections: (addr) => fcl.query({cadence: WALLET_COLLECTIONS_CADENCE, args: (arg, t) => [arg(addr, t.Address)]}),
+                readItems: (addr, paths, start, size, display) => fcl.query({cadence: WALLET_NFTS_CADENCE, args: (arg, t) => [
+                    arg(addr, t.Address), arg(paths, t.Array(t.String)), arg(String(start), t.Int), arg(String(size), t.Int), arg([], t.Array(t.String)), arg(display, t.Bool),
+                ]}),
+            });
             const self = 'A.' + CFG.contract.slice(2) + '.FlovatarAsteroidIsland.NFT';
-            return (out || []).map((n) => ({type: n.type, id: Number(n.id), name: n.name, thumbnail: n.thumbnail}))
-                .filter((n) => !(n.type === self && n.id === islandId));
+            return {items: items.filter((n) => !(n.type === self && n.id === islandId)), notes: notes.map(noteText)};
         },
         async checkOwnership(user, sets) {
             const ok = await fcl.query({cadence: OWNERSHIP_CADENCE, args: (arg, t) => [

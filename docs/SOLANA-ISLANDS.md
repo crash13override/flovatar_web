@@ -158,6 +158,18 @@ footer; normal header like the Flow page). It is the **same markup and the same 
   program's resident / layer / name instructions go through `/islands/api/send` like the builder.
   Residents are composed in the browser (`composeAlways`). Same owner tools as testnet: pick & place (scene slots =
   Flovatars, display = any NFT), Save (one approval), Change sky / effect, Name.
+- **Collection box = every NFT of the wallet** (`GET /islands/api/wallet/{address}?all=1`, `walletItems`): Flovatars,
+  other Core NFTs (F.U.N.s, Flobots, Likees, Flobits, third-party Core), TerraKits and the wallet's OTHER islands (all
+  placeable on the display when the program's standard list allows their collection); what can't be placed stays in
+  the list greyed out with the reason (`disabled`): collections the program rules refuse, and non-Core NFTs found by
+  the RPC's DAS index (`Chain::nonCoreNfts`, Helius only: Token Metadata / pNFT = the program reads them but the page
+  and the resident checks don't yet; compressed = no account to verify). Thumbnails = `/islands/api/art/{asset}`
+  (`AssetArt`): Flovatar art → metadata JSON image → the site's own art like the collection page (Solana-built
+  Flovatars, Flobots, Likees, Flobits, F.U.N.s composed from their items) → the image DAS cached; tiles without any
+  picture show the collection's initial. The Flow adapter reads collections in batches (`islands/wallet-read.mjs`):
+  a collection whose contract panics (Cadence 1.0 "recovered" contracts) is reported under the grid instead of
+  emptying the box, and types the island contract can't verify (not published at their NFTCollectionData path) are
+  greyed out.
 - **The island's FUB** (`App\Services\SolanaIslands\IslandFub`, 15 s cache, "no FUB" cached too): FubState PDA
   `["fub", island asset]` of `solfub.program_id` (or the island's `fub` field), name/layers/supply/price from the chain
   (FubState + item chunks `["fubitems", fub, u16]`), the creator's draft (if on this server) only adds the description

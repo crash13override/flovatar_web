@@ -275,9 +275,14 @@ a.isp-btn { display: inline-flex; align-items: center; justify-content: center; 
   &.family { background: #2a2350; }
   &.selected { border-color: $isl-pink; box-shadow: 0 0 0 3px rgba(239, 42, 193, .35); }
   &.placed { opacity: .55; .isp-nft-img { filter: saturate(.4); } }
+  &.blocked { cursor: not-allowed; opacity: .6; .isp-nft-img { filter: grayscale(.85); } }
   &:hover { border-color: rgba(174, 215, 247, .5); } }
-.isp-nft-img { display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: $isl-night; img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; } }
+.isp-nft-img { position: relative; display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: $isl-night; img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; } }
+// no picture (none published, or it failed to load): the collection's initial, so the tile never looks empty
+.isp-nft-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 30px/1 $korolev-compressed; font-style: normal; color: rgba(174, 215, 247, .55); text-transform: uppercase; }
 .isp-nft-name { font-size: 12px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.isp-nft-why { font-size: 11px; line-height: 1.2; color: #ffb3c7; }
+.isp-col-note { font-size: 12px; margin: 8px 0 0; }
 .isp-nft-at { position: absolute; top: 6px; right: 6px; padding: 0 5px; border-radius: 999px; background: $isl-yellow; color: $isl-ink; font: 700 12px/1.4 $korolev-compressed; }
 
 // pending-changes bar

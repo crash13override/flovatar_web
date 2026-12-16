@@ -215,11 +215,12 @@ class SolanaIslandsController extends Controller
         }, 30);
     }
 
-    public function apiWallet(string $address)
+    public function apiWallet(Request $request, string $address)
     {
         abort_unless(Decoder::isAddress($address), 422);
+        $all = $request->boolean('all');
 
-        return $this->guarded(fn () => $this->chain->wallet($address), 0);
+        return $this->guarded(fn () => $this->chain->wallet($address, $all), 0);
     }
 
     /**

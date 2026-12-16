@@ -98,7 +98,7 @@ class SolanaCollectionTest extends TestCase
         {
             public function __construct(private array $fxWallet) {}
 
-            public function wallet(string $owner): array
+            public function wallet(string $owner, bool $all = false): array
             {
                 return $owner === $this->fxWallet['address'] ? $this->fxWallet : ['address' => $owner, 'islands' => [], 'others' => []];
             }
