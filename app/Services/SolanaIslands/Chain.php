@@ -197,13 +197,13 @@ class Chain
     }
 
     /** Residents of an island with their CURRENT status (never trusted from the stored list) and art hints. */
-    public function residents(array $island): array
+    public function residents(array $island, ?array $accs = null): array
     {
         if (! $island['residents']) {
             return [];
         }
         $cfg = $this->rawConfig();
-        $accs = $this->rpc->accounts(array_column($island['residents'], 'asset'));
+        $accs ??= $this->rpc->accounts(array_column($island['residents'], 'asset'));
         $out = [];
         foreach ($island['residents'] as $r) {
             $a = $accs[$r['asset']] ?? null;
@@ -212,6 +212,24 @@ class Chain
             $out[] = $r + ['status' => $status, 'valid' => $status === 'valid', 'name' => $info['name'] ?? null,
                 'collection' => $info['group'] ?? null, 'flowId' => isset($info['attributes']['flow_id']) ? (string) $info['attributes']['flow_id'] : null,
                 'family' => $info ? $this->familyOf($info) : null];
+        }
+
+        return $out;
+    }
+
+    /** Residents (live status) of many islands with one batched account read: [serial => Chain::residents()]. */
+    public function residentsOfMany(array $islands): array
+    {
+        $assets = [];
+        foreach ($islands as $s) {
+            foreach ($s['residents'] as $r) {
+                $assets[] = $r['asset'];
+            }
+        }
+        $accs = $assets ? $this->rpc->accounts($assets) : [];
+        $out = [];
+        foreach ($islands as $s) {
+            $out[$s['serial']] = $this->residents($s, $accs);
         }
 
         return $out;

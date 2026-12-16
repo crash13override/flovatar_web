@@ -120,9 +120,16 @@ Flow `/islands`, fed by this program, inside the site's v2 layout (nav, wallet, 
   `Cache-Control: public, max-age=10, s-maxage=30`): rows `[serial, rarity, name, residents, owner index, terraformed,
   has art, art key]`, owners, capacity, atlas grid, `art` URL template, no server atlases.
 - **`GET /islands/api/belt/art/{serial}-{key}.svg`**: the island scene WITHOUT its sky (the cut-out that floats in
-  space, no residents), 384×512 intrinsic size. `key` = hash of layers + tint + rarity (never the name), so a current
-  key is `immutable` for a year; an old key gets today's art with `max-age=60`. Not throttled (a big belt loads one per
-  island); cached by content key on the server.
+  space) WITH its residents, 384×512 intrinsic size. `key` = hash of layers + tint + rarity + the residents drawn
+  (slot + asset; never the name), so a current key is `immutable` for a year; an old key gets today's art with
+  `max-age=60`. Not throttled (a big belt loads one per island); cached by content key on the server.
+- **Residents in the server-composed art** (`App\Services\SolanaIslands\Scene`, belt art + `/islands/{serial}/scene.svg`,
+  the card / dialog art): what the island page draws in the browser: VALID premium residents (P slots, live status) at
+  the art's anchors (structure over base, defaults) inside residents-back / residents-front sorted by anchor y, common/
+  epic/legendary tier scale, and the first valid standard resident on the display screen. Resident art =
+  `AssetArt::dataUri` (the same source as `/islands/api/art/{asset}`), nested as data: URIs. The manifest reads every
+  island's residents with one batched account read.
+
 - **No server rasteriser on this side**: the scene (`resources/js/islands/belt/scene.js`, shared with the Flow belt)
   draws the atlas pages in the browser from those SVGs (`_composePage`, 4 at a time, the page texture refreshes while
   they arrive, half-size pages on phones) and uses the same SVG for the close-up sprite. Fine for hundreds of islands;
