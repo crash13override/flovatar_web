@@ -825,6 +825,15 @@ const studioHref = (id) => STUDIO + (id ? '/' + id : '') + (MOCK ? '?mock=1' : '
 // voucher art = its TerraKit template (SOLANA_CHAIN_ART_HOST: the Flow-side art origin, '' = this site)
 const TPL_IMG = (t) => (t ? (BOOT.artHost || '') + '/api/image/template/' + Number(t) : '');
 
+/** three bursts of confetti (party-js) from a popup once it is on screen (body when it is not) */
+function celebrate(selector) {
+    const fire = () => {
+        const el = document.querySelector(selector) || document.body;
+        try { party.confetti(el, {count: party.variation.range(60, 90), size: party.variation.range(0.7, 1.4), spread: party.variation.range(20, 60)}); } catch (e) { /* decoration */ }
+    };
+    setTimeout(fire, 60); setTimeout(fire, 600); setTimeout(fire, 1400);
+}
+
 function solfubFubStudio(draftId) {
     const s = solfubStudio(draftId);
     const base = {init: s.init, afterSignIn: s.afterSignIn, commit: s.commit, openCommit: s.openCommit, setDraft: s.setDraft};
@@ -948,11 +957,7 @@ function solfubFubStudio(draftId) {
         },
         celebrateBuild() {
             this.buildDone = {published: !!(this.d && this.d.status === 'published')};
-            const fire = () => {
-                const el = document.querySelector('[data-fub="build-done"] .fub-modal_box') || document.body;
-                try { party.confetti(el, {count: party.variation.range(60, 90), size: party.variation.range(0.7, 1.4), spread: party.variation.range(20, 60)}); } catch (e) { /* decoration */ }
-            };
-            setTimeout(fire, 60); setTimeout(fire, 600); setTimeout(fire, 1400);
+            celebrate('[data-fub="build-done"] .fub-modal_box');
             // the publish review is ready behind the popup (the chain now matches the draft)
             if (!this.buildDone.published && this.tab === 'publish') { this.preflight(); }
         },
@@ -1004,9 +1009,20 @@ function solfubFubStudio(draftId) {
 /** /fub/{id|address}: the testnet F.U.N. builder (one tab per layer, big preview, Mint button) on the Solana program */
 function solfubBuilder(ref) {
     const s = solfubShow(ref);
-    const base = {load: s.load};
+    const base = {load: s.load, mint: s.mint};
     return mix(s, {
         layer: '',
+        mintDone: null, // the "it's yours" popup after a mint (Luca 16 Dec): {serial, signature, img, name, picks}
+        async mint() {
+            const img = this.previewUrl;
+            const before = this.minted;
+            await base.mint.call(this);
+            if (this.minted && this.minted !== before) {
+                this.mintDone = {...this.minted, img, name: (this.f && this.f.name) || ''};
+                celebrate('[data-fub="mint-done"] .fub-modal_box');
+            }
+        },
+        closeMintDone() { this.mintDone = null; },
         island: null, // {serial, designation, url} of the island this FUB stands on (when the island pages run here)
         async load() {
             await base.load.call(this);
