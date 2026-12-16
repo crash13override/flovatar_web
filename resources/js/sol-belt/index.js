@@ -245,7 +245,8 @@ export function solBelt() {
         },
         find(id) { return beltItems.find((i) => i.id === id) || null; },
         /** Card / dialog art: the full scene with its sky (the belt itself uses the cut-out). */
-        image(i) { return i ? '/islands/' + (i.demo ? i.src : i.id) + '/scene.svg' : ''; },
+        // ?v = the belt art key (layers + tint + residents): the edge / browser cache of scene.svg can't show old residents
+        image(i) { return i ? '/islands/' + (i.demo ? i.src : i.id) + '/scene.svg' + (!i.demo && i.key ? '?v=' + i.key : '') : ''; },
         title(i) { return i ? (i.name || (i.demo ? 'Placeholder island' : 'Unnamed island')) : ''; },
         designationOf(id) { return designationOf(id, prefix); },
         short: shortAddr,
