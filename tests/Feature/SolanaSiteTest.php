@@ -274,6 +274,10 @@ class SolanaSiteTest extends TestCase
         $r = $req('/islands');
         $r->cookies->set(config('session.cookie'), 'x');
         $this->assertFalse(\App\Support\PublicCache::isPublicPage($r));
+        // the read-only RPC relay called on page load (collection) starts no session for an anonymous visitor
+        $this->solanaSite(['solana_chain.enabled' => true]);
+        $res = $this->postJson(self::SOL_URL.'/sol/api/rpc', ['method' => 'notAllowed', 'params' => []])->assertStatus(400);
+        $this->assertSame([], array_map(fn ($c) => $c->getName(), $res->headers->getCookies()), 'no Set-Cookie from sol/api/rpc');
     }
 
     public function test_noindex_header_also_on_non_page_responses_of_the_solana_host(): void

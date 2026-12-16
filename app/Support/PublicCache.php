@@ -83,6 +83,9 @@ class PublicCache
         'builder/search', 'flobot/builder/search',
         // islands: re-read one island from the chain into the index (changes no user state; throttled per IP)
         'api/islands/*/refresh',
+        // Solana host read-only RPC relays (method allowlist, CSRF-exempt, per-IP throttle): the collection page calls
+        // sol/api/rpc on load, which gave every anonymous visitor a session cookie = no edge cache on later pages
+        'sol/api/rpc', 'islands/api/rpc', 'market/api/rpc',
     ];
 
     /** Status codes a shared cache may keep for 60 s. */
