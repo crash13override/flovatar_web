@@ -184,7 +184,15 @@ class SolanaNavTest extends TestCase
         $this->assertStringNotContainsString('<li><a href="/fub">FUB</a></li>', $nav);
         $this->assertStringContainsString('data-sol-nav="footer-islands"', $html);
 
-        config(['solfub.enabled' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => '83hJbmm6erKXeBHMLk6XNDLnzFTfUzJW3KUUPkKAEXHz']);
+        // FUB on, not listed yet (Luca 16 Dec: announced the next day): no link anywhere, its pages still answer
+        config(['solfub.enabled' => true, 'solfub.listed' => false, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => '83hJbmm6erKXeBHMLk6XNDLnzFTfUzJW3KUUPkKAEXHz']);
+        $this->assertFalse(\App\Support\CrossChain::fubListed(request()->create(self::SOL_URL.'/')));
+        $html = $this->get(self::SOL_URL.'/privacy')->getContent();
+        $this->assertDoesNotMatchRegularExpression('#href="/(builder/)?fub#', $html, 'no FUB link while unlisted');
+        $this->assertStringNotContainsString('footer-fub', $html);
+        $this->assertStringNotContainsString('/fub', implode("\n", \App\Http\Controllers\SolanaSeoController::paths(request()->create(self::SOL_URL.'/'))));
+
+        config(['solfub.enabled' => true, 'solfub.listed' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => '83hJbmm6erKXeBHMLk6XNDLnzFTfUzJW3KUUPkKAEXHz']);
         $html = $this->get(self::SOL_URL.'/privacy')->getContent();
         $nav = $this->nav($html);
         $this->assertStringContainsString('<li><a href="/fub">FUB</a></li>', $nav);
@@ -206,7 +214,7 @@ class SolanaNavTest extends TestCase
     public function test_solana_main_nav_order_and_more_menu(): void
     {
         config(['solana_islands.enabled' => true, 'solana_islands.host' => self::SOL,
-            'solfub.enabled' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => '83hJbmm6erKXeBHMLk6XNDLnzFTfUzJW3KUUPkKAEXHz']);
+            'solfub.enabled' => true, 'solfub.listed' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => '83hJbmm6erKXeBHMLk6XNDLnzFTfUzJW3KUUPkKAEXHz']);
         $nav = $this->nav($this->get(self::SOL_URL.'/privacy')->getContent());
         // top level, in order (Luca, 8 Dec 2026): Builder · Marketplace · Islands · Showroom · ĐUST · More
         preg_match_all('#<li class="[^"]*"(?: id="[^"]*")?(?: data-sol-nav="[^"]*")?>\s*<a [^>]*>([^<]+)</a>#', $nav, $m);
@@ -321,7 +329,7 @@ class SolanaNavTest extends TestCase
 
         // the Solana FUB pages (host-bound routes) win over the Flow-only /fub
         $this->withoutMix();
-        $this->loadRoutes(['solfub.enabled' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => '83hJbmm6erKXeBHMLk6XNDLnzFTfUzJW3KUUPkKAEXHz']);
+        $this->loadRoutes(['solfub.enabled' => true, 'solfub.listed' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => '83hJbmm6erKXeBHMLk6XNDLnzFTfUzJW3KUUPkKAEXHz']);
         $fub = $this->get(self::SOL_URL.'/fub')->assertOk()->getContent();
         $this->assertStringNotContainsString('This feature lives on Flow', $fub);
         $this->assertStringContainsString('data-solfub="home"', $fub);

@@ -39,7 +39,7 @@
 @if(\App\Support\Chain::isSolana())
                             <li><a href="{{ route('builder.asteroid') }}">Asteroid</a></li>
 @endif
-@if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::fubHere())
+@if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::fubListed())
                             <li><a href="/builder/fub" data-sol-nav="builder-fub">FUB</a></li>
 @endif
                         </ul>
@@ -77,7 +77,7 @@
                     </div>
                 </li>
 @endif
-@if(\App\Support\Chain::isSolana() && (\App\Support\CrossChain::islandsHere() || \App\Support\CrossChain::fubHere()))
+@if(\App\Support\Chain::isSolana() && (\App\Support\CrossChain::islandsHere() || \App\Support\CrossChain::fubListed()))
                 <li class="{{ request()->is('islands', 'islands/*', 'builder/asteroid', 'fub', 'fub/*') ? 'active ' : '' }}" id="nav-sol-worlds" data-sol-nav="worlds">
                     <a href="{{ \App\Support\CrossChain::islandsHere() ? '/islands' : '/fub' }}">{{ \App\Support\CrossChain::islandsHere() ? 'Islands' : 'FUB' }}</a>
                     <div class="sub-menu menu-drop" id="sub-nav-sol-worlds">
@@ -86,7 +86,7 @@
                             <li><a href="/islands">Asteroid belt</a></li>
                             <li><a href="/builder/asteroid">Terraform</a></li>
 @endif
-@if(\App\Support\CrossChain::fubHere())
+@if(\App\Support\CrossChain::fubListed())
                             <li><a href="/fub">Universe Builder (FUB)</a></li>
                             <li><a href="/fub/studio">FUB studio</a></li>
 @endif

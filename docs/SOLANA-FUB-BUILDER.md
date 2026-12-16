@@ -9,6 +9,11 @@ Solana host, wired to the Solana FUB program and the existing Solana FUB service
 |---|---|
 | `/builder/fub`, `/builder/fub/{draft}` | studio: `.fub-shell` (options left, big preview right), layers/items/budget, Commit (burn vouchers + pick a free island; `?island={asset}` from the island page's "Add FUB" preselects it), Publish, Manage, **Desiglicious 3000** vending machine. Home (no draft open, Luca 16 Dec): the same builder layout, LEFT = Drafts / Live FUBs sections (thumbnail = first item of every layer, `cover` in `GET /api/solfub/drafts`), RIGHT = the new-FUB form + wallet (vouchers, free islands) |
 | `/fub/studio[/{draft}]` | 302 → `/builder/fub[/{draft}]`, query kept (`?mock=1`) |
+
+**Listed or not (`SOLANA_FUB_LISTED`, default off; Luca 16 Dec, to be announced 17 Dec).** Off = the FUB is unlisted on the
+Solana site: no nav / footer entries, no island-page FUB panel or "Add FUB", no collection F.U.N.s tab, not in the
+sitemap, homepage copy without it (`CrossChain::fubListed()`). Its pages still answer at their URLs. On = set
+`SOLANA_FUB_LISTED=true` in the site's .env + `php artisan config:cache` (no deploy needed).
 | `/fub` | Solana FUB directory (unchanged behaviour; links point to `/builder/fub`) |
 | `/fub/{id\|address}` | F.U.N. builder (v1 markup, `solfubBuilder`) — mint with ĐUST (`fun_mint`) |
 | `/fub/{id}/fun/{serial}` | F.U.N. page (v1 markup, `solfubFun`) — reads the Core asset in the browser |

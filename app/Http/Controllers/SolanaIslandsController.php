@@ -88,7 +88,8 @@ class SolanaIslandsController extends Controller
             report($e); // the page still loads; the browser reads the island (and says so when it can't)
         }
         $fub = null;
-        $fubHere = \App\Support\CrossChain::fubHere($request);
+        // unlisted FUB (SOLANA_FUB_LISTED off): no FUB panel, no "Add FUB" on the island page
+        $fubHere = \App\Support\CrossChain::fubListed($request);
         if ($island && $island['owner'] && $fubHere) {
             try {
                 $fub = app(\App\Services\SolanaIslands\IslandFub::class)->forIsland($island);

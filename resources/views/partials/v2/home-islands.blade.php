@@ -16,7 +16,11 @@
             <ul class="hv-isl__points">
                 <li><b>Terraform yours.</b> A TerraKit turns into a one-of-a-kind island: you pick every layer.</li>
                 <li><b>Move in.</b> Your Flovatars and NFTs live on it, on chain, for everyone to see.</li>
+@if(\App\Support\CrossChain::fubListed())
                 <li><b>Build on it.</b> FUB buildings stand on islands, and anyone can mint from them.</li>
+@else
+                <li><b>Show it off.</b> Every island orbits in the belt with all the others, for everyone to visit.</li>
+@endif
             </ul>
 @if($hiData['count'] > 0)
             <p class="hv-isl__stats" data-islands-stats><span><b>{{ number_format($hiData['count']) }}</b> {{ $hiData['count'] === 1 ? 'island' : 'islands' }} in the belt</span><span><b>{{ number_format($hiData['residents']) }}</b> {{ $hiData['residents'] === 1 ? 'resident' : 'residents' }}</span></p>

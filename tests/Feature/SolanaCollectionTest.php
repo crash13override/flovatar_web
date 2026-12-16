@@ -124,7 +124,7 @@ class SolanaCollectionTest extends TestCase
     private function solanaHost(array $config = []): void
     {
         $this->loadRoutes($config + ['solana_islands.enabled' => true, 'solana_islands.host' => self::SOL,
-            'solfub.enabled' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => self::FUB_PROGRAM]);
+            'solfub.enabled' => true, 'solfub.listed' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => self::FUB_PROGRAM]);
     }
 
     private function client(string $html): array

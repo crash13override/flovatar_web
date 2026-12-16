@@ -44,7 +44,7 @@ class SolFubBuilderTest extends TestCase
     private function loadRoutes(bool $fub): void
     {
         config($fub
-            ? ['solfub.enabled' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => self::PROGRAM, 'solfub.rpc' => 'https://rpc.devnet.example.test']
+            ? ['solfub.enabled' => true, 'solfub.listed' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => self::PROGRAM, 'solfub.rpc' => 'https://rpc.devnet.example.test']
             : ['solfub.enabled' => false]);
         Route::setRoutes(new RouteCollection);
         Route::middleware('web')->group(base_path('routes/web.php'));
