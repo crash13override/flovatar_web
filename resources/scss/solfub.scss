@@ -48,3 +48,56 @@
     .sf .sf-page { padding-top: 90px; }
     .sf .sf-demo { font-size: 13px; padding: 6px 10px; }
 }
+
+// ---- the operator build wait (studio Publish / Manage, Luca 16 Dec): fun loader + real progress, resources/js/solfub/build-wait.mjs
+.sf-build { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 16px; align-items: center; margin: 10px 0 14px; padding: 14px 16px;
+    border: 3px solid #000; background: var(--v2-deep, #1d1640); color: #fff; box-shadow: 6px 6px 0 #6657D3;
+    h3 { margin: 0 0 6px; color: #FFEE50; }
+    p { margin: 0 0 8px; }
+    &.failed { box-shadow: 6px 6px 0 #EF2AC1; .sf-build-scene { filter: grayscale(.6); } .sf-build-svg * { animation-play-state: paused; } }
+    @include media('<tablet') { grid-template-columns: 1fr; .sf-build-scene { max-width: 220px; margin: 0 auto; } }
+}
+.sf-build-scene { width: 100%; }
+.sf-build-svg { display: block; width: 100%; height: auto; overflow: visible;
+    .sf-build-stars circle { fill: #fff; animation: sf-twinkle 2.4s ease-in-out infinite; }
+    .sf-build-stars circle:nth-child(2n) { animation-delay: .8s; }
+    .sf-build-stars circle:nth-child(3n) { animation-delay: 1.6s; }
+    .sf-build-isle { animation: sf-float 4s ease-in-out infinite; }
+    .sf-build-b2 { animation: sf-pop 6s ease-in-out infinite; transform-origin: 110px 84px; }
+    .sf-build-b3 { animation: sf-pop 6s ease-in-out infinite 1.5s; transform-origin: 110px 64px; }
+    .sf-build-crane { animation: sf-float 4s ease-in-out infinite; }
+    .sf-build-hook { animation: sf-hook 3s ease-in-out infinite; }
+    .sf-build-drop { animation: sf-drop 2.2s cubic-bezier(.5, 0, .9, .6) infinite; }
+}
+.sf-build-bar { height: 14px; margin: 4px 0 6px; border: 2px solid #000; background: rgba(255, 255, 255, .12); overflow: hidden;
+    i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, #EF2AC1 0 10px, #FF6AD8 10px 20px); background-size: 28px 28px;
+        transition: width .6s ease; animation: sf-stripes 1s linear infinite; } }
+.sf-build-count { font-family: monospace; font-size: 13px; color: var(--v2-sky, #91E3F9); }
+.sf-build-fun { min-height: 1.4em; font-weight: 600; }
+.sf-build-steps { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 4px; font-size: 14px;
+    li { display: flex; gap: 8px; align-items: center; opacity: .55; }
+    li i { flex: 0 0 18px; height: 18px; display: grid; place-items: center; border: 2px solid currentColor; font-style: normal; font-size: 12px; line-height: 1; }
+    li.done { opacity: 1; i { background: #3DDC97; border-color: #000; color: #000; } }
+    li.now { opacity: 1; color: #FFEE50; i { border-style: dashed; border-radius: 50%; animation: sf-spin 1.4s linear infinite; } }
+}
+.sf-build-last small { color: var(--v2-sky, #91E3F9); }
+.sf-isl-bound { align-items: center;
+    .sf-isl-thumb { flex: 0 0 48px; width: 48px; aspect-ratio: 3 / 4; overflow: hidden; background: #0d0a24; border: 2px solid #000;
+        img { width: 100%; height: 100%; object-fit: cover; display: block; } } }
+.sf-built { text-align: center;
+    .sf-built-img { display: block; width: 150px; aspect-ratio: 3 / 4; margin: 0 auto 10px; overflow: hidden; border: 3px solid #000; background: #0d0a24;
+        animation: sf-float 4s ease-in-out infinite;
+        img { width: 100%; height: 100%; object-fit: cover; display: block; } }
+    h3 { color: #FFEE50; }
+    .fub-modal_actions { justify-content: center; }
+}
+@keyframes sf-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes sf-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes sf-pop { 0%, 30% { transform: scale(.2); opacity: 0; } 40%, 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes sf-hook { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(-6px, 8px); } 70% { transform: translate(4px, 2px); } }
+@keyframes sf-drop { 0% { transform: translate(0, -10px) rotate(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(30px, 100px) rotate(200deg); opacity: 0; } }
+@keyframes sf-stripes { to { background-position: 28px 0; } }
+@keyframes sf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .sf-build-svg *, .sf-build-bar i, .sf-build-steps li.now i, .sf-built .sf-built-img { animation: none !important; }
+}

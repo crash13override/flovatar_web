@@ -27,6 +27,8 @@ import {sha256, hex} from './sha256.mjs';
 import {b58encode} from '../portal/core.mjs';
 import {machineMixin} from './machine.mjs';
 import {precheckSvg, fmtDust as fmtWholeDust, RARITIES} from '../fub/util.mjs';
+import party from 'party-js';
+import {buildProgress, buildSteps, buildFunLine, fmtElapsed, BUILD_FUN} from './build-wait.mjs';
 
 const BOOT = window.SOLFUB || {};
 const QUERY = new URLSearchParams(window.location.search);
@@ -867,7 +869,12 @@ function solfubFubStudio(draftId) {
         connect() { this.openWallets(); },
         get voucherCount() { return this.assets ? this.assets.vouchers.length : 0; },
         get freeIslands() { return this.assets ? this.assets.islands.filter((i) => i.free) : []; },
-        get voucherCards() { return this.assets ? this.assets.vouchers.map((v) => ({id: v.address, rarity: v.rarity, img: TPL_IMG(v.templateId), label: v.flowId ? '#' + v.flowId : short(v.address)})) : []; },
+        get voucherCards() {
+            // this site's template art first (devnet vouchers carry the testnet TerraKit ids, which mean other art on the
+            // Flow art host), the art host when this site has none (mainnet ids)
+            return this.assets ? this.assets.vouchers.map((v) => ({id: v.address, rarity: v.rarity, img: v.templateId ? '/api/image/template/' + Number(v.templateId) : '',
+                alt: BOOT.artHost ? TPL_IMG(v.templateId) : '', label: v.flowId ? '#' + v.flowId : short(v.address)})) : [];
+        },
         get myDrafts() { return (this.drafts || []).filter((x) => x.status !== 'published'); },
         get myFubs() { return (this.drafts || []).filter((x) => x.status === 'published' && x.chainId); },
         voucherChips() {
@@ -886,9 +893,75 @@ function solfubFubStudio(draftId) {
             });
             this.creating = false;
         },
-        setDraft(d) { base.setDraft.call(this, d); this.previewRev++; },
+        setDraft(d) { base.setDraft.call(this, d); this.previewRev++; this.trackBuild(); },
         draftItemImg(it) { return this.itemImg(it); },
+        // an island asset of the islands program -> its scene with residents (the art route redirects to scene.svg)
         islandImg(i) { return i && BOOT.islandsArt ? '/islands/api/art/' + i.address : ''; },
+        voucherImg(v) { return v ? v.img : ''; },
+        /** voucher art: this site first (its Flow DB has the cluster's TerraKit templates), the art host when missing */
+        voucherImgError(ev, v) { const el = ev.target; if (v && v.alt && el.dataset.alt !== '1') { el.dataset.alt = '1'; el.src = v.alt; } },
+
+        // ---- the operator build (Luca 16 Dec): a friendly 2-5 minute wait with a fun loader while the page checks by
+        // itself (startPoll), then confetti and a "go see it on your island" popup when the chain has everything
+        buildSince: 0, buildNow: 0, buildTimer: null, buildDone: null, homeIsland: null, wasSyncing: false, BUILD_FUN,
+        get syncing() { return !!(this.d && this.d.fub && (this.d.syncState === 'pending' || this.d.syncState === 'running')); },
+        get buildFailed() { return !!(this.d && this.d.fub && this.d.syncState === 'error'); },
+        get buildSecs() { return this.buildSince ? Math.max(0, Math.floor((this.buildNow - this.buildSince) / 1000)) : 0; },
+        get buildElapsed() { return fmtElapsed(this.buildSecs); },
+        get buildProg() { return buildProgress(this.d); },
+        get buildSteps() { return buildSteps(this.d); },
+        get buildFun() { return buildFunLine(this.buildSecs); },
+        get buildLast() {
+            const e = this.d && (this.d.log || []).find((x) => x.ok && x.label);
+            return e ? String(e.label).replace(/^add item #\d+ \((.*)\)$/, '$1').replace(/^add item /, '') : '';
+        },
+        trackBuild() {
+            const on = this.syncing;
+            if (on && !this.buildTimer) {
+                this.buildSince = this.buildSince || Date.now();
+                this.buildNow = Date.now();
+                this.buildTimer = setInterval(() => { this.buildNow = Date.now(); }, 1000);
+            }
+            if (!on && this.buildTimer) { clearInterval(this.buildTimer); this.buildTimer = null; }
+            if (on || this.buildFailed) { this.check = null; }
+            if (this.wasSyncing && !on && this.d && this.d.syncState === 'idle') { this.buildSince = 0; this.celebrateBuild(); }
+            this.wasSyncing = on;
+            if (this.d && this.d.island) { this.loadHomeIsland(); }
+        },
+        async loadHomeIsland() {
+            if (MOCK || !BOOT.islandsArt || !this.d || !this.d.island || (this.homeIsland && this.homeIsland.address === this.d.island)) { return; }
+            const address = this.d.island;
+            this.homeIsland = {address, serial: null, designation: '', url: '', img: '/islands/api/art/' + address};
+            try {
+                const r = await fetch('/islands/api/asset/' + encodeURIComponent(address), {headers: {Accept: 'application/json'}, credentials: 'same-origin'});
+                const j = r.ok ? await r.json() : null;
+                if (j && j.serial) {
+                    this.homeIsland = {address, serial: Number(j.serial), designation: String(j.designation || ''), name: String(j.name || ''),
+                        url: '/islands/' + Number(j.serial), img: '/islands/api/art/' + address};
+                }
+            } catch (e) { /* the link is optional */ }
+        },
+        get homeIslandLabel() {
+            const h = this.homeIsland;
+            if (!h) { return this.d && this.d.island ? short(this.d.island) : 'your island'; }
+            return h.name && h.name !== h.designation ? h.name + ' (' + h.designation + ')' : (h.designation || short(h.address));
+        },
+        celebrateBuild() {
+            this.buildDone = {published: !!(this.d && this.d.status === 'published')};
+            const fire = () => {
+                const el = document.querySelector('[data-fub="build-done"] .fub-modal_box') || document.body;
+                try { party.confetti(el, {count: party.variation.range(60, 90), size: party.variation.range(0.7, 1.4), spread: party.variation.range(20, 60)}); } catch (e) { /* decoration */ }
+            };
+            setTimeout(fire, 60); setTimeout(fire, 600); setTimeout(fire, 1400);
+            // the publish review is ready behind the popup (the chain now matches the draft)
+            if (!this.buildDone.published && this.tab === 'publish') { this.preflight(); }
+        },
+        /** close the popup; "Publish next" (next = true) opens the publish review */
+        closeBuildDone(next = false) {
+            const pub = this.buildDone && !this.buildDone.published;
+            this.buildDone = null;
+            if (next && pub && this.tab !== 'publish') { this.preflight(); }
+        },
         islandBlockReason(i) { return (i && i.reason) || 'Not available for a FUB.'; },
         pickCommitIsland(i) { if (i && i.free && !this.busy) { this.island = i.address; } },
         get commitIsland() { return this.island; },

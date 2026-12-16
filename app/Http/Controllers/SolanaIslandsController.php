@@ -225,10 +225,25 @@ class SolanaIslandsController extends Controller
     /**
      * Art of a resident (same origin, so the scene SVG can embed it as a data: URI): Flovatars = their no-background SVG
      * (art source per collection, config flovatar_collections); any other Core NFT = the image of its metadata JSON.
+     * An island asset of this program (the FUB studio's island picker) = a redirect to its scene with residents
+     * (/islands/{serial}/scene.svg?v=<belt art key>).
      */
     public function art(string $asset)
     {
         abort_unless(Decoder::isAddress($asset), 404);
+        try {
+            foreach ($this->chain->islands() as $s) {
+                if ($s['asset'] === $asset && $s['owner'] && $s['layers']) {
+                    $row = collect(app(\App\Services\SolanaIslands\Belt::class)->manifest()['islands'])->firstWhere(0, (int) $s['serial']);
+                    $key = $row[7] ?? '';
+
+                    return redirect('/islands/'.(int) $s['serial'].'/scene.svg'.($key !== '' ? '?v='.$key : ''), 302)
+                        ->header('Cache-Control', 'public, max-age=60');
+                }
+            }
+        } catch (Throwable $e) {
+            // chain down: fall through to the asset art (an island then answers 404 / 503 like before)
+        }
         $res = app(AssetArt::class)->dataUri($asset);
         if ($res === null) {
             return response('', 503, ['Cache-Control' => 'no-store']);

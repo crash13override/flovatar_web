@@ -311,6 +311,16 @@ class SolanaIslandsBeltTest extends TestCase
         $this->assertStringNotContainsString('layer-sky', $belt->getContent());
     }
 
+    /** Luca 16 Dec: the FUB studio's island picker shows the island (its asset's art = a redirect to its scene). */
+    public function test_art_of_an_island_asset_is_its_scene(): void
+    {
+        $this->loadRoutes();
+        $island = $this->getJson(self::URL.'/islands/api/islands/1')->assertOk()->json();
+        $key = $this->getJson(self::URL.'/islands/api/belt')->json('islands.0.7');
+        $r = $this->get(self::URL.'/islands/api/art/'.$island['asset'])->assertRedirect('/islands/1/scene.svg?v='.$key);
+        $this->assertStringContainsString('max-age=60', (string) $r->headers->get('Cache-Control'));
+    }
+
     public function test_art_key_follows_the_scene_not_the_name(): void
     {
         $s = ['serial' => 1, 'rarity' => 'common', 'layers' => ['sky' => 1, 'base' => 2], 'tint' => null, 'name' => 'A'];
