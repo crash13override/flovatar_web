@@ -83,17 +83,7 @@ async function build() {
         const extra = Object.keys(opts).filter((k) => ['cadence', 'args', 'limit'].indexOf(k) < 0);
         let argTypes = [];
         if (typeof opts.args === 'function') {
-            try {
-                argTypes = opts.args((value, type) => String(type), typeProxy()).map(String);
-            } catch (e) {
-                // args that map over a list argument (e.g. upgradeFlobitsCommitTx(componentIds)): call again with dummy
-                // lists (the Cadence string doesn't depend on the arguments)
-                if (!(e instanceof TypeError)) { throw e; }
-                captured.length = 0;
-                await fn(['1'], ['1'], ['1'], ['1'], ['1'], ['1'], ['1'], ['1'], ['1'], ['1'], ['1'], ['1']);
-                if (captured.length !== 1 || captured[0].cadence !== opts.cadence) { throw e; }
-                argTypes = captured[0].args((value, type) => String(type), typeProxy()).map(String);
-            }
+            argTypes = opts.args((value, type) => String(type), typeProxy()).map(String);
         }
         const id = f.replace(/\.tx\.js$/, '');
         templates[id] = {

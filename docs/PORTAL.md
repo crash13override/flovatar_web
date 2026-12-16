@@ -41,7 +41,7 @@ other combination = the normal Portal. Only solana.flovatar.com sets them; the F
   amount, once per account); 3 = Pay (unchanged) then **B "Prove they're yours"** = `POST /claim {job, proof}`
   (idempotent, re-sent on poll until the job shows it); an expired token asks for a new signature first. `/quote`
   carries `proof`; `proof_*` refusals reset the token. No Flow transaction link anywhere.
-- **Copy**: banner "Rehearsal" (English only, no Italian: Luca 16 Dec), Dapper notice (signature works here; the real lock tx needs Dapper's
+- **Copy**: banner "Prova generale · Rehearsal", Dapper notice (signature works here; the real lock tx needs Dapper's
   approval), ex-Blocto notice (move to Flow Wallet first). The Solana host's bottom bar says "REHEARSAL - Solana devnet
   copies of Flow mainnet items" (`SolanaLogin::banner`, `SOLANA_SITE_BANNER` still wins). The Solana collection page
   drops "Still on Flow" (it counted Flow testnet DB rows).
@@ -215,7 +215,7 @@ How it is built:
 - **No first-visit banner** (`partials/v2/chain-welcome`) on this page: it floats over the bottom of the window, where
   this page has its buttons, and half of it is a link to this page. Other pages of the host keep it.
 - **Chain pill**: "Visit the Portal" carries `aria-current="page"` (yellow). The Portal has no twin on Flow, so "Go to
-  the Flow side" goes to the Flow site's home (`Chain::otherHomeUrl()`, like on every page).
+  the Flow side" goes to the Flow site's home (`Chain::samePageOnOtherChain()`).
 - **Scrolling.** With a footer after the page, two things that the end of the document used to do for free are done by
   the component: `focusStep()` never scrolls past the end of the page's own content, and `holdPageEnd()` keeps the
   window at that end when a step closes and the content gets shorter (otherwise the footer slides in and pushes the

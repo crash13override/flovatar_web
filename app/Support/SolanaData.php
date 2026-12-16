@@ -285,11 +285,10 @@ class SolanaData
      */
     public static function recentArrivals(int $limit = 8): array
     {
-        return self::cached('arrivals:v2:'.$limit, function () use ($limit) {
-            // a few hundred events back at most: test runs can leave long streaks of items without art (skipped below)
+        return self::cached('arrivals:'.$limit, function () use ($limit) {
             $rows = DB::table('sol_events')->whereIn('type', ['claim', 'mint'])->whereNotNull('kind')->whereNotNull('flow_id')
-                ->orderByDesc('block_time')->orderByDesc('id')->limit(max(60, $limit * 40))->get(['type', 'kind', 'flow_id', 'block_time', 'signature', 'asset_address']);
-            $assets = DB::table('sol_assets')->whereIn('address', $rows->pluck('asset_address')->filter()->all())->get(['address', 'name', 'image', 'burnt', 'template_id'])->keyBy('address');
+                ->orderByDesc('block_time')->orderByDesc('id')->limit($limit * 3)->get(['type', 'kind', 'flow_id', 'block_time', 'signature', 'asset_address']);
+            $assets = DB::table('sol_assets')->whereIn('address', $rows->pluck('asset_address')->filter()->all())->get(['address', 'name', 'image', 'burnt'])->keyBy('address');
             $out = [];
             $seen = [];
             foreach ($rows as $r) {
@@ -299,35 +298,13 @@ class SolanaData
                 }
                 $seen[$k] = true;
                 $a = $assets->get($r->asset_address);
-                $image = self::image((string) $r->kind, (string) $r->flow_id, (string) ($a->image ?? ''));
-                if ($r->kind === 'flobit' && empty($a->image)) {
-                    // a Flobit is its template's art (Luca 16 Dec: blank tiles); no art for that template = not shown
-                    $tid = (int) ($a->template_id ?? 0);
-                    if (! self::templateHasArt($tid)) {
-                        continue;
-                    }
-                    $image = \App\Chain\Solana\Art::templateImage($tid);
-                }
                 $out[] = ['kind' => (string) $r->kind, 'flow_id' => (string) $r->flow_id, 'name' => (string) ($a->name ?? ucfirst((string) $r->kind).' #'.$r->flow_id),
-                    'image' => $image, 'url' => self::itemPath((string) $r->kind, (string) $r->flow_id),
+                    'image' => self::image((string) $r->kind, (string) $r->flow_id, (string) ($a->image ?? '')), 'url' => self::itemPath((string) $r->kind, (string) $r->flow_id),
                     'type' => (string) $r->type, 'at' => $r->block_time ? (string) $r->block_time : null, 'signature' => (string) $r->signature];
             }
 
             return $out;
         }) ?? [];
-    }
-
-    /** A Flobit template with art: the templates origin's (mainnet ids, cached a day) or this site's. */
-    private static function templateHasArt(int $tid): bool
-    {
-        if ($tid < 1) {
-            return false;
-        }
-        if (\App\Chain\Solana\Art::remoteTemplates()) {
-            return \App\Chain\Solana\RemoteTemplates::templateSvg($tid) !== '';
-        }
-
-        return (string) \App\Support\TemplateSvgs::get($tid) !== '';
     }
 
     /** Featured Flovatar on Solana: one of the twelve rarest, a different one each UTC day. */

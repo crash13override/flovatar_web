@@ -212,8 +212,6 @@ class SolFubTest extends TestCase
         $stored = $d->items()->first();
         $this->assertSame(hash('sha256', $stored->svg), $item['sha256']);
         $this->assertSame(strlen($stored->svg), $item['size']);
-        // the studio home's list: a cover (first item of every layer) for the thumbnail
-        $this->getJson($this->url('api/solfub/drafts'))->assertOk()->assertJsonPath('drafts.0.cover', [$item['sha256']])->assertJsonPath('drafts.0.layers', 1);
         $this->assertStringStartsWith('<g id="s'.$stored->id.'-root"', $stored->svg);
         $base = $this->url('api/solfub/drafts/'.$id);
         $this->postJson($base.'/items', ['layer' => 'background', 'name' => 'Free', 'price' => 0, 'svg' => self::SVG])->assertStatus(422); // no free items

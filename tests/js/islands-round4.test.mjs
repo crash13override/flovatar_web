@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
     composeScene, validateScene, isSharedLayer, isMutableLayer, templateFits, layerOptions, orderedLayers, parseScreen, templateScreen,
     screenFragment, insertScreen, screenBox, planOps, residentGroupSvg, injectResidents, slotBox, SCREEN_PLACEHOLDER,
-    mutableNoun, listText, postMintOnly,
+    mutableNoun, listText,
 } from '../../resources/js/islands/compose.mjs';
 
 const cfg = {
@@ -112,16 +112,4 @@ test('mutable layers come from the contract settings (no hardcoded sky / fx) + c
     assert.equal(listText(['sky', 'effect']), 'sky and effect');
     assert.equal(listText(['sky', 'effect', 'display']), 'sky, effect and display');
     assert.equal(listText([]), '');
-});
-
-test('post-mint-only templates (FUB buildings, metadata builder:false) are never picker options', () => {
-    const c = {...cfg, templates: [...cfg.templates,
-        {id: 7, layer: 'fub', rarity: 'common', enabled: true, metadata: {}},
-        {id: 8, layer: 'fub', rarity: 'common', enabled: true, metadata: {builder: false}},
-        {id: 9, layer: 'fub', rarity: 'common', enabled: true, metadata: {builder: 'false'}}]};
-    c.layers = {...cfg.layers, fub: {required: [], allowed: ['common', 'epic']}};
-    assert.ok(!postMintOnly(c.templates[6]) && postMintOnly(c.templates[7]) && postMintOnly(c.templates[8]));
-    assert.deepEqual(layerOptions(c, 'fub', 'common').map((t) => t.id), [7]);
-    assert.ok(templateFits(c, c.templates[7], 'fub', 'common'), 'still a valid layer of an island that has it');
-    assert.deepEqual(layerOptions(c, 'sky', 'common').map((t) => t.id), [2, 1]); // unchanged for templates without the flag
 });

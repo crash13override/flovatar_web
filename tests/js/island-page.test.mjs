@@ -44,20 +44,6 @@ test('planOps keeps Solana asset ids (Flow numeric ids unchanged)', () => {
     assert.deepEqual(planOps({A1: {type: 'T', id: '7'}}, {A1: {type: 'T', id: 7}, A2: {type: 'T', id: '8'}}), {clears: [], sets: [{slot: 'A2', type: 'T', id: 8}]});
 });
 
-test('an island keeps templates that were disabled after it was terraformed (name, anchors, display screen)', async () => {
-    const {layerOptions} = await import('../../resources/js/islands/compose.mjs');
-    const cfg = {...CFG, templates: CFG.templates.filter((t) => t.id !== 3)};   // display 3 retired / superseded
-    const old = {id: 3, layer: 'display', rarity: 'any', enabled: false, name: 'Giant Billboard', anchors: {}, screen: {x: 100, y: 100, w: 400, h: 300}, metadata: {}};
-    const oldBase = {id: 9, layer: 'base', rarity: 'common', enabled: false, name: 'Old Rock', anchors: {P1: [1200, 2500, 0.25, 'back', false]}, screen: null, metadata: {}};
-    const i = S.pageIsland({...RAW, layers: {sky: 1, base: 9, display: 3}, templates: [CFG.templates[0], oldBase, old]}, cfg);
-    assert.equal(i.layerNames.display, 'Giant Billboard', 'not "#3"');
-    assert.equal(i.layerNames.base, 'Old Rock');
-    assert.deepEqual(i.display, {screen: templateScreen(old)});
-    assert.deepEqual(i.anchors.P1, [1200, 2500, 0.25, 'back', false]);
-    assert.equal(cfg.templates.filter((t) => t.id === 1).length, 1, 'templates already listed are not duplicated');
-    assert.deepEqual(layerOptions(cfg, 'display', 'common').map((t) => t.id), [], 'a disabled template is never offered again');
-});
-
 test('Solana island → the Flow page shape', () => {
     const i = S.pageIsland(RAW, CFG);
     assert.equal(i.id, 4);
@@ -81,21 +67,11 @@ test('Solana island → the Flow page shape', () => {
     assert.deepEqual(S.pageIsland({...RAW, rarity: 'epic'}, {...CFG, pausedFlags: {setlayer: true}}).settableLayers, [], 'paused set_layer: no layer tools');
 });
 
-test('wallet items: every NFT of the wallet, what can\u2019t be placed greyed out with the reason', () => {
-    const ISL = 'IslandSelf1111111111111111111111111111111';
+test('wallet items: scene Flovatars, display NFTs, nothing that can\u2019t be placed', () => {
     const items = S.walletItems({flovatars: [{asset: FLOV, name: 'Flovatar #1', premium: true, flowId: '1'}, {asset: 'Test1', name: 'TEST #9', premium: false}],
-        others: [{asset: 'Badge1', name: 'Badge', standard: true}, {asset: 'Nope1', name: 'Nope', standard: false}],
-        terrakits: [{asset: 'Kit1', name: 'Flobit #106106', rarity: 'common', standard: true}],
-        islands: [{asset: ISL, serial: 2, designation: 'K313/0002', name: ''}, {asset: 'Isl1', serial: 1, designation: 'K313/0001', name: 'My Little Rock', standard: true}],
-        nonCore: [{asset: 'Spl1', name: 'Legacy', kind: 'spl', image: 'ipfs://QmPgRxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}, {asset: 'Cnft1', name: 'Tiny', kind: 'compressed', image: ''}]}, ISL);
-    assert.deepEqual(items.map((n) => n.type + ':' + n.id), ['flovatar:' + FLOV, 'nft:Test1', 'nft:Badge1', 'nft:Nope1', 'nft:Kit1', 'nft:Isl1', 'nft:Spl1', 'nft:Cnft1'],
-        'TerraKits, the other islands and non-Core NFTs too; never this island');
+        others: [{asset: 'Badge1', name: 'Badge', standard: true}, {asset: 'Nope1', name: 'Nope', standard: false}]});
+    assert.deepEqual(items.map((n) => n.type + ':' + n.id), ['flovatar:' + FLOV, 'nft:Test1', 'nft:Badge1']);
     assert.equal(items[0].thumbnail, '/islands/api/art/' + FLOV);
-    assert.equal(items.find((n) => n.id === 'Isl1').name, 'Asteroid K313/0001 \u00b7 My Little Rock');
-    assert.deepEqual(items.filter((n) => n.disabled).map((n) => [n.id, n.disabled]),
-        [['Nope1', S.BLOCKED.rules], ['Spl1', S.BLOCKED.spl], ['Cnft1', S.BLOCKED.compressed]]);
-    assert.equal(items.find((n) => n.id === 'Spl1').thumbnail, 'https://ipfs.io/ipfs/QmPgRxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'DAS image, ipfs mapped');
-    assert.equal(S.solanaIslandChain.nftThumb(items.find((n) => n.id === 'Cnft1')), '/islands/api/art/Cnft1', 'no image: the art endpoint');
     assert.equal(S.solanaIslandChain.familyOf('flovatar'), 'Flovatar');
     assert.equal(S.solanaIslandChain.familyOf('nft'), null);
     assert.equal(S.solanaIslandChain.idOf(FLOV), FLOV);
@@ -177,30 +153,6 @@ test('island page component on the Solana adapter: owner, pick & place, Save = o
     assert.equal(c.dirty, false);
 });
 
-test('island page: greyed-out NFTs can\u2019t be picked or placed, notes and natural order', async () => {
-    const chain = fakeChain({walletNfts: async () => ({
-        items: [{type: 'nft', id: 'Flobit10', name: 'Flobit #10'}, {type: 'nft', id: 'Cnft1', name: 'Tiny', disabled: 'Compressed: no.'},
-            {type: 'nft', id: 'Flobit9', name: 'Flobit #9'}, {type: 'flovatar', id: FLOV, name: 'Flovatar #1', flowId: '1'}],
-        notes: ['GoatedGoats: unreadable'],
-    })});
-    const c = await page(chain);
-    chain.login(OWNER);
-    await new Promise((r) => setTimeout(r, 0));
-    assert.deepEqual(c.walletNfts.map((n) => n.id), [FLOV, 'Flobit9', 'Flobit10', 'Cnft1'], 'family, then placeable (natural #9 < #10), then greyed out');
-    assert.deepEqual(c.walletNotes, ['GoatedGoats: unreadable']);
-    assert.equal(c.blockedWhy(c.walletNfts[3]), 'Compressed: no.');
-    c.selectNft(c.walletNfts[3]);
-    assert.equal(c.selected, null);
-    assert.equal(c.notice, 'Compressed: no.');
-    assert.equal(c.canDrop('nft|Cnft1', 'display'), false);
-    assert.equal(c.place('nft|Cnft1', 'display'), false);
-    assert.equal(c.dirty, false);
-    assert.equal(c.place('nft|Flobit9', 'display'), true, 'the others still place');
-    c.colTab = 'all';
-    c.colQuery = 'tiny';
-    assert.deepEqual(c.colItems.map((n) => n.id), ['Cnft1'], 'greyed-out NFTs are searchable');
-});
-
 test('island page: layer change + name go through the adapter, errors through errorText', async () => {
     const chain = fakeChain();
     const c = await page(chain);
@@ -259,20 +211,4 @@ test('studio ?island=<asset>: preselected once when free, kept for the visit', (
     const pref = islandPreference('?island=' + ASSET, storage);
     assert.equal(pref.take(), ASSET);
     assert.equal(pref.take(), '', 'one shot: a later pick by hand is never overridden');
-});
-
-test('display carousel: arrows / keys / swipe step one slide, wrapping (Luca 16 Dec: slides 1 and 2 were the same)', () => {
-    const p = islandPage({walletMixin: () => ({})})(1);
-    Object.defineProperty(p, 'carousel', {get: () => [{}, {}, {}]});
-    const seen = [];
-    for (const i of [1, 2, 3, -1]) { p.zoomGo(i); seen.push(p.zoomIdx); }
-    assert.deepEqual(seen, [1, 2, 0, 2]);
-    p.zoomGo(0);
-    p.zoomSwipeStart({clientX: 300, clientY: 100}); p.zoomSwipeEnd({clientX: 200, clientY: 110});
-    assert.equal(p.zoomIdx, 1, 'swipe left = next');
-    p.zoomSwipeStart({clientX: 200, clientY: 100}); p.zoomSwipeEnd({clientX: 230, clientY: 100});
-    assert.equal(p.zoomIdx, 1, 'a tap / short move does nothing');
-    p.zoomSwipeStart({clientX: 100, clientY: 100}); p.zoomSwipeEnd({clientX: 220, clientY: 100});
-    assert.equal(p.zoomIdx, 0, 'swipe right = previous');
-    assert.equal(p.zoomInfo, false);
 });

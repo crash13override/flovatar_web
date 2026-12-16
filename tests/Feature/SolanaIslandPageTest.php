@@ -112,7 +112,7 @@ class SolanaIslandPageTest extends TestCase
     private function withFub(): void
     {
         (require base_path('database/migrations/2026_12_06_023402_create_sol_fub_tables.php'))->up();
-        $this->loadRoutes(['solfub.enabled' => true, 'solfub.listed' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => self::FUB_PROGRAM]);
+        $this->loadRoutes(['solfub.enabled' => true, 'solfub.host' => self::SOL, 'solfub.cluster' => 'devnet', 'solfub.program_id' => self::FUB_PROGRAM]);
     }
 
     /** FUB #1's real FubState re-bound to the fixture's island #1, with the given status (0 building, 1 open, 2 paused). */
