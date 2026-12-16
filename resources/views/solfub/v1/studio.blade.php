@@ -12,54 +12,86 @@
     <div class="flovatar-builder_frame">
         <div class="flovatar-builder_content">
 
-            {{-- ======== before a draft is open: one centred panel (connect, verify, your wallet, drafts, new FUB) ======== --}}
-            <div class="fub-shell_gate" x-show="!d">
+            {{-- ======== before a draft is open: one centred panel (connect, verify, loading) ======== --}}
+            <div class="fub-shell_gate" x-show="!d && !(wallet && !needsVerify && !id)">
                 <div class="widget-frame"><div class="widget-content">
                     <p class="isl-crumbs"><a href="/fub">FUB</a> › <span>Studio</span></p>
                     <div x-show="!wallet"><p>Connect your Solana wallet to open your studio.</p><button class="fub-btn" @click="connect()" data-fub="connect">Connect wallet</button></div>
                     <div x-show="needsVerify" x-cloak data-fub="verify"><p x-text="'Connected: ' + (wallet ? short(wallet.address) : '') + '. Verify it once with a free signature (no transaction).'"></p><button class="fub-btn" @click="verifyWallet()" :disabled="verifying" x-text="verifying ? 'Check your wallet…' : 'Verify wallet (free signature)'"></button></div>
                     <p x-show="wallet && loading">Loading your draft…</p>
                     <p class="isl-notice isl-error" x-show="error" x-text="error" x-cloak data-fub="error" role="alert"></p>
-                    <template x-if="wallet && !needsVerify && !id">
-                        <div data-fub="home">
-                            <p class="isl-eyebrow">Flovatar Universe Builder</p>
-                            <h1>Build your own F.U.N. collection</h1>
-                            <p>Turn your art into an on-chain builder. Upload your layers, set your prices, publish on your Asteroid Island, and collectors mint their own F.U.N.s in ĐUST. You keep 95% of every sale.</p>
-                            <div class="isl-panel" data-fub="wallet">
-                                <h2>Your wallet</h2>
+                </div></div>
+            </div>
+
+            {{-- ======== studio home (Luca 16 Dec): the builder layout. LEFT = your drafts / your live FUBs (one section each),
+                 RIGHT = the form to start a new FUB (wallet: vouchers + free islands) ======== --}}
+            <template x-if="!d && wallet && !needsVerify && !id">
+            <div class="fub-shell_wrap fub-home" data-fub="home">
+                <div class="fub-shell_options">
+                    <div class="fub-shell_info">
+                        <div class="widget-frame"><div class="widget-content">
+                            <div class="fub-info-head">
+                                <p class="isl-crumbs"><a href="/fub">FUB</a> › <span>Studio</span></p>
+                                <h1>Your FUB studio</h1>
+                                <p class="fub-info-state"><span class="fub-badge" x-text="myDrafts.length + (myDrafts.length === 1 ? ' draft' : ' drafts')"></span><span class="fub-badge sync" x-text="myFubs.length + ' live'"></span></p>
+                            </div>
+                            <div class="fub-info-text" data-fub="wallet">
                                 <p x-show="assetsLoading">Reading your vouchers and islands on Solana…</p>
                                 <p class="isl-error" x-show="assetsError" x-text="assetsError"></p>
-                                <p x-show="assets">
-                                    <b x-text="voucherCount"></b> FUB voucher(s)
-                                    <template x-for="c in voucherChips()" :key="c.r"><span class="isl-chip" :class="'isl-r-' + c.r" x-text="c.r + ' ' + c.n"></span></template>
-                                    · <b x-text="freeIslands.length"></b> island(s) free for a FUB building
-                                </p>
-                                <p class="muted" x-show="assets && !freeIslands.length">You need an Asteroid Island without a FUB to commit. <a href="/islands/terraform">Terraform one</a>.</p>
-                                <div class="fub-row">
-                                    <input type="text" maxlength="40" placeholder="Name your FUB" x-model="newName" @keydown.enter="createDraft()" aria-label="Name your FUB" class="fub-input fub-name" data-fub="new-name">
-                                    <button class="fub-btn" @click="createDraft()" :disabled="creating || !!busy" data-fub="new-draft">Start a new FUB</button>
-                                </div>
+                                <p x-show="assets"><b x-text="voucherCount"></b> FUB voucher(s) <template x-for="c in voucherChips()" :key="c.r"><span class="isl-chip" :class="'isl-r-' + c.r" x-text="c.r + ' ' + c.n"></span></template></p>
+                                <p x-show="assets"><b x-text="freeIslands.length"></b> island(s) free for a FUB building</p>
                             </div>
-                            <div x-show="myDrafts.length" x-cloak>
-                                <h2>Your drafts</h2>
-                                <div class="fub-cards">
-                                    <template x-for="x in myDrafts" :key="x.id">
-                                        <a :href="studioHref(x.id)" data-fub="draft-card"><div class="t"><b x-text="x.name"></b><small x-text="x.status + ' · ' + x.items + ' item(s)' + (x.chainId ? ' · FUB #' + x.chainId : '')"></small></div></a>
-                                    </template>
-                                </div>
+                        </div></div>
+                        <span class="connector"></span>
+                    </div>
+                    <div class="fub-shell_panel">
+                        <div class="widget-frame">
+                            <div class="fub-shell_tabs" role="tablist" aria-label="Your FUBs">
+                                <button type="button" role="tab" class="btn btn-sm btn-gray" :class="{active: homeTabNow === 'drafts'}" :aria-selected="homeTabNow === 'drafts'" @click="homeTab = 'drafts'" data-fub="home-tab-drafts"><span class="inner" x-text="'Drafts (' + myDrafts.length + ')'">Drafts</span></button>
+                                <button type="button" role="tab" class="btn btn-sm btn-gray" :class="{active: homeTabNow === 'live'}" :aria-selected="homeTabNow === 'live'" @click="homeTab = 'live'" data-fub="home-tab-live"><span class="inner" x-text="'Live FUBs (' + myFubs.length + ')'">Live FUBs</span></button>
                             </div>
-                            <div x-show="myFubs.length" x-cloak>
-                                <h2>Your FUBs</h2>
-                                <div class="fub-cards">
-                                    <template x-for="x in myFubs" :key="'f' + x.id">
-                                        <a :href="'/fub/' + x.chainId"><div class="t"><b x-text="x.name"></b><small x-text="'#' + x.chainId + ' · published'"></small></div></a>
-                                    </template>
+                            <div class="widget-content scrollable-frame">
+                                <div class="scroll-y" tabindex="-1">
+                                    <div class="fub-home-list" role="tabpanel">
+                                        <template x-for="x in homeList" :key="homeTabNow + x.id">
+                                            <a class="fub-home-card" :href="draftHref(x)" :data-fub="homeTabNow === 'live' ? 'fub-card' : 'draft-card'">
+                                                <span class="fub-home-thumb"><img x-show="draftCover(x)" :src="draftCover(x)" alt="" loading="lazy"><i x-show="!draftCover(x)" aria-hidden="true" x-text="(x.name || '?').slice(0, 1)"></i></span>
+                                                <span class="fub-home-t"><b x-text="x.name"></b><small x-text="draftMeta(x)"></small></span>
+                                                <span class="fub-home-go" aria-hidden="true" x-text="homeTabNow === 'live' ? 'View' : 'Open'"></span>
+                                            </a>
+                                        </template>
+                                        <p class="fub-home-empty" x-show="!homeList.length" x-text="homeTabNow === 'live' ? 'No live FUBs yet. Publish a draft and it shows up here.' : 'No drafts yet. Start your first FUB on the right.'"></p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </template>
-                </div></div>
+                        <span class="connector"></span>
+                    </div>
+                </div>
+
+                <div class="fub-shell_new">
+                    <div class="widget-frame"><div class="widget-content">
+                        <div class="fub-new" data-fub="new-form">
+                            <p class="isl-eyebrow">Flovatar Universe Builder</p>
+                            <h2>Build your own F.U.N. collection</h2>
+                            <p>Turn your art into an on-chain builder. Upload your layers, set your prices, publish on your Asteroid Island, and collectors mint their own F.U.N.s in ĐUST. You keep 95% of every sale.</p>
+                            <ol class="fub-new-steps">
+                                <li><b>Draft</b> your layers and items, free and private.</li>
+                                <li><b>Commit</b> with a FUB voucher and one of your islands.</li>
+                                <li><b>Publish</b> and collectors start minting.</li>
+                            </ol>
+                            <label class="fub-new-label" for="fub-new-name">Name your FUB</label>
+                            <div class="fub-row">
+                                <input id="fub-new-name" type="text" maxlength="40" placeholder="e.g. Orbit Pets" x-model="newName" @keydown.enter="createDraft()" class="fub-input fub-name" data-fub="new-name">
+                                <button class="fub-btn" @click="createDraft()" :disabled="creating || !!busy" data-fub="new-draft">Start a new FUB</button>
+                            </div>
+                            <p class="muted" x-show="assets && !freeIslands.length">You can draft now; to commit you need an Asteroid Island without a FUB. <a href="/islands/terraform">Terraform one</a>.</p>
+                            <p class="muted" x-show="assets && !voucherCount">Committing also needs a FUB voucher (from a TerraKit).</p>
+                        </div>
+                    </div></div>
+                </div>
             </div>
+            </template>
 
             <template x-if="d">
             <div class="fub-shell_wrap">

@@ -79,7 +79,7 @@ class SolFubBuilderTest extends TestCase
         // the testnet FUB v1 layout: builder shell, tabs, Desiglicious vending machine, refill dialog, item + confirm dialogs
         foreach (['fub-shell_options', 'fub-shell_machine', 'data-fub="tab-commit"', 'data-fub="tab-publish"', 'data-fub="tab-assistant"', 'class="fub-vm"',
             'fub-vm-levels', 'Insert ĐUST', 'data-fub="assistant-send"', 'data-fub="refill-dialog"', 'data-fub="refill-pay"', 'data-fub="item-dialog"',
-            'data-fub="confirm-dialog"', 'data-fub="vouchers"', 'data-fub="commit-islands"', 'data-fub="new-draft"'] as $needle) {
+            'data-fub="confirm-dialog"', 'data-fub="vouchers"', 'data-fub="commit-islands"', 'data-fub="new-draft"', 'data-fub="new-form"', 'data-fub="home-tab-drafts"', 'data-fub="home-tab-live"'] as $needle) {
             $this->assertStringContainsString($needle, $s, $needle);
         }
         // Solana, not Flow: no FCL anywhere in the studio, burns ĐUST on Solana

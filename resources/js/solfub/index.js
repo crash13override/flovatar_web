@@ -884,6 +884,17 @@ function solfubFubStudio(draftId) {
             return this.assets ? this.assets.vouchers.map((v) => ({id: v.address, rarity: v.rarity, img: v.templateId ? '/api/image/template/' + Number(v.templateId) : '',
                 alt: BOOT.artHost ? TPL_IMG(v.templateId) : '', label: v.flowId ? '#' + v.flowId : short(v.address)})) : [];
         },
+        // studio home (Luca 16 Dec): the builder layout, your drafts / live FUBs on the left, the new-FUB form on the right
+        homeTab: '',
+        get homeTabNow() { return this.homeTab || (this.myDrafts.length || !this.myFubs.length ? 'drafts' : 'live'); },
+        get homeList() { return this.homeTabNow === 'live' ? this.myFubs : this.myDrafts; },
+        draftCover(x) { return MOCK ? (x.coverImg || '') : (x.cover && x.cover.length ? composeUrl(x.cover) : ''); },
+        draftHref(x) { return x.status === 'published' && x.chainId ? '/fub/' + x.chainId + (MOCK ? '?mock=1' : '') : this.studioHref(x.id); },
+        draftMeta(x) {
+            if (x.status === 'published') { return 'FUB #' + x.chainId + ' · live · ' + x.items + (x.items === 1 ? ' item' : ' items'); }
+            const st = x.fub ? (x.syncState === 'pending' || x.syncState === 'running' ? 'building on chain' : 'committed') : 'draft';
+            return st + ' · ' + x.items + (x.items === 1 ? ' item' : ' items') + (x.layers ? ' · ' + x.layers + (x.layers === 1 ? ' layer' : ' layers') : '');
+        },
         get myDrafts() { return (this.drafts || []).filter((x) => x.status !== 'published'); },
         get myFubs() { return (this.drafts || []).filter((x) => x.status === 'published' && x.chainId); },
         voucherChips() {

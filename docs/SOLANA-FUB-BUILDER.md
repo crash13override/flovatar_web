@@ -7,7 +7,7 @@ Solana host, wired to the Solana FUB program and the existing Solana FUB service
 
 | URL | What |
 |---|---|
-| `/builder/fub`, `/builder/fub/{draft}` | studio: `.fub-shell` (options left, big preview right), layers/items/budget, Commit (burn vouchers + pick a free island; `?island={asset}` from the island page's "Add FUB" preselects it), Publish, Manage, **Desiglicious 3000** vending machine |
+| `/builder/fub`, `/builder/fub/{draft}` | studio: `.fub-shell` (options left, big preview right), layers/items/budget, Commit (burn vouchers + pick a free island; `?island={asset}` from the island page's "Add FUB" preselects it), Publish, Manage, **Desiglicious 3000** vending machine. Home (no draft open, Luca 16 Dec): the same builder layout, LEFT = Drafts / Live FUBs sections (thumbnail = first item of every layer, `cover` in `GET /api/solfub/drafts`), RIGHT = the new-FUB form + wallet (vouchers, free islands) |
 | `/fub/studio[/{draft}]` | 302 → `/builder/fub[/{draft}]`, query kept (`?mock=1`) |
 | `/fub` | Solana FUB directory (unchanged behaviour; links point to `/builder/fub`) |
 | `/fub/{id\|address}` | F.U.N. builder (v1 markup, `solfubBuilder`) — mint with ĐUST (`fun_mint`) |
