@@ -161,12 +161,12 @@ class Chain
     }
 
     /**
-     * Where "Go to the <other> side" goes: the other chain's HOME page, always (Luca 16 Dec: a subpage may not exist on
-     * the other side). Same markup on every page.
+     * Where "Go to the <other> side" goes, the same on every page (a subpage may not exist on the other side, Luca 16 Dec):
+     * from Flow the Solana site's Portal (<Solana site>/portal: it says where you are going), from Solana the Flow home.
      */
     public static function otherHomeUrl(?Request $request = null): string
     {
-        return rtrim(self::otherUrl($request), '/').'/';
+        return self::isSolana($request) ? rtrim(self::flowUrl(), '/').'/' : rtrim(self::solanaUrl(), '/').'/portal';
     }
 
     /** The same page on the Flow host (Flow-only features). */

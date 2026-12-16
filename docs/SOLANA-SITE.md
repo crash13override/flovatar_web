@@ -61,9 +61,9 @@ wallet button; on phones it stays in the top bar, and under 375 px (480 px in th
 - Markup: a `<details>`; works without JS. Alpine only closes it on an outside click and on Esc (Esc hands the focus
   back to the pill). The `<summary>` carries the label for screen readers ("You are on Flovatar Solana. Go to the Flow
   side or visit the Portal"); the icon is `aria-hidden`.
-- Menu: the title "You are on Flovatar **Solana**", then **Go to the Flow side** (always the other host's HOME page, a
+- Menu: the title "You are on Flovatar **Solana**", then **Go to the Flow side** (always the Flow HOME page, a
   subpage may not exist there: `Chain::otherHomeUrl()`) and **Visit the Portal** (`Chain::portalUrl()`). On the Flow host: "Go to the Solana
-  side" + "Visit the Portal".
+  side" (always `<Solana site>/portal`, so it is obvious where it leads: Luca 16 Dec) + "Visit the Portal".
 - Styles: `resources/scss/v2/_chain.scss` (pill + menu), `resources/scss/v2/_chain-porthole.scss` (the icon, a mixin
   shared with `sol-islands.scss`, whose pages don't load `v2.css`).
 

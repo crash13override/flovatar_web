@@ -41,7 +41,7 @@ other combination = the normal Portal. Only solana.flovatar.com sets them; the F
   amount, once per account); 3 = Pay (unchanged) then **B "Prove they're yours"** = `POST /claim {job, proof}`
   (idempotent, re-sent on poll until the job shows it); an expired token asks for a new signature first. `/quote`
   carries `proof`; `proof_*` refusals reset the token. No Flow transaction link anywhere.
-- **Copy**: banner "Prova generale · Rehearsal", Dapper notice (signature works here; the real lock tx needs Dapper's
+- **Copy**: banner "Rehearsal" (English only, no Italian: Luca 16 Dec), Dapper notice (signature works here; the real lock tx needs Dapper's
   approval), ex-Blocto notice (move to Flow Wallet first). The Solana host's bottom bar says "REHEARSAL - Solana devnet
   copies of Flow mainnet items" (`SolanaLogin::banner`, `SOLANA_SITE_BANNER` still wins). The Solana collection page
   drops "Still on Flow" (it counted Flow testnet DB rows).

@@ -265,7 +265,7 @@ class SolanaSiteTest extends TestCase
         $this->assertStringContainsString('aria-label="You are on Flovatar Flow. Go to the Solana side or visit the Portal"><span class="v2-chain__porthole" aria-hidden="true">', $nav);
         $this->assertStringContainsString('<span class="v2-chain__core"></span></span><span class="v2-chain__name">Flow</span></summary>', $nav);
         $this->assertStringContainsString('<p class="v2-chain__now">You are on Flovatar <b>Flow</b></p>', $nav);
-        $this->assertStringContainsString('href="https://'.self::SOL.'/" data-chain-switch="solana"', $nav);
+        $this->assertStringContainsString('href="https://'.self::SOL.'/portal" data-chain-switch="solana"', $nav);
         $this->assertStringContainsString('aria-hidden="true">◆</span>Go to the Solana side</a>', $nav);
         // "Visit the Portal" on the Flow host: SOLANA_PORTAL_URL (develop: the Portal is the root of the deployed Solana site)
         $this->assertStringContainsString('href="'.config('solana_pointers.portal_url').'" data-chain-portal><span class="v2-chain__glyph v2-chain__glyph--portal" aria-hidden="true"></span>Visit the Portal</a>', $nav);

@@ -2,7 +2,8 @@
     Chain pill of the v2 navigation (App\Support\Chain, docs/SOLANA-SITE.md § Chain pill): which side this site is on, at a
     glance, next to the wallet button; stays in the top bar on phones (outside the burger panel). The icon is the Portal's
     porthole, animated in CSS only (resources/scss/v2/_chain-porthole.scss): decorative, aria-hidden. The menu keeps its
-    title and offers the other chain's HOME page (never the same subpage: it may not exist there, Chain::otherHomeUrl)
+    title and offers the other side (never the same subpage: it may not exist there, Chain::otherHomeUrl: the Solana
+    site's /portal from Flow, the Flow home from Solana)
     and the Portal (marked as the current page on the Portal itself). A <details> element: works without JS;
     Alpine only closes it on outside click / Esc (Esc hands the focus back to the pill). Static-safe (same markup for
     every visitor of a URL).
