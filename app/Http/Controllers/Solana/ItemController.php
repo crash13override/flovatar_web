@@ -62,16 +62,24 @@ class ItemController extends Controller
     {
         $host = Art::host();
         abort_if($host === '' || (int) $id < 1 || (int) $id > 100000, 404);
-        $svg = \Illuminate\Support\Facades\Cache::get($key = 'sol:flow-nobg:v1:'.(int) $id);
-        if (! is_string($svg)) {
+        // kept with no expiry and refreshed once a day; a failed refresh serves the copy we have (the stage never goes blank)
+        $key = 'sol:flow-nobg:v2:'.(int) $id;
+        $have = \Illuminate\Support\Facades\Cache::get($key);
+        $svg = is_array($have) ? (string) ($have['svg'] ?? '') : '';
+        if ($svg === '' || (int) ($have['at'] ?? 0) < time() - 86400) {
+            $status = 503;
             try {
-                $r = \Illuminate\Support\Facades\Http::timeout(10)->get($host.'/api/image/nobg/'.(int) $id);
+                $r = \Illuminate\Support\Facades\Http::timeout(10)->retry(2, 200, throw: false)->get($host.'/api/image/nobg/'.(int) $id);
+                $body = $r->successful() ? (string) $r->body() : '';
+                $status = $r->status() === 404 ? 404 : 503;
+                if ($body !== '' && str_contains(substr($body, 0, 512), '<svg') && str_contains((string) $r->header('Content-Type'), 'svg')) {
+                    $svg = $body;
+                    \Illuminate\Support\Facades\Cache::forever($key, ['at' => time(), 'svg' => $svg]);
+                }
             } catch (\Throwable $e) {
-                abort(503);
+                // keep what we have
             }
-            $svg = $r->successful() ? (string) $r->body() : '';
-            abort_unless($svg !== '' && str_contains(substr($svg, 0, 512), '<svg') && str_contains((string) $r->header('Content-Type'), 'svg'), $r->status() === 404 ? 404 : 503);
-            \Illuminate\Support\Facades\Cache::put($key, $svg, now()->addDay());
+            abort_if($svg === '', $status);
         }
 
         return response($svg)->header('Content-Type', 'image/svg+xml')->header('Cache-Control', 'public, max-age=86400')
