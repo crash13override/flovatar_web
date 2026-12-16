@@ -297,7 +297,7 @@
                         <p x-show="txId && step === 'signing'" class="muted">Transaction <a :href="explorer(txId)" target="_blank" rel="noopener" class="mono" x-text="short(txId)"></a></p>
                         <div class="isb-modal-actions">
                             <button type="button" class="isb-btn" @click="closeReview()" :disabled="step === 'signing'"><span>Back to the builder</span></button>
-                            <button type="button" class="isb-btn isb-btn-burn" :class="{disabled: !canSign}" :aria-disabled="!canSign" @click="terraform()" data-islands="sign">
+                            <button type="button" class="isb-btn isb-btn-burn" :class="{disabled: !canSign}" :aria-disabled="!canSign" @click="terraform()" data-islands="sign" x-show="!(status === 'ready' && !canPay)">
                                 <span x-text="step === 'signing' ? 'Terraforming…' : (txError ? 'Try again' : 'Burn & terraform')"></span></button>
                         </div>
                     </div>

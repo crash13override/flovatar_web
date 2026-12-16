@@ -565,8 +565,9 @@ export function islandsBuilder(chain) {
         if (this.status === 'error') { return {label: 'Try again', action: 'reload', hint: this.error}; }
         const blocked = chain.blocked ? chain.blocked(this.cfg) : '';
         if (blocked) { return {label: 'Terraform', disabled: true, hint: blocked}; }
-        // the dialog picks the TerraKit, or explains what is missing (and opens packs)
-        return {label: 'Terraform island', action: 'review', hint: this.status === 'ready' && !this.canPay ? 'Needs ' + this.needText + '.' : ''};
+        // the dialog picks the TerraKit, or explains what is missing (and opens packs); the burn ring on the stage
+        // already says what the island costs, so no standing tooltip over the preview
+        return {label: 'Terraform island', action: 'review', hint: ''};
     },
     ctaClick() {
         const c = this.cta;

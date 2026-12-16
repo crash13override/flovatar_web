@@ -206,7 +206,8 @@ test('v3 mint without a matching TerraKit: the dialog says what is needed and of
     c.pick('base', 9); // legendary
     assert.equal(c.canPay, false);
     assert.equal(c.cta.label, 'Terraform island');
-    assert.equal(c.cta.hint, 'Needs 1 legendary TerraKit, or 5 epic TerraKits to fuse.');
+    assert.equal(c.cta.hint, '', 'no standing tooltip over the preview: the dialog explains');
+    assert.equal(c.needText, '1 legendary TerraKit, or 5 epic TerraKits to fuse');
     c.ctaClick();
     assert.equal(c.review, true);
     assert.deepEqual(c.selected, []);
