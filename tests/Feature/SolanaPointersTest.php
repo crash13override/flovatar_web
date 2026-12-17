@@ -208,7 +208,7 @@ class SolanaPointersTest extends TestCase
         $this->on();
         $html = $this->get('/dust')->assertOk()->getContent();
         $this->assertStringContainsString('id="dust-solana"', $html);
-        $this->assertStringContainsString('ĐUST will be migrated to Solana', $html);
+        $this->assertStringContainsString('ĐUST is moving to Solana', $html);
         $this->assertStringContainsString('When the Portal opens, ĐUST crosses to Solana', $html);
         $this->assertStringContainsString('href="https://solana.flovatar.com/" class="btn-pink">Visit the Portal</a>', $html);
     }

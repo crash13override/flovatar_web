@@ -246,6 +246,40 @@ class SolanaSiteTest extends TestCase
         $this->assertStringContainsString(' site-v2 chain-solana"', $this->get(self::SOL_URL.'/privacy')->getContent());
     }
 
+    public function test_og_url_is_the_page_on_the_solana_host_and_unchanged_on_flow(): void
+    {
+        $this->solanaSite();
+        $this->get(self::SOL_URL.'/privacy?ref=x')->assertOk()
+            ->assertSee('<meta property="og:url" content="'.self::SOL_URL.'/privacy" />', false);
+        $this->get('http://localhost/privacy')->assertOk()
+            ->assertSee('<meta property="og:url" content="https://flovatar.com/" />', false);
+    }
+
+    public function test_solana_anonymous_pages_edge_cacheable_but_not_their_apis(): void
+    {
+        $this->solanaSite();
+        $req = fn (string $path, string $host = self::SOL_URL) => \Illuminate\Http\Request::create($host.$path);
+        foreach (['/portal', '/islands', '/islands/12', '/market', '/market/activity', '/get-dust', '/rankings', '/get-started', '/', '/dust'] as $p) {
+            $this->assertTrue(\App\Support\PublicCache::isPublicPage($req($p)), "$p public on the Solana host");
+        }
+        foreach (['/islands/api/islands/1', '/islands/api/wallet/x', '/islands/1/scene.svg', '/islands/abc', '/market/me', '/market/api/listings', '/pack', '/wallet'] as $p) {
+            $this->assertFalse(\App\Support\PublicCache::isPublicPage($req($p)), "$p not forced public");
+        }
+        // Flow host unchanged: /portal is flovatar.com/portal (public), the Solana-only pages are not
+        $this->assertTrue(\App\Support\PublicCache::isPublicPage($req('/portal', 'http://localhost')));
+        foreach (['/islands', '/market', '/rankings', '/get-started', '/islands/12'] as $p) {
+            $this->assertFalse(\App\Support\PublicCache::isPublicPage($req($p, 'http://localhost')), "$p stays private on Flow");
+        }
+        // a visitor with a session never gets the shared header
+        $r = $req('/islands');
+        $r->cookies->set(config('session.cookie'), 'x');
+        $this->assertFalse(\App\Support\PublicCache::isPublicPage($r));
+        // the read-only RPC relay called on page load (collection) starts no session for an anonymous visitor
+        $this->solanaSite(['solana_chain.enabled' => true]);
+        $res = $this->postJson(self::SOL_URL.'/sol/api/rpc', ['method' => 'notAllowed', 'params' => []])->assertStatus(400);
+        $this->assertSame([], array_map(fn ($c) => $c->getName(), $res->headers->getCookies()), 'no Set-Cookie from sol/api/rpc');
+    }
+
     public function test_noindex_header_also_on_non_page_responses_of_the_solana_host(): void
     {
         $this->solanaSite();

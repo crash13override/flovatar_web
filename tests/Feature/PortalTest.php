@@ -176,7 +176,7 @@ class PortalTest extends TestCase
         $response->assertSee('"flowSite":"https:\/\/flovatar.com"', false);
         $response->assertSee('"flowscan":"https:\/\/www.flowscan.io"', false);
         // the banner, the proof step, the notices; no lock transaction
-        foreach (['Rehearsal', 'Nothing leaves your Flow wallet', "Prove they're yours", "Sign to prove they're yours",
+        foreach (['Devnet simulation', 'Rehearsal', 'The real journey starts in January', 'Nothing leaves your Flow wallet', "Prove they're yours", "Sign to prove they're yours",
             'Used Blocto?', 'Dapper works for this rehearsal', 'A rehearsal: nothing leaves Flow.', 'Connect and sign with Flow Wallet or Dapper'] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
@@ -205,6 +205,7 @@ class PortalTest extends TestCase
             $this->assertStringContainsString('"mode":"lock"', $html);
             $this->assertStringContainsString('Send through the portal', $html);
             $this->assertStringNotContainsString('pt-rehearsal__title', $html);
+            $this->assertStringNotContainsString('Devnet simulation', $html);
         }
         // lock mode on the site's own network: FCL untouched
         $this->loadRoutes(['portal.enabled' => true, 'portal.host' => '', 'portal.mode' => 'lock', 'portal.flow_network' => '']);
@@ -220,7 +221,8 @@ class PortalTest extends TestCase
         $this->assertStringStartsWith('TESTNET - Solana ', \App\Support\SolanaLogin::banner());
         config(['portal.mode' => 'rehearsal', 'portal.flow_network' => 'mainnet']);
         $banner = \App\Support\SolanaLogin::banner();
-        $this->assertStringStartsWith('REHEARSAL - Solana ', $banner);
+        $this->assertStringStartsWith('DEVNET SIMULATION - Solana ', $banner);
+        $this->assertStringContainsString('nothing here is real yet', $banner);
         $this->assertStringContainsString('copies of Flow mainnet items', $banner);
         $this->assertStringNotContainsString('TESTNET', $banner);
         config(['solana_wallet.banner' => 'Custom']);
