@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\ThrottleRequestsPerRoute;
 use App\Services\SolanaIslands\Art;
-use App\Services\SolanaIslands\AssetArt;
 use App\Services\SolanaIslands\Belt;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Routing\RouteCollection;
@@ -142,7 +141,6 @@ class SolanaIslandsBeltTest extends TestCase
         $this->assertStringContainsString('"center":"Nova City"', $html);
         $this->assertStringContainsString('Signal obscured. Storm interference is too strong to see below the clouds.', $html);
         $this->assertStringContainsString('"demo":true', $html, '?demo=N allowed off mainnet');
-        $this->assertStringContainsString('<button type="button" class="belt-demo-btn" data-belt="demo-toggle"', $html, 'top-right demo switch off mainnet');
         // Terraform CTA goes to the builder's new home (/islands/terraform redirects there)
         $this->assertStringContainsString('<a href="/builder/asteroid" class="btn btn-pink" data-test="cta-terraform">', $html);
         // server-rendered list (no WebGL / reduced motion / no JS / crawlers): real devnet island, linked to its page
@@ -156,15 +154,6 @@ class SolanaIslandsBeltTest extends TestCase
         $this->assertStringNotContainsString('secret', $html);
         $this->assertStringNotContainsString('fcl.authenticate()', $html);
         $this->assertStringNotContainsString('window.ISLANDS = ', $html, 'the Flow islands bundle stays off');
-    }
-
-    public function test_no_demo_switch_on_mainnet(): void
-    {
-        config(['solana_islands.cluster' => 'mainnet-beta']);
-        $this->loadRoutes();
-        $html = $this->get(self::URL.'/islands')->assertOk()->getContent();
-        $this->assertStringContainsString('"demo":false', $html);
-        $this->assertStringNotContainsString('belt-demo-btn', $html);
     }
 
     public function test_demo_pages_and_other_islands_hosts_keep_the_islands_page(): void
@@ -256,81 +245,6 @@ class SolanaIslandsBeltTest extends TestCase
         $this->get(self::URL.'/islands/api/belt/art/1-XYZ.svg')->assertNotFound();
     }
 
-    /** Luca 16 Dec: the residents placed on an island show in the belt art and in the card / dialog art (scene.svg). */
-    public function test_belt_art_and_scene_svg_draw_the_residents(): void
-    {
-        $this->loadRoutes();
-        $island = $this->getJson(self::URL.'/islands/api/islands/1')->assertOk()->json();
-        $valid = array_values(array_filter($island['residentsList'], fn ($r) => $r['valid']));
-        $premium = array_values(array_filter($valid, fn ($r) => $r['slotKind'] === 0));
-        $standard = array_values(array_filter($valid, fn ($r) => $r['slotKind'] === 1));
-        $this->assertNotEmpty($premium, 'fixture island #1 has a valid premium resident');
-        $layers = (array) $island['layers'];
-        $templates = [];
-        foreach ($layers as $layer => $id) {
-            $templates[$id] = ['id' => $id, 'layer' => $layer, 'rarity' => 'common', 'sha256' => str_repeat('0', 64)];
-        }
-        Cache::put('sol-islands:templates:'.self::PROGRAM, $templates, 600);
-        $this->app->instance(Art::class, new class extends Art
-        {
-            public function svg(int $id, array $chain): ?array
-            {
-                return ['svg' => '<g data-t="'.$id.'"/>', 'svgFront' => ''];
-            }
-
-            public function info(int $id, array $chain): ?array
-            {
-                return ['name' => '#'.$id, 'description' => '', 'svgLength' => strlen('<g data-t="'.$id.'"/>'), 'svgFrontLength' => 0,
-                    'anchors' => $chain['layer'] === 'structure' ? ['P1' => [1200.0, 2600.0, 0.0, 'back', true]] : [],
-                    'screen' => $chain['layer'] === 'display' ? ['x' => 10.0, 'y' => 20.0, 'w' => 300.0, 'h' => 200.0, 'quad' => []] : null,
-                    'animated' => null, 'builder' => null];
-            }
-        });
-        $this->app->instance(AssetArt::class, new class extends AssetArt
-        {
-            public function __construct() {}
-
-            public function dataUri(string $asset): ?string
-            {
-                return 'data:image/svg+xml;base64,'.base64_encode('<svg data-asset="'.$asset.'"/>');
-            }
-        });
-        $s = app(\App\Services\SolanaIslands\Chain::class)->island(1);
-        $key = $this->getJson(self::URL.'/islands/api/belt')->json('islands.0.7');
-        $this->assertNotSame(Belt::key($s), $key, 'the residents are part of the art key');
-
-        $belt = $this->get(self::URL.'/islands/api/belt/art/1-'.$key.'.svg')->assertOk();
-        $this->assertStringContainsString('immutable', (string) $belt->headers->get('Cache-Control'));
-        $scene = $this->get(self::URL.'/islands/1/scene.svg')->assertOk();
-        foreach (['belt' => $belt->getContent(), 'scene' => $scene->getContent()] as $what => $svg) {
-            $this->assertSame(count($premium), substr_count($svg, 'class="island-resident"'), $what.': every valid premium resident');
-            foreach ($premium as $r) {
-                $this->assertStringContainsString('data:image/svg+xml;base64,'.base64_encode('<svg data-asset="'.$r['asset'].'"/>'), $svg, $what);
-            }
-            if ($premium[0]['slot'] === 'P1') {
-                // the structure's P1 anchor: behind structure:front, flipped, common tier scale 0.16
-                $this->assertStringContainsString('<g id="residents-back"><g class="island-resident" data-slot="P1"><ellipse cx="1200" cy="2600" rx="89.6" ry="9.28"', $svg, $what);
-                $this->assertStringContainsString('translate(960 2164) scale(0.16) translate(3000,0) scale(-1,1)', $svg, $what);
-            }
-            if ($standard && isset($layers['display'])) {
-                $this->assertStringContainsString('<g id="display-screen"><defs><clipPath id="screen-clip-1">', $svg, $what.': first standard resident on the screen');
-            }
-            $this->assertStringNotContainsString('<g id="residents-front"/>', $svg, 'empty placeholders dropped');
-        }
-        $this->assertStringContainsString('layer-sky', $scene->getContent());
-        $this->assertStringNotContainsString('layer-sky', $belt->getContent());
-    }
-
-    /** Luca 16 Dec: the FUB studio's island picker shows the island (its asset's art = a redirect to its scene). */
-    public function test_art_of_an_island_asset_is_its_scene(): void
-    {
-        $this->loadRoutes();
-        $island = $this->getJson(self::URL.'/islands/api/islands/1')->assertOk()->json();
-        $key = $this->getJson(self::URL.'/islands/api/belt')->json('islands.0.7');
-        $r = $this->get(self::URL.'/islands/api/art/'.$island['asset'])->assertRedirect('/islands/1/scene.svg?v='.$key);
-        $this->assertStringContainsString('max-age=60', (string) $r->headers->get('Cache-Control'));
-    }
-
     public function test_art_key_follows_the_scene_not_the_name(): void
     {
         $s = ['serial' => 1, 'rarity' => 'common', 'layers' => ['sky' => 1, 'base' => 2], 'tint' => null, 'name' => 'A'];
@@ -340,8 +254,5 @@ class SolanaIslandsBeltTest extends TestCase
         $this->assertNotSame($k, Belt::key(['layers' => ['sky' => 3, 'base' => 2]] + $s));
         $this->assertNotSame($k, Belt::key(['tint' => '#ef2ac1'] + $s));
         $this->assertNotSame($k, Belt::key(['rarity' => 'epic'] + $s));
-        $drawn = [['slot' => 'P1', 'asset' => 'A', 'premium' => true]];
-        $this->assertNotSame($k, Belt::key($s, $drawn), 'a resident moving in changes the key');
-        $this->assertNotSame(Belt::key($s, $drawn), Belt::key($s, [['slot' => 'P2', 'asset' => 'A', 'premium' => true]]));
     }
 }

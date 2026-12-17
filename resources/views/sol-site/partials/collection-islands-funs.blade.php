@@ -20,7 +20,6 @@
                     </div>
                 </div>
 
-@if(\App\Support\CrossChain::fubListed())
                 <div x-show="activeTab == 'funs'" data-sol-collection="funs">
                     <div class="flovatar-card-list">
                         <template x-for="f in solFuns" :key="f.asset">
@@ -47,4 +46,3 @@
                         <span class="no-results-msg">No F.U.N.s here yet. <a href="/fub" class="underline">Go find a FUB!</a></span>
                     </div>
                 </div>
-@endif

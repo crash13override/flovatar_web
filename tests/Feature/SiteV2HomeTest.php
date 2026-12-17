@@ -278,28 +278,6 @@ class SiteV2HomeTest extends TestCase
         $this->assertSame('https://solana.example.test/portal', \App\Support\SolanaPointers::portalHref());
     }
 
-    public function test_portal_story_names_the_fub_only_from_its_reveal_time(): void
-    {
-        $this->seedMainnetLike();
-        $this->v2();
-        config(['solana_pointers.enabled' => true, 'portal_page.mode' => 'announced',
-            'portal_page.reveals' => ['fub' => '2026-12-18T17:00:00Z', 'desiglicious' => '2026-12-20T17:00:00Z']]);
-        $lede = fn () => preg_match('#<p class="hv-pstory__lede">(.*?)</p>#s', $this->get('/')->assertOk()->getContent(), $m) ? $m[1] : '';
-
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-18T16:59:59Z'));
-        $this->assertStringEndsWith('The Asteroid Islands are built there.', $lede());
-        $this->assertStringNotContainsString('FUB', $lede());
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-18T17:00:00Z'));
-        $this->assertStringEndsWith('The Asteroid Islands and the FUB are built there.', $lede());
-
-        // reveal unset = never named while announced; page off (pointers only) = the full line as before
-        config(['portal_page.reveals' => []]);
-        $this->assertStringNotContainsString('FUB', $lede());
-        config(['portal_page.mode' => 'off']);
-        $this->assertStringEndsWith('The Asteroid Islands and the FUB are built there.', $lede());
-        $this->travelBack();
-    }
-
     public function test_copy_uses_the_brand_spelling_and_names_no_retired_partner(): void
     {
         $this->seedMainnetLike();

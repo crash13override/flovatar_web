@@ -52,7 +52,7 @@
 @if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::islandsHere())
                     <li><a href="/islands" data-sol-nav="footer-islands">Islands</a></li>
 @endif
-@if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::fubListed())
+@if(\App\Support\Chain::isSolana() && \App\Support\CrossChain::fubHere())
                     <li><a href="/fub" data-sol-nav="footer-fub">FUB</a></li>
 @endif
                     <li><a href="{{ route('story') }}">Story</a></li>

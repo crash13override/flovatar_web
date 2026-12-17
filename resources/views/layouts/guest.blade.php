@@ -45,7 +45,7 @@
     @else
     <meta property="og:title" content="Flovatar" />
     <meta property="og:description" content="Flovatar is a next generation NFT creativity platform where people can become creator and make their characters with any combination they like." />
-    <meta property="og:url" content="{{ \App\Support\Headless::building() ? \App\Support\Headless::canonicalUrl() : (\App\Support\Chain::isSolana() ? url()->current() : 'https://flovatar.com/') }}" />
+    <meta property="og:url" content="{{ \App\Support\Headless::building() ? \App\Support\Headless::canonicalUrl() : 'https://flovatar.com/' }}" />
     <meta property="og:site_name" content="Flovatar" />
     <meta property="article:modified_time" content="2023-03-08T02:29:49+00:00" />
     <meta property="og:image" content="https://flovatar.com/images/share.png" />

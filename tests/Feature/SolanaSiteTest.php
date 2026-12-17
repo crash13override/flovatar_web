@@ -212,7 +212,7 @@ class SolanaSiteTest extends TestCase
         $this->assertStringNotContainsString('<script', $pill[0]);
         // the menu: its title as before, then the two ways out
         $this->assertStringContainsString('<p class="v2-chain__now">You are on Flovatar <b>Solana</b></p>', $nav);
-        $this->assertStringContainsString('href="https://testnet.flovatar.com/" data-chain-switch="flow"', $nav, 'the Flow home, never the same subpage');
+        $this->assertStringContainsString('href="https://testnet.flovatar.com/privacy?ref=x" data-chain-switch="flow"', $nav, 'same page on the Flow host');
         $this->assertStringContainsString('aria-hidden="true">●</span>Go to the Flow side</a>', $nav);
         $this->assertStringContainsString('href="/portal" data-chain-portal><span class="v2-chain__glyph v2-chain__glyph--portal" aria-hidden="true"></span>Visit the Portal</a>', $nav);
         $this->assertSame(2, substr_count($pill[0], '<a class="v2-chain__item"'), 'two menu items');
@@ -246,40 +246,6 @@ class SolanaSiteTest extends TestCase
         $this->assertStringContainsString(' site-v2 chain-solana"', $this->get(self::SOL_URL.'/privacy')->getContent());
     }
 
-    public function test_og_url_is_the_page_on_the_solana_host_and_unchanged_on_flow(): void
-    {
-        $this->solanaSite();
-        $this->get(self::SOL_URL.'/privacy?ref=x')->assertOk()
-            ->assertSee('<meta property="og:url" content="'.self::SOL_URL.'/privacy" />', false);
-        $this->get('http://localhost/privacy')->assertOk()
-            ->assertSee('<meta property="og:url" content="https://flovatar.com/" />', false);
-    }
-
-    public function test_solana_anonymous_pages_edge_cacheable_but_not_their_apis(): void
-    {
-        $this->solanaSite();
-        $req = fn (string $path, string $host = self::SOL_URL) => \Illuminate\Http\Request::create($host.$path);
-        foreach (['/portal', '/islands', '/islands/12', '/market', '/market/activity', '/get-dust', '/rankings', '/get-started', '/', '/dust'] as $p) {
-            $this->assertTrue(\App\Support\PublicCache::isPublicPage($req($p)), "$p public on the Solana host");
-        }
-        foreach (['/islands/api/islands/1', '/islands/api/wallet/x', '/islands/1/scene.svg', '/islands/abc', '/market/me', '/market/api/listings', '/pack', '/wallet'] as $p) {
-            $this->assertFalse(\App\Support\PublicCache::isPublicPage($req($p)), "$p not forced public");
-        }
-        // Flow host unchanged: /portal is flovatar.com/portal (public), the Solana-only pages are not
-        $this->assertTrue(\App\Support\PublicCache::isPublicPage($req('/portal', 'http://localhost')));
-        foreach (['/islands', '/market', '/rankings', '/get-started', '/islands/12'] as $p) {
-            $this->assertFalse(\App\Support\PublicCache::isPublicPage($req($p, 'http://localhost')), "$p stays private on Flow");
-        }
-        // a visitor with a session never gets the shared header
-        $r = $req('/islands');
-        $r->cookies->set(config('session.cookie'), 'x');
-        $this->assertFalse(\App\Support\PublicCache::isPublicPage($r));
-        // the read-only RPC relay called on page load (collection) starts no session for an anonymous visitor
-        $this->solanaSite(['solana_chain.enabled' => true]);
-        $res = $this->postJson(self::SOL_URL.'/sol/api/rpc', ['method' => 'notAllowed', 'params' => []])->assertStatus(400);
-        $this->assertSame([], array_map(fn ($c) => $c->getName(), $res->headers->getCookies()), 'no Set-Cookie from sol/api/rpc');
-    }
-
     public function test_noindex_header_also_on_non_page_responses_of_the_solana_host(): void
     {
         $this->solanaSite();
@@ -299,7 +265,7 @@ class SolanaSiteTest extends TestCase
         $this->assertStringContainsString('aria-label="You are on Flovatar Flow. Go to the Solana side or visit the Portal"><span class="v2-chain__porthole" aria-hidden="true">', $nav);
         $this->assertStringContainsString('<span class="v2-chain__core"></span></span><span class="v2-chain__name">Flow</span></summary>', $nav);
         $this->assertStringContainsString('<p class="v2-chain__now">You are on Flovatar <b>Flow</b></p>', $nav);
-        $this->assertStringContainsString('href="https://'.self::SOL.'/portal" data-chain-switch="solana"', $nav);
+        $this->assertStringContainsString('href="https://'.self::SOL.'/privacy" data-chain-switch="solana"', $nav);
         $this->assertStringContainsString('aria-hidden="true">◆</span>Go to the Solana side</a>', $nav);
         // "Visit the Portal" on the Flow host: SOLANA_PORTAL_URL (develop: the Portal is the root of the deployed Solana site)
         $this->assertStringContainsString('href="'.config('solana_pointers.portal_url').'" data-chain-portal><span class="v2-chain__glyph v2-chain__glyph--portal" aria-hidden="true"></span>Visit the Portal</a>', $nav);
@@ -374,9 +340,9 @@ class SolanaSiteTest extends TestCase
         $used = array_unique(preg_split('/\s+/', implode(' ', $classes[1]), -1, PREG_SPLIT_NO_EMPTY));
         $this->assertSame([], array_values(array_intersect($used, ['btn', 'btn-sm', 'container', 'nav', 'logo', 'sub-nav', 'sub-menu', 'menu-drop', 'user-menu', 'nav-wrap', 'inner'])));
 
-        // other pages of the host: the pill still offers the Flow home and the Portal is not "this page"
+        // other pages of the host: the pill still offers the same page on Flow and the Portal is not "this page"
         $other = $this->nav($this->get(self::SOL_URL.'/privacy')->getContent());
-        $this->assertStringContainsString('href="https://testnet.flovatar.com/" data-chain-switch="flow"', $other);
+        $this->assertStringContainsString('href="https://testnet.flovatar.com/privacy" data-chain-switch="flow"', $other);
         $this->assertStringContainsString('href="/portal" data-chain-portal><span', $other);
 
         // SOLANA_SITE_V2=false (and SITE_V2_MODE off): no v2 site round it, the page keeps its own header
@@ -411,7 +377,7 @@ class SolanaSiteTest extends TestCase
         $this->assertStringContainsString('href="/portal" data-portal-cta="outro"', $html);
         $this->assertSame('noindex, nofollow', $r->headers->get('X-Robots-Tag'));
         // Solana cache entry kept apart from the Flow one
-        $this->assertTrue(Cache::has('sol:home-v2-picks-v3'));
+        $this->assertTrue(Cache::has('sol:home-v2-picks-v2'));
 
         // the Flow homepage (v2 on) keeps the builder call to action and no Portal band
         config(['stealth.features.site_v2' => 'on']);

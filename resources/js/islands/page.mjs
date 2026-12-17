@@ -94,12 +94,10 @@ export function islandPage(chain) {
         zoom: false,
         zoomOn: false,       // transform applied (animation running / done)
         zoomIdx: 0,
-        zoomInfo: false, // the NFT details over the picture ("i" button of the zoomed display)
         camStyle: '',
         zoomBox: '',
         // collection + pick & place
         walletNfts: null,
-        walletNotes: [],     // collections the adapter couldn't read (text lines under the grid)
         walletStatus: 'idle',
         colTab: 'family',
         colQuery: '',
@@ -292,13 +290,13 @@ export function islandPage(chain) {
             if (k.startsWith('slot:')) { const chain = k.slice(5); const p = this.plan[chain]; return p ? {...p, fromSlot: chain} : null; }
             const [type, id] = k.split('|');
             const n = (this.walletNfts || []).find((x) => x.type === type && x.id === this.idOf(id));
-            return n ? {type: n.type, id: n.id, ...(n.disabled ? {disabled: n.disabled} : {})} : {type, id: this.idOf(id)};
+            return n ? {type: n.type, id: n.id} : {type, id: this.idOf(id)};
         },
         isPremiumType(type) { return !!this.familyOf(type); },
         /** Can the selected / dragged item go to this target? target = chain slot or 'display'. */
         canDrop(key, target) {
             const it = this.nftFromKey(key);
-            if (!it || !this.isOwner || this.busy || it.disabled) { return false; }
+            if (!it || !this.isOwner || this.busy) { return false; }
             if (target === 'display') {
                 if (!this.hasDisplay && !this.standardSlots.length) { return false; }
                 const from = it.fromSlot || this.planSlotOf(it.type, it.id);
@@ -320,7 +318,6 @@ export function islandPage(chain) {
         place(key, target) {
             if (!this.canDrop(key, target)) {
                 const it = this.nftFromKey(key);
-                if (it && it.disabled) { this.say(it.disabled, 'error'); return false; }
                 if (it && target !== 'display' && !this.isPremiumType(it.type)) { this.say(chain.premiumHint, 'error'); }
                 return false;
             }
@@ -363,7 +360,6 @@ export function islandPage(chain) {
         discard() { this.resetPlan(); this.say('', ''); },
         // click-to-place
         selectNft(n) {
-            if (n && n.disabled) { this.selected = null; this.say(n.disabled, 'error'); return; }
             const k = this.nftKey(n);
             this.selected = this.selected === k ? null : k;
             if (this.selected && this.sheetOpen && window.matchMedia && window.matchMedia('(max-width: 991px)').matches) { this.sheetOpen = false; }
@@ -389,7 +385,7 @@ export function islandPage(chain) {
         dragStart(e, key) {
             if (!this.isOwner || this.busy || (e.button !== undefined && e.button > 0)) { return; }
             const it = this.nftFromKey(key);
-            if (!it || it.disabled) { return; }
+            if (!it) { return; }
             const touch = e.pointerType === 'touch';
             const start = {x: e.clientX, y: e.clientY};
             const el = e.currentTarget;
@@ -496,26 +492,17 @@ export function islandPage(chain) {
             this.walletStatus = 'loading';
             try {
                 const out = await chain.walletNfts(this.user, this.id);
-                // adapters answer a list, or {items, notes} (notes = collections that couldn't be read, shown under the grid)
-                const list = Array.isArray(out) ? out : ((out && out.items) || []);
-                this.walletNotes = (!Array.isArray(out) && out && Array.isArray(out.notes)) ? out.notes : [];
-                const name = (n) => n.name || (this.typeLabel(n.type) + ' #' + n.id);
-                // scene-capable first, then what can be placed, then by collection and name (natural: #9 before #10)
-                this.walletNfts = list.slice()
-                    .sort((a, b) => (this.isPremiumType(b.type) - this.isPremiumType(a.type)) || (!!a.disabled - !!b.disabled)
-                        || this.typeLabel(a.type).localeCompare(this.typeLabel(b.type)) || name(a).localeCompare(name(b), undefined, {numeric: true})
-                        || String(a.id).localeCompare(String(b.id), undefined, {numeric: true}));
+                this.walletNfts = (out || []).slice()
+                    .sort((a, b) => (this.isPremiumType(b.type) - this.isPremiumType(a.type)) || a.type.localeCompare(b.type) || a.id - b.id);
                 this.walletStatus = 'done';
             } catch (e) { console.log(e); this.walletStatus = 'error'; }
         },
         get familyNfts() { return (this.walletNfts || []).filter((n) => this.isPremiumType(n.type)); },
-        /** Why an NFT of the collection can't be placed ('' = it can). */
-        blockedWhy(n) { return (n && n.disabled) || ''; },
         get colItems() {
             if (!this.walletNfts) { return []; }
             const f = this.colQuery.trim().toLowerCase();
             const list = this.colTab === 'family' ? this.familyNfts : this.walletNfts;
-            return list.filter((n) => !f || (n.name || '').toLowerCase().includes(f) || this.typeLabel(n.type).toLowerCase().includes(f) || (n.label || '').toLowerCase().includes(f) || String(n.id) === f.replace(/^#/, ''));
+            return list.filter((n) => !f || (n.name || '').toLowerCase().includes(f) || this.typeLabel(n.type).toLowerCase().includes(f) || String(n.id) === f.replace(/^#/, ''));
         },
         nftThumb(n) { return chain.nftThumb(n, this.familyOf(n.type)); },
         placedAt(n) { const s = this.planVer >= 0 ? this.planSlotOf(n.type, n.id) : null; return s ? this.slotLabel(s) : ''; },
@@ -594,8 +581,6 @@ export function islandPage(chain) {
             this._zoomReturn = document.activeElement;
             this.zoom = true;
             this.zoomIdx = 0;
-            this.zoomInfo = false;
-
             this.$nextTick(() => {
                 this.applyZoom(true);
                 const btn = this.$refs.zoomClose;
@@ -643,21 +628,18 @@ export function islandPage(chain) {
             const el = this._zoomReturn;
             if (el && el.focus && document.contains(el)) { el.focus({preventScroll: true}); }
         },
-        // slides = a transformed track (translateX(-100% x zoomIdx), CSS transition): the arrows, the keys and a swipe all
-        // set zoomIdx (Luca 16 Dec: the scroll-based carousel showed slide 1 twice and stopped between slides)
         zoomGo(i) {
             const n = this.carousel.length;
             if (!n) { return; }
-            this.zoomIdx = ((i % n) + n) % n;
+            this.zoomIdx = (i + n) % n;
+            const track = this.$refs.track;
+            const item = track && track.children[this.zoomIdx];
+            if (item) { track.scrollTo({left: item.offsetLeft - track.offsetLeft, behavior: this.reducedMotion() ? 'auto' : 'smooth'}); }
         },
-        zoomSwipe: null,
-        zoomSwipeStart(e) { this.zoomSwipe = {x: e.clientX, y: e.clientY}; },
-        zoomSwipeEnd(e) {
-            const s = this.zoomSwipe;
-            this.zoomSwipe = null;
-            if (!s) { return; }
-            const dx = e.clientX - s.x, dy = e.clientY - s.y;
-            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { this.zoomGo(this.zoomIdx + (dx < 0 ? 1 : -1)); }
+        zoomScrolled() {
+            const track = this.$refs.track;
+            if (!track || !track.clientWidth) { return; }
+            this.zoomIdx = Math.max(0, Math.min(this.carousel.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
         },
         zoomKey(e) {
             if (e.key === 'ArrowRight') { e.preventDefault(); this.zoomGo(this.zoomIdx + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.zoomGo(this.zoomIdx - 1); } else if (e.key === 'Escape') { e.preventDefault(); this.closeZoom(); } else if (e.key === 'Tab') {

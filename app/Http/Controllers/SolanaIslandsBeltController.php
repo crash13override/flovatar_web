@@ -92,9 +92,8 @@ class SolanaIslandsBeltController extends Controller
             return response('', 503, ['Cache-Control' => 'no-store']);
         }
         abort_unless($s && $s['owner'] && $s['layers'], 404);
-        $drawn = $this->belt->drawn($s);
-        $art = $this->belt->art($s, $drawn);
-        $current = $drawn !== null && hash_equals(Belt::key($s, $drawn), $key) && $art['complete'];
+        $art = $this->belt->art($s);
+        $current = hash_equals(Belt::key($s), $key) && $art['complete'];
 
         return response($art['svg'], 200, ['Content-Type' => 'image/svg+xml',
             'Cache-Control' => $current ? 'public, max-age=31536000, immutable' : 'public, max-age=60',

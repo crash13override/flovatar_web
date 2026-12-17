@@ -224,7 +224,7 @@
                     <div class="txt-col">
                         <strong class="block-title">Next stop</strong>
                         <h2>ĐUST moves to Solana</h2>
-                        <p>ĐUST is moving to Solana. Once the Portal is live, the Flovatar ecosystem lives there: your Flovatars, your Flobits and your ĐUST.</p>
+                        <p>ĐUST will be migrated to Solana. Once the Portal is live, the Flovatar ecosystem lives there: your Flovatars, your Flobits and your ĐUST.</p>
                         <a href="{{ \App\Support\SolanaPointers::portalHref() }}" class="btn-pink">Visit the Portal</a>
                     </div>
                 </div>

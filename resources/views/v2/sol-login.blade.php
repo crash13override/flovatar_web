@@ -16,7 +16,7 @@
         <div class="v2-wrap">
             <p class="v2-kicker"><span aria-hidden="true">&#9670;</span> Flovatar Solana</p>
             <h1 class="v2-giant">Sign in</h1>
-            <p class="v2-lede">Connect MetaMask, Phantom, Solflare, Backpack{{ config('solana_wallet.email', true) && \App\Support\PortalPrivy::boot() !== null ? ' or your email' : '' }} and sign a short message: it is free and sends no transaction.</p>
+            <p class="v2-lede">Connect Phantom, Solflare, Backpack{{ config('solana_wallet.email', true) && \App\Support\PortalPrivy::boot() !== null ? ' or your email' : '' }} and sign a short message: it is free and sends no transaction.</p>
             <p class="v2-flow-only__ctas">
                 <button type="button" class="v2-btn" x-on:click="signIn()" x-bind:disabled="busy" data-sol-login="go">Sign in with Solana</button>
                 <a class="v2-btn v2-btn--ghost" href="{{ \App\Support\Chain::samePageOnFlow() }}">Flow wallet? Sign in on Flow</a>

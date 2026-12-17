@@ -1,7 +1,7 @@
 /**
  * The site's wallet on the Solana host: `window.FlovatarWallet` (track W1, resources/js/sol-wallet, built to
  * public/js/sol-wallet.js and loaded by the layout on the Solana host before app.js). Used here:
- *   await w.connect()            opens the picker (MetaMask / Phantom / Solflare / Backpack / email account) and signs in (SIWS)
+ *   await w.connect()            opens the picker (Phantom / Solflare / Backpack / email account) and signs in (SIWS)
  *   w.address                    base58 | null (getter)
  *   await w.signAndSend(tx)      wallet signs, the page broadcasts to the site's cluster and waits for confirmation
  *                                → signature (base58)

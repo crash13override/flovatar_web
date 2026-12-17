@@ -51,7 +51,7 @@ class HomeController extends Controller
      */
     private function v2()
     {
-        $picks = Cache::remember(\App\Support\Chain::cacheKey('home-v2-picks-v3'), now()->addMinutes(10), fn () => self::v2Picks());
+        $picks = Cache::remember(\App\Support\Chain::cacheKey('home-v2-picks-v2'), now()->addMinutes(10), fn () => self::v2Picks());
         $lineup = self::v2Lineup($picks);
 
         return view('home-v2')->with(['picks' => $picks, 'lineup' => $lineup]);
@@ -78,12 +78,8 @@ class HomeController extends Controller
         $max = max(1, (int) config('site_v2.wall', 24));
         $want = array_slice(array_merge(array_keys($legends), $fotw, $community), 0, $max);
         $cols = ['id', 'flow_id', 'name', 'flow_address'];
-        // Solana host (Luca 16 Dec): the same Flovatars as flovatar.com, from the Flow mainnet catalog
-        // (SOLANA_CHAIN_FLOW_SCHEMA), never this DB's testnet Flovatars that share the ids; art through this host
-        $mainnet = self::flowMainnetPicks();
-        $table = fn () => $mainnet ? \Illuminate\Support\Facades\DB::table(\App\Chain\FlowCatalog::table('flovatars')) : Flovatar::query();
 
-        $found = $want ? $table()->whereIn('flow_id', $want)->get($cols)->keyBy('flow_id') : collect();
+        $found = $want ? Flovatar::whereIn('flow_id', $want)->get($cols)->keyBy('flow_id') : collect();
         $rows = [];
         foreach ($want as $id) {
             if ($found->has($id)) {
@@ -92,9 +88,9 @@ class HomeController extends Controller
         }
         if (count($rows) < $max) {
             $blocked = array_map('strtolower', (array) config('flovatar.blockedAddresses', []));
-            $fill = $table()->whereNotNull('flow_id')->whereNotNull('flow_address')
-                ->when($rows, fn ($q) => $q->whereNotIn('flow_id', array_map(fn ($r) => (int) $r->flow_id, $rows)))
-                ->when($blocked, fn ($q) => $q->whereNotIn('flow_address', $blocked))
+            $fill = Flovatar::whereNotNull('flow_id')->whereNotNull('flow_address')
+                ->when($rows, fn (Builder $q) => $q->whereNotIn('flow_id', array_map(fn ($r) => (int) $r->flow_id, $rows)))
+                ->when($blocked, fn (Builder $q) => $q->whereNotIn('flow_address', $blocked))
                 ->orderBy('flow_id')->limit($max - count($rows))->get($cols);
             foreach ($fill as $row) {
                 $rows[] = $row;
@@ -117,21 +113,14 @@ class HomeController extends Controller
                 'fotw' => $isFotw,
                 'legend' => $legend,
                 'tag' => $legend !== null ? 'Discord legend' : ($isFotw ? 'Flovatar of the Week' : 'Community pick'),
-                // layered SVG for the stage (same origin, also through the headless Worker: /api/* is proxied); Solana
-                // host: the Flow mainnet art through this host (sol/image/flow-nobg, the stage reads the SVG's layers)
-                'svg' => $mainnet ? '/sol/image/flow-nobg/'.$id.'.svg' : '/api/image/nobg/'.$id,
+                // layered SVG for the stage (same origin, also through the headless Worker: /api/* is proxied)
+                'svg' => '/api/image/nobg/'.$id,
                 // static bitmap for the rail / wall when a render exists (R2), else the SVG
-                'thumb' => $mainnet ? '/sol/image/flow-nobg/'.$id.'.svg' : (\App\Support\ItemImages::url('flovatar', $id, 'nobg.png') ?: '/api/image/nobg/'.$id),
+                'thumb' => \App\Support\ItemImages::url('flovatar', $id, 'nobg.png') ?: '/api/image/nobg/'.$id,
             ];
         }
 
         return $picks;
-    }
-
-    /** The homepage picks come from the Flow mainnet catalog: Solana host with a Flow schema and an art host. */
-    public static function flowMainnetPicks(): bool
-    {
-        return \App\Support\Chain::isSolana() && \App\Chain\FlowCatalog::schema() !== '' && \App\Chain\Solana\Art::host() !== '';
     }
 
     /**

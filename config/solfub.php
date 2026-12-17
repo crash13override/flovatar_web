@@ -24,9 +24,6 @@ $cluster = strtolower(trim((string) env('SOLANA_FUB_CLUSTER', 'devnet')));
 return [
     'enabled' => (bool) env('SOLANA_FUB', false),
     'host' => strtolower(trim((string) env('SOLANA_FUB_HOST', ''))),
-    // Listed on the site (nav, footer, island page FUB panel / Add FUB, collection F.U.N.s tab, sitemap, homepage copy).
-    // Off until the announcement (Luca 16 Dec: announced 17 Dec): the pages still answer at their URLs, nothing links them.
-    'listed' => (bool) env('SOLANA_FUB_LISTED', false),
     'cluster' => $cluster,
     // devnet default = the rehearsal instance (8 Dec 2026); the first devnet instance 83hJbmm6…EXHz is closed
     'program_id' => trim((string) env('SOLANA_FUB_PROGRAM_ID', $cluster === 'devnet' ? 'HbqHtr3PByc2PhFfT4GHpwQZc521RghtwKFCvPS9iaEW' : '')),

@@ -3,17 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Chain\Solana\SendRelay;
+use App\Models\Flovatar;
+use App\Services\Islands\ResidentArt;
 use App\Services\SolanaIslands\Art;
-use App\Services\SolanaIslands\AssetArt;
 use App\Services\SolanaIslands\Chain;
 use App\Services\SolanaIslands\Decoder;
 use App\Services\SolanaIslands\Rpc;
 use App\Services\SolanaIslands\RpcError;
-use App\Services\SolanaIslands\Scene;
 use App\Services\SolanaIslands\TxGuard;
 use App\Support\PortalPrivy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use Throwable;
 
@@ -88,8 +89,7 @@ class SolanaIslandsController extends Controller
             report($e); // the page still loads; the browser reads the island (and says so when it can't)
         }
         $fub = null;
-        // unlisted FUB (SOLANA_FUB_LISTED off): no FUB panel, no "Add FUB" on the island page
-        $fubHere = \App\Support\CrossChain::fubListed($request);
+        $fubHere = \App\Support\CrossChain::fubHere($request);
         if ($island && $island['owner'] && $fubHere) {
             try {
                 $fub = app(\App\Services\SolanaIslands\IslandFub::class)->forIsland($island);
@@ -198,8 +198,7 @@ class SolanaIslandsController extends Controller
             $prefix = $this->chain->rawConfig()['designationPrefix'];
 
             return Chain::card($s, $prefix) + ['state' => $s['state'], 'deedIds' => $s['deedIds'], 'deedRarity' => $s['deedRarity'],
-                'fub' => $s['fub'], 'epoch' => $s['epoch'], 'residentsOwner' => $s['residentsOwner'], 'residentsList' => $this->chain->residents($s),
-                'templates' => $this->chain->islandTemplates($s, $this->art)];
+                'fub' => $s['fub'], 'epoch' => $s['epoch'], 'residentsOwner' => $s['residentsOwner'], 'residentsList' => $this->chain->residents($s)];
         }, 0);
     }
 
@@ -216,37 +215,38 @@ class SolanaIslandsController extends Controller
         }, 30);
     }
 
-    public function apiWallet(Request $request, string $address)
+    public function apiWallet(string $address)
     {
         abort_unless(Decoder::isAddress($address), 422);
-        $all = $request->boolean('all');
 
-        return $this->guarded(fn () => $this->chain->wallet($address, $all), 0);
+        return $this->guarded(fn () => $this->chain->wallet($address), 0);
     }
 
     /**
      * Art of a resident (same origin, so the scene SVG can embed it as a data: URI): Flovatars = their no-background SVG
      * (art source per collection, config flovatar_collections); any other Core NFT = the image of its metadata JSON.
-     * An island asset of this program (the FUB studio's island picker) = a redirect to its scene with residents
-     * (/islands/{serial}/scene.svg?v=<belt art key>).
      */
     public function art(string $asset)
     {
         abort_unless(Decoder::isAddress($asset), 404);
-        try {
-            foreach ($this->chain->islands() as $s) {
-                if ($s['asset'] === $asset && $s['owner'] && $s['layers']) {
-                    $row = collect(app(\App\Services\SolanaIslands\Belt::class)->manifest()['islands'])->firstWhere(0, (int) $s['serial']);
-                    $key = $row[7] ?? '';
-
-                    return redirect('/islands/'.(int) $s['serial'].'/scene.svg'.($key !== '' ? '?v='.$key : ''), 302)
-                        ->header('Cache-Control', 'public, max-age=60');
-                }
+        $res = Cache::remember('sol-islands:asset-art:'.$asset, 3600, function () use ($asset) {
+            try {
+                $a = $this->chain->asset($asset);
+            } catch (Throwable $e) {
+                return null;
             }
-        } catch (Throwable $e) {
-            // chain down: fall through to the asset art (an island then answers 404 / 503 like before)
-        }
-        $res = app(AssetArt::class)->dataUri($asset);
+            if (! $a) {
+                return '';
+            }
+            $coll = config('solana_islands.flovatar_collections')[$a['group'] ?? ''] ?? null;
+            if ($coll && ($id = (int) ($a['attributes']['flow_id'] ?? 0)) > 0) {
+                $svg = $this->flovatarSvg($coll, $id);
+
+                return $svg ? 'data:image/svg+xml;base64,'.base64_encode($svg) : '';
+            }
+
+            return (string) ($this->metadataImage($a['uri']) ?? '');
+        });
         if ($res === null) {
             return response('', 503, ['Cache-Control' => 'no-store']);
         }
@@ -256,6 +256,52 @@ class SolanaIslandsController extends Controller
 
         return response(base64_decode($m[2]), 200, ['Content-Type' => $m[1], 'Cache-Control' => 'public, max-age=3600',
             'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:"]);
+    }
+
+    private function flovatarSvg(array $coll, int $flowId): ?string
+    {
+        if ($coll['art'] === 'testnet') {
+            [$lo, $hi] = config('solana_islands.test_flovatar_band');
+            $id = $flowId > $lo && $flowId < $hi ? $flowId - $lo : $flowId; // TEST Flovatars borrow the art of testnet #k
+            $base = (string) config('solana_islands.testnet_art');
+            if ($base === '') {
+                try {
+                    $svg = (string) (Flovatar::where('flow_id', $id)->value('full_svg_no_bg') ?? '');
+
+                    return str_starts_with(trim($svg), '<svg') ? trim($svg) : null;
+                } catch (Throwable $e) {
+                    return null;
+                }
+            }
+            $url = $base.'/api/image/nobg/'.$id;
+        } else {
+            $url = str_replace('{id}', (string) $flowId, (string) $coll['art']);
+        }
+        try {
+            $r = Http::timeout(15)->connectTimeout(5)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; FlovatarIslands/1.0; +https://flovatar.com)', 'Accept' => 'image/svg+xml'])->get($url);
+            $body = trim((string) $r->body());
+
+            return $r->successful() && str_starts_with($body, '<svg') && strlen($body) < 3_000_000 ? $body : null;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /** image of a Metaplex metadata JSON (public hosts only, via ResidentArt::dataUri). */
+    private function metadataImage(string $uri): ?string
+    {
+        $uri = ResidentArt::httpUrl($uri);
+        if ($uri === '' || ! ResidentArt::publicHost((string) parse_url($uri, PHP_URL_HOST))) {
+            return null;
+        }
+        try {
+            $j = Http::timeout(10)->connectTimeout(5)->withOptions(['allow_redirects' => false])->acceptJson()->get($uri)->json();
+        } catch (Throwable $e) {
+            return null;
+        }
+        $img = is_array($j) ? (string) ($j['image'] ?? '') : '';
+
+        return $img !== '' ? app(ResidentArt::class)->dataUri($img) : null;
     }
 
     /** Metaplex metadata of an island asset (uri_base on chain = https://<host>/islands/meta/). */
@@ -283,10 +329,28 @@ class SolanaIslandsController extends Controller
     public function sceneSvg(int $serial)
     {
         $s = $this->chain->island($serial) ?? abort(404);
-        // with its residents (Scene: valid premium residents at their anchors, the first standard one on the display)
-        $doc = app(Scene::class)->compose($s);
+        $templates = $this->chain->templates();
+        $parts = [config('solana_islands.svg_open')];
+        if ($s['tint']) {
+            $parts[] = ' style="--island-tint:'.$s['tint'].'"';
+        }
+        $parts[] = ' data-island="'.$serial.'">';
+        foreach (config('solana_islands.scene_order') as $entry) {
+            if ($entry[0] === '@') {
+                continue;
+            }
+            $front = str_ends_with($entry, ':front');
+            $layer = $front ? substr($entry, 0, -6) : $entry;
+            $id = $s['layers'][$layer] ?? null;
+            $svg = $id && isset($templates[$id]) ? $this->art->svg($id, $templates[$id]) : null;
+            $body = $svg ? ($front ? $svg['svgFront'] : $svg['svg']) : '';
+            if ($body !== '') {
+                $parts[] = '<g id="layer-'.$layer.($front ? '-front' : '').'">'.$body.'</g>';
+            }
+        }
+        $parts[] = '</svg>';
 
-        return response($doc['svg'], 200, ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'public, max-age='.($doc['complete'] ? 60 : 15),
+        return response(implode('', $parts), 200, ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'public, max-age=60',
             'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:"]);
     }
 

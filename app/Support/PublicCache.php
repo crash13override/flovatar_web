@@ -61,19 +61,11 @@ class PublicCache
         'accessories/json/*', 'evm/collections/*',
     ];
 
-    /**
-     * Public pages of the Solana host only (App\Support\Chain): /get-started left the Flow site (its 404 stays uncached
-     * there). The Portal, the belt, the market and the rankings render the same HTML for every anonymous visitor (live
-     * data and wallet UI load in the browser), so a Cloudflare cache rule may keep them 60 s (solana-audit 16 Dec).
-     * Their JSON APIs (islands/api/*, market/api/*) keep their own headers: never add a wildcard that reaches them.
-     */
-    public const SOLANA_PUBLIC_PATHS = ['get-started', 'portal', 'islands', 'market', 'market/activity', 'market/item/*', 'get-dust', 'rankings'];
+    /** Public pages of the Solana host only (App\Support\Chain): /get-started left the Flow site (its 404 stays uncached there). */
+    public const SOLANA_PUBLIC_PATHS = ['get-started'];
 
-    /** Solana-host public pages by exact pattern (island pages /islands/{serial}, not /islands/api/... or scene.svg). */
-    public const SOLANA_PUBLIC_PATTERNS = ['#^islands/\d+$#'];
-
-    /** PUBLIC_PATHS that stay private on the Solana host (none today; /portal there is the Portal itself, now public above). */
-    public const SOLANA_PRIVATE_PATHS = [];
+    /** PUBLIC_PATHS that stay private on the Solana host: /portal there is the Portal itself, not flovatar.com/portal. */
+    public const SOLANA_PRIVATE_PATHS = ['portal'];
 
     /** Read-only search endpoints called with POST from public pages (no CSRF, no session). */
     public const READONLY_POST_PATHS = [
@@ -83,9 +75,6 @@ class PublicCache
         'builder/search', 'flobot/builder/search',
         // islands: re-read one island from the chain into the index (changes no user state; throttled per IP)
         'api/islands/*/refresh',
-        // Solana host read-only RPC relays (method allowlist, CSRF-exempt, per-IP throttle): the collection page calls
-        // sol/api/rpc on load, which gave every anonymous visitor a session cookie = no edge cache on later pages
-        'sol/api/rpc', 'islands/api/rpc', 'market/api/rpc',
     ];
 
     /** Status codes a shared cache may keep for 60 s. */
@@ -154,19 +143,7 @@ class PublicCache
         return in_array($request->getMethod(), ['GET', 'HEAD'], true)
             && self::isStateless($request)
             && (Chain::isSolana($request)
-                ? ($request->is(...self::PUBLIC_PATHS) && (self::SOLANA_PRIVATE_PATHS === [] || ! $request->is(...self::SOLANA_PRIVATE_PATHS)))
-                    || $request->is(...self::SOLANA_PUBLIC_PATHS) || self::matchesSolanaPattern($request)
+                ? ($request->is(...self::PUBLIC_PATHS) && ! $request->is(...self::SOLANA_PRIVATE_PATHS)) || $request->is(...self::SOLANA_PUBLIC_PATHS)
                 : $request->is(...self::PUBLIC_PATHS));
-    }
-
-    private static function matchesSolanaPattern(Request $request): bool
-    {
-        foreach (self::SOLANA_PUBLIC_PATTERNS as $re) {
-            if (preg_match($re, $request->path()) === 1) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

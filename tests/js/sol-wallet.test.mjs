@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {
     parseSiws, siwsProblem, createStandardRegistry, standardAdapter, isSolanaStandardWallet, createWallet, accountAdapter,
     firstSignature, readCompactU16, wireOf, signatureBytes, standardChain, b58encode, b58decode, utf8, STORAGE_SLOT, TX_MAX_BYTES,
-    friendlyError, injectedAdapter, walletId, shortAddress, KNOWN_WALLETS,
+    friendlyError, injectedAdapter, walletId, shortAddress,
 } from '../../resources/js/sol-wallet/core.mjs';
 import {createRpc, createRelayRpc, createNoSendRpc} from '../../resources/js/sol-wallet/rpc.mjs';
 import {createAuthApi} from '../../resources/js/sol-wallet/api.mjs';
@@ -463,12 +463,4 @@ test('bundle hygiene: no static web3.js import in the wallet bundle, no BigInt *
     assert.ok(index.includes("window.Alpine.data('solWallet'"));
     const mix = fs.readFileSync(path.join(root, 'webpack.mix.js'), 'utf8');
     assert.ok(mix.includes("mix.js('resources/js/sol-wallet/index.js', 'js/sol-wallet.js')"));
-});
-
-test('MetaMask leads the picker (Luca 16 Dec): standard wallet only, opens in the MetaMask app on phones', () => {
-    assert.deepEqual(KNOWN_WALLETS.map((w) => w.id), ['metamask', 'phantom', 'solflare', 'backpack']);
-    const mm = KNOWN_WALLETS[0];
-    assert.equal(walletId('MetaMask'), 'metamask', 'the id of its Wallet Standard registration');
-    assert.equal(mm.injected({ethereum: {isMetaMask: true}}), null, 'never the EVM provider');
-    assert.equal(mm.deeplink('https://solana.flovatar.com/portal?x=1'), 'https://metamask.app.link/dapp/solana.flovatar.com/portal?x=1');
 });

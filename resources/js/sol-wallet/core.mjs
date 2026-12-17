@@ -2,7 +2,7 @@
  * Wallet of the Solana host (docs/SOLANA-SITE.md §Wallet): pure logic, no DOM. The browser entry (./index.js) wires it to
  * the page as `window.FlovatarWallet` and the v2 navigation (partials/v2/sol-wallet.blade.php).
  *
- *   wallets     MetaMask / Phantom / Solflare / Backpack (and any other Solana wallet) found through the Wallet Standard
+ *   wallets     Phantom / Solflare / Backpack (and any other Solana wallet) found through the Wallet Standard
  *               (`wallet-standard:register-wallet` / `wallet-standard:app-ready` events), the old injected providers
  *               (window.phantom.solana, window.solflare, window.backpack) as a fallback, and the Solana account made
  *               with an email code (Privy embedded wallet, the portal's own package, resources/portal-privy).
@@ -26,11 +26,6 @@ export const STORAGE_SLOT = 'flovatar.sol-wallet.v1';
 
 /** Wallets the picker always lists (install links when missing); others found through the standard are added after. */
 export const KNOWN_WALLETS = [
-    // MetaMask (Luca 16 Dec: first in the list): Solana through the Wallet Standard only (registered as "MetaMask"; its
-    // window.ethereum is EVM, never used here). Mobile: open this page in the MetaMask app's browser.
-    {id: 'metamask', name: 'MetaMask', site: 'https://metamask.io/download/',
-        deeplink: (url) => 'https://metamask.app.link/dapp/' + String(url).replace(/^https?:\/\//, ''),
-        injected: () => null},
     {id: 'phantom', name: 'Phantom', site: 'https://phantom.com/download',
         deeplink: (url, origin) => 'https://phantom.app/ul/browse/' + encodeURIComponent(url) + '?ref=' + encodeURIComponent(origin),
         injected: (w) => (w.phantom && w.phantom.solana && w.phantom.solana.isPhantom ? w.phantom.solana : null)},

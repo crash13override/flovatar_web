@@ -289,38 +289,6 @@
     .hv-strip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 28px;align-items:center;border-style:dashed;border-color:var(--hv-sky);background:var(--hv-night)}
     .hv-strip .hv-card__title{font-size:clamp(28px,3vw,42px)}
 
-    /* ───────────── Asteroid Islands (Solana host, partials/v2/home-islands) ───────────── */
-    .hv-isl{background:radial-gradient(ellipse 70% 80% at 78% 50%,rgba(102,87,211,.35),transparent 70%),var(--hv-night-2);border-top:1.5px solid var(--hv-line);overflow:hidden}
-    .hv-isl__grid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center}
-    .hv-isl .hv-sh{margin-bottom:22px}
-    .hv-isl .hv-sh__title{font-size:clamp(60px,7.6vw,128px)}
-    .hv-isl__lede{font-size:clamp(18px,1.5vw,22px);line-height:1.45;color:var(--hv-paper);max-width:52ch}
-    .hv-isl__points{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:10px;max-width:56ch}
-    .hv-isl__points li{padding-left:22px;position:relative;line-height:1.45}
-    .hv-isl__points li::before{content:"\25C6";position:absolute;left:0;top:0;color:var(--hv-pink)}
-    .hv-isl__points b{color:var(--hv-yellow);font-weight:600}
-    .hv-isl__stats{display:flex;flex-wrap:wrap;gap:10px 24px;margin:22px 0 0;font:400 15px/1 var(--hv-f-label);letter-spacing:.12em;text-transform:uppercase;color:var(--hv-sky)}
-    .hv-isl__stats b{font:700 34px/1 var(--hv-f-giant);color:var(--hv-paper);margin-right:6px;letter-spacing:0}
-    .hv-isl__ctas{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
-    .hv-isl__art{position:relative;min-height:clamp(340px,40vw,560px)}
-    .hv-isl__card{position:absolute;display:block;width:clamp(170px,19vw,280px);aspect-ratio:3/4;background:radial-gradient(ellipse at 50% 35%,#3a2a8a,#140c33 75%);
-      border:1.5px solid var(--hv-paper);box-shadow:8px 8px 0 0 var(--hv-indigo);overflow:hidden;transition:transform .25s ease,box-shadow .25s ease;animation:hv-isl-float 6s ease-in-out infinite}
-    .hv-isl__card img{position:absolute;inset:0 0 34px;width:100%;height:calc(100% - 34px);object-fit:contain}
-    .hv-isl__card:hover{box-shadow:12px 12px 0 0 var(--hv-pink);z-index:4}
-    .hv-isl__card--epic{border-color:var(--hv-yellow)}
-    .hv-isl__card--legendary{border-color:var(--hv-pink)}
-    .hv-isl__label{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:rgba(19,12,46,.9);border-top:1px solid var(--hv-line);display:grid;gap:2px}
-    .hv-isl__label b{font:700 18px/1 var(--hv-f-giant);text-transform:uppercase;color:var(--hv-paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .hv-isl__label small{font:400 12px/1.1 var(--hv-f-label);letter-spacing:.1em;color:var(--hv-sky)}
-    .hv-isl__card--0{left:50%;top:50%;translate:-50% -50%;z-index:3;width:clamp(200px,23vw,330px)}
-    .hv-isl__card--1{left:2%;top:6%;rotate:-6deg;z-index:2;animation-delay:-2s}
-    .hv-isl__card--2{right:2%;bottom:4%;rotate:5deg;z-index:1;animation-delay:-4s}
-    .hv-isl__art[data-count="2"] .hv-isl__card--0{left:58%}
-    .hv-isl__art[data-count="2"] .hv-isl__card--1{left:4%;top:10%}
-    .hv-isl__card--empty img{inset:10% 10% 44px;width:80%;height:calc(90% - 44px)}
-    @keyframes hv-isl-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-    @media (prefers-reduced-motion:reduce){.hv-isl__card{animation:none}}
-
     /* ───────────── Responsive ───────────── */
     @media (max-width:1180px){
       .hv-lineup__hint{display:none}
@@ -356,11 +324,6 @@
       .hv-hero__pitch{padding:26px 0 0;max-width:none}
       .hv-hero__ctas .hv-btn{flex:1 1 auto}
       .hv-pstory__grid,.hv-series__grid{grid-template-columns:minmax(0,1fr)}
-      .hv-isl__grid{grid-template-columns:minmax(0,1fr)}
-      .hv-isl__art{min-height:clamp(300px,82vw,460px)}
-      .hv-isl__card{width:clamp(130px,38vw,210px)}
-      .hv-isl__card--0{width:clamp(160px,46vw,250px)}
-      .hv-isl__ctas .hv-btn{flex:1 1 auto}
       .hv-pstory__art{min-height:0;order:2}
       .hv-pstory__ph{width:min(72%,300px)!important}
       .hv-pstory__ctas .hv-btn{flex:1 1 auto}
