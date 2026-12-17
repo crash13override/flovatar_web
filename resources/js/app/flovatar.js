@@ -146,7 +146,9 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
         }
     },
     isSale() {
-        return (this.isDapperSale() && this.flovatar) || (this.sale && !this.flovatar);
+        // A marketplace listing holds the NFT in the seller's sale collection, so the owner read is empty and the page
+        // falls back to the indexed copy (fromIndex): that copy must not hide the sale.
+        return (this.isDapperSale() && this.flovatar) || (this.sale && (!this.flovatar || this.fromIndex));
     },
     isFlovatar() {
         return !this.isSale();
@@ -158,7 +160,7 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
         return !!(this.sale && !this.flovatar);
     },
     isOwned(){
-        if(this.fromIndex){
+        if(this.fromIndex && !this.sale){
             return false;
         }
         if(this.user && this.address){
