@@ -28,7 +28,7 @@
         <div class="fc-grid">
             @foreach($cards as $card)
             <a class="fc-card" href="/chat/{{ $card['flow_id'] }}" data-flovachat="card">
-                <div class="fc-bubble">{{ $card['description'] }}</div>
+                <div class="fc-bubble-slot"><div class="fc-bubble"><span class="fc-bubble-text">{{ $card['description'] }}</span></div></div>
                 <img class="fc-card-img" loading="lazy" src="/api/image/nobg/{{ $card['flow_id'] }}" alt="{{ $card['name'] !== '' ? $card['name'] : 'Flovatar #'.$card['flow_id'] }}" />
                 <span class="fc-card-name">{{ $card['name'] !== '' ? $card['name'] : 'Flovatar #'.$card['flow_id'] }}</span>
             </a>
