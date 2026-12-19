@@ -148,7 +148,7 @@ class GraffleController extends Controller
             'FlovatarComponent.Created', 'FlovatarComponent.Withdraw', 'FlovatarComponent.Deposit', 'FlovatarComponent.Destroyed',
             'FlovatarPack.Created', 'FlovatarPack.Deposit', 'FlovatarPack.Opened',
             'Flovatar.Created', 'Flovatar.Withdraw', 'Flovatar.Deposit', 'Flovatar.Updated', 'Flovatar.NameSet',
-            'Flovatar.PositionChanged', 'Flovatar.StoryAdded', 'Flovatar.Unlocked3DFile',
+            'Flovatar.PositionChanged', 'Flovatar.StoryAdded', 'Flovatar.Unlocked3DFile', 'Flovatar.UnlockedChat',
             'Flobot.Created', 'Flobot.Deposit', 'Flobot.Updated',
             'FlovatarMarketplace.FlovatarForSale', 'FlovatarMarketplace.FlovatarPurchased',
             'FlovatarMarketplace.FlovatarPriceChanged', 'FlovatarMarketplace.FlovatarSaleWithdrawn',

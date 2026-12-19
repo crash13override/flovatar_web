@@ -40,7 +40,7 @@ $fc-sky: #7fd3ff;
   .fc-bubble { position: relative; background: #fff; color: $fc-ink; border-radius: 18px; padding: 10px 14px; font-size: 15px; line-height: 1.3;
     min-height: 44px; width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
     &::after { content: ''; position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); border: 12px solid transparent; border-top-color: #fff; border-bottom: 0; } }
-  .fc-card-img { width: 200px; height: 200px; margin-top: 6px; transition: transform .2s; object-fit: contain; }
+  .fc-card-img { width: 200px; height: 200px; margin-top: 6px; transition: transform .2s; object-fit: contain; scale: 1.25; }
   .fc-card-name { font-family: $staatliches; letter-spacing: 1px; font-size: 18px; margin-top: 2px; }
 }
 

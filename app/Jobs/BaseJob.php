@@ -54,6 +54,7 @@ class BaseJob implements ShouldQueue
             'FlovatarPositionChanged' => 'Flovatar.PositionChanged',
             'FlovatarStoryAdded' => 'Flovatar.StoryAdded',
             'FlovatarUnlocked3D' => 'Flovatar.Unlocked3DFile',
+            'FlovatarUnlockedChat' => 'Flovatar.UnlockedChat',
             'FlobotUpdated' => 'Flobot.Updated',
             'FlovatarSaleCreated' => 'FlovatarMarketplace.FlovatarForSale',
             'FlovatarSaleCompleted' => 'FlovatarMarketplace.FlovatarPurchased',
