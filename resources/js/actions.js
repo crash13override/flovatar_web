@@ -21,6 +21,7 @@ import {flovatarRemoveBackgroundTx} from './flow/flovatar-remove-background.tx';
 import {flovatarSetNameTx} from './flow/flovatar-set-name.tx';
 import {flovatarSetPositionTx} from './flow/flovatar-set-position.tx';
 import {flovatarUnlock3dTx} from './flow/flovatar-unlock-3d.tx';
+import {flovatarUnlockChatTx} from './flow/flovatar-unlock-chat.tx';
 import {flovatarAddStoryTx} from './flow/flovatar-add-story.tx';
 import {flobotAddBackgroundTx} from './flow/flobot-add-background.tx';
 import {flobotRemoveBackgroundTx} from './flow/flobot-remove-background.tx';
@@ -2192,6 +2193,31 @@ window.flovatarUnlock3d = async function(flovatarId){
                     window.dispatch('flovatar-3d-unlocked');
                     window.dispatch('loading-completed');
                     window.getFlovatar(window.user.addr, flovatarId);
+                } else {
+                    window.dispatch('transaction-error', {message: window.transError(transaction)});
+                }
+                unsub();
+            }
+        });
+    } catch(error){
+        window.dispatch('transaction-error', {message: error});
+    }
+}
+
+// FlovaChat unlock (Đ5,000 burned on chain, bio.chat = "true"): the owner can then edit the persona on /chat/{id}.
+window.flovatarUnlockChat = async function(flovatarId){
+    window.dispatch('loading-start');
+    try{
+        let txId = await flovatarUnlockChatTx(flovatarId);
+        window.dispatch('waiting-seal');
+        const unsub = await fcl.tx(txId).subscribe(transaction => {
+            if (fcl.tx.isSealed(transaction)) {
+                if(!window.transError(transaction)){
+                    window.dispatch('flovatar-chat-unlocked', {flovatarId: flovatarId, txId: txId});
+                    window.dispatch('loading-completed');
+                    if(window.user && window.user.addr){
+                        window.getFlovatar(window.user.addr, flovatarId);
+                    }
                 } else {
                     window.dispatch('transaction-error', {message: window.transError(transaction)});
                 }

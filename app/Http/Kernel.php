@@ -81,6 +81,7 @@ class Kernel extends HttpKernel
         'packsales' => \App\Http\Middleware\EnsurePackSalesEnabled::class,
         'stealth' => \App\Http\Middleware\EnsureStealthVisible::class,
         'solana.pointer' => \App\Http\Middleware\SolanaPointerPage::class,
+        'flovachat' => \App\Http\Middleware\FlovaChatEnabled::class,
     ];
 
 }

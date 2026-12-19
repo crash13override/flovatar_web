@@ -27,6 +27,7 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
     foundAddress: '',
     flovatarStory: '',
     showSale: false,
+    showChatUnlock: false,
     showGift: false,
     currentGiftAddress: '',
     currentCreatorName: null,
@@ -254,6 +255,10 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
     unlocked3d(){
         return this.bioValue('3d');
     },
+    // FlovaChat unlock (Đ5,000, Flovatar.unlockChat): bio.chat == "true"
+    chatUnlocked(){
+        return this.bioValue('chat') === 'true';
+    },
     position(){
         return this.bioValue('position');
     },
@@ -413,6 +418,12 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
         if(this.isOwned() && this.isFlovatar() && this.loggedIn()){
             //console.log('set name execute');
             window.flovatarUnlock3d(this.flovatar.id);
+        }
+    },
+    unlockChat(){
+        this.showChatUnlock = false;
+        if(this.isOwned() && this.isFlovatar() && this.loggedIn() && window.flovatarUnlockChat){
+            window.flovatarUnlockChat(this.flovatar.id);
         }
     },
     refreshAvatar(){

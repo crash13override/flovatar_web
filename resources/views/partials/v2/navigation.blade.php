@@ -104,6 +104,9 @@
                         <ul class="sub-nav">
                             <li><a href="{{ route('story') }}">Story</a></li>
                             <li><a href="{{ route('explore') }}">Explore</a></li>
+@if(config('flovatar.chatEnabled'))
+                            <li><a href="/chat" data-nav="chat">FlovaChat</a></li>
+@endif
                             <li><a href="{{ config('solana_nav.brand_url') }}" target="_blank" rel="noopener">Brand Styleguide</a></li>
                             <li><a href="https://toucans.ecdao.org/p/FlovatarDAO/" target="_blank" rel="noopener">DAO</a></li>
                         </ul>

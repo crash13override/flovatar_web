@@ -829,6 +829,18 @@
       "customSigners": false,
       "cadence": "\nimport Flovatar, FlovatarComponent, FlovatarComponentTemplate, FlovatarPack, FlovatarMarketplace, FlovatarDustToken from 0xFlovatar\nimport NonFungibleToken from 0xNonFungible\nimport FungibleToken from 0xFungible\nimport FlowToken from 0xFlowToken\n\n//this transaction will unlock the 3d files for an existing Flovatar\ntransaction(\n    flovatarId: UInt64\n    ) {\n\n    let flovatarCollection: auth(Flovatar.PrivateEnt) &Flovatar.Collection\n    let vaultCap: Capability<&FlovatarDustToken.Vault>\n    let temporaryVault: @{FungibleToken.Vault}\n\n    prepare(account: auth(Storage) &Account) {\n        self.flovatarCollection = account.storage.borrow<auth(Flovatar.PrivateEnt) &Flovatar.Collection>(from: Flovatar.CollectionStoragePath)!\n\n        self.vaultCap = account.capabilities.get<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultReceiverPath)\n\n        let vaultRef = account.storage.borrow<auth(FungibleToken.Withdraw) &{FungibleToken.Provider}>(from: FlovatarDustToken.VaultStoragePath) ?? panic(\"Could not borrow owner's Vault reference\")\n\n        // withdraw tokens from the buyer's Vault\n        self.temporaryVault <- vaultRef.withdraw(amount: 150.0)\n    }\n\n    execute {\n\n        let flovatar = self.flovatarCollection.borrowFlovatarPrivate(id: flovatarId)!\n\n        flovatar.unlock3DFile(vault: <- self.temporaryVault)\n    }\n}\n"
     },
+    "flovatar-unlock-chat": {
+      "id": "flovatar-unlock-chat",
+      "file": "resources/js/flow/flovatar-unlock-chat.tx.js",
+      "function": "flovatarUnlockChatTx",
+      "sha256": "a8a9898b80a104f8df761d1270ad596673c5750b3b4596bd0f57f46245562722",
+      "argTypes": [
+        "UInt64"
+      ],
+      "limit": 9999,
+      "customSigners": false,
+      "cadence": "\nimport Flovatar, FlovatarComponent, FlovatarComponentTemplate, FlovatarPack, FlovatarMarketplace, FlovatarDustToken from 0xFlovatar\nimport NonFungibleToken from 0xNonFungible\nimport FungibleToken from 0xFungible\nimport FlowToken from 0xFlowToken\n\n//this transaction will unlock the Chat Feature for an existing Flovatar\ntransaction(\n    flovatarId: UInt64\n    ) {\n\n    let flovatarCollection: auth(Flovatar.PrivateEnt) &Flovatar.Collection\n    let vaultCap: Capability<&FlovatarDustToken.Vault>\n    let temporaryVault: @{FungibleToken.Vault}\n\n    prepare(account: auth(Storage) &Account) {\n        self.flovatarCollection = account.storage.borrow<auth(Flovatar.PrivateEnt) &Flovatar.Collection>(from: Flovatar.CollectionStoragePath)!\n\n        self.vaultCap = account.capabilities.get<&FlovatarDustToken.Vault>(FlovatarDustToken.VaultReceiverPath)\n\n        let vaultRef = account.storage.borrow<auth(FungibleToken.Withdraw) &{FungibleToken.Provider}>(from: FlovatarDustToken.VaultStoragePath) ?? panic(\"Could not borrow owner's Vault reference\")\n\n        // withdraw tokens from the buyer's Vault\n        self.temporaryVault <- vaultRef.withdraw(amount: 5000.0)\n    }\n\n    execute {\n\n        let flovatar = self.flovatarCollection.borrowFlovatarPrivate(id: flovatarId)!\n\n        flovatar.unlockChat(vault: <- self.temporaryVault)\n    }\n}\n"
+    },
     "init-account-dapper-dust-bak": {
       "id": "init-account-dapper-dust-bak",
       "file": "resources/js/flow/init-account-dapper-dust-bak.tx.js",
