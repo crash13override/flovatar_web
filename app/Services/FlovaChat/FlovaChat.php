@@ -29,6 +29,9 @@ class FlovaChat
 
     public function provider(): ChatProvider
     {
+        if (config('flovachat.provider') === 'desiglicious') {
+            return app(DesigliciousChatProvider::class);
+        }
         if (config('flovachat.provider') === 'openai' && config('flovachat.openai.api_key')) {
             return app(OpenAiResponsesProvider::class);
         }
@@ -38,11 +41,26 @@ class FlovaChat
 
     public function ttsProvider(): TtsProvider
     {
+        if (config('flovachat.tts_provider') === 'desiglicious') {
+            return app(DesigliciousTts::class);
+        }
         if (config('flovachat.tts_provider') === 'elevenlabs' && config('flovachat.elevenlabs.api_key')) {
             return app(ElevenLabsTts::class);
         }
 
         return app(StubTts::class);
+    }
+
+    /**
+     * The owner's subscription engine (provider desiglicious) must not serve Flow MAINNET unless
+     * FLOVACHAT_SUBSCRIPTION_ON_MAINNET=true (Luca 2026-12-19: on for the staging test only). Blocked = FlovaChat rests
+     * on this host (chat + voice through the gateway), nothing is sent.
+     */
+    public static function subscriptionBlocked(): bool
+    {
+        $usesGateway = config('flovachat.provider') === 'desiglicious' || config('flovachat.tts_provider') === 'desiglicious';
+
+        return $usesGateway && strtolower((string) config('services.flow.network')) === 'mainnet' && ! config('flovachat.subscription_on_mainnet');
     }
 
     public static function findFlovatar($idOrName): ?Flovatar
@@ -158,10 +176,14 @@ class FlovaChat
             }
             $input = array_merge($history, [['role' => 'user', 'content' => $text]]);
 
-            $reply = $provider->reply(Persona::instructions($flovatar, $persona), $input, ['name' => Persona::displayName($flovatar)]);
-            $usd = Spend::usdForTokens($reply->model, $reply->tokensIn, $reply->tokensCached, $reply->tokensOut);
+            $reply = $provider->reply(Persona::instructions($flovatar, $persona), $input, ['name' => Persona::displayName($flovatar), 'address' => $address]);
+            // real money only counts toward the ceiling: subscription replies cost no API money (usd 0), their
+            // API-list-price equivalent is kept in usd_equiv for the report
+            $engine = $reply->provider === 'stub' ? 'stub' : $reply->engine;
+            $equiv = $engine === 'stub' ? 0.0 : ($reply->apiEquivalentUsd ?? Spend::usdForTokens($reply->model, $reply->tokensIn, $reply->tokensCached, $reply->tokensOut));
+            $usd = $engine === 'api' ? Spend::usdForTokens($reply->model, $reply->tokensIn, $reply->tokensCached, $reply->tokensOut) : 0.0;
 
-            [$userMsg, $replyMsg] = DB::transaction(function () use ($thread, $persona, $address, $text, $ipHash, $reply, $usd) {
+            [$userMsg, $replyMsg] = DB::transaction(function () use ($thread, $persona, $address, $text, $ipHash, $reply, $usd, $equiv, $engine) {
                 $u = GptMessage::create([
                     'gpt_thread_id' => $thread->id, 'gpt_assistant_id' => $persona->id, 'flow_address' => $address,
                     'role' => 'user', 'content' => $text, 'ip_hash' => $ipHash, 'provider' => $reply->provider,
@@ -170,12 +192,14 @@ class FlovaChat
                     'gpt_thread_id' => $thread->id, 'gpt_assistant_id' => $persona->id, 'flow_address' => $address,
                     'role' => 'assistant', 'content' => Persona::clean($reply->text, 4000), 'provider' => $reply->provider,
                     'model' => $reply->model, 'tokens_in' => $reply->tokensIn, 'tokens_cached' => $reply->tokensCached,
-                    'tokens_out' => $reply->tokensOut, 'usd' => $usd,
+                    'tokens_out' => $reply->tokensOut, 'usd' => $usd, 'engine' => $engine, 'usd_equiv' => round($equiv, 6),
                 ]);
                 $thread->touch();
 
                 return [$u, $r];
             });
+        } catch (ProviderUnavailable $e) {
+            throw new Refusal('resting', 503, 'FlovaChat is resting for a while. Please come back later!');
         } catch (ProviderException $e) {
             throw new Refusal('provider_error', 502, 'Your Flovatar lost the signal for a moment. Please try again.');
         } finally {
@@ -207,6 +231,8 @@ class FlovaChat
         $tts = $this->ttsProvider();
         try {
             $out = $tts->speak($text, Voices::resolve($persona?->voice_id));
+        } catch (ProviderUnavailable $e) {
+            throw new Refusal('resting', 503, 'FlovaChat is resting for a while. Please come back later!');
         } catch (ProviderException $e) {
             throw new Refusal('provider_error', 502, 'The voice module crackled. Please try again.');
         }

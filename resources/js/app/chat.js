@@ -12,6 +12,7 @@ Alpine.data('flovaChat', (cfg) => ({
     address: null,
     remaining: null,
     resting: false,
+    tester: null, // private testing: null = unknown (not logged in yet), then true/false from /chat/history
     error: '',
     needsLogin: false,
     verifying: false,
@@ -93,11 +94,19 @@ Alpine.data('flovaChat', (cfg) => ({
             this.messages = mergeMessages([], d.messages || []);
             if (typeof d.remaining === 'number') this.remaining = d.remaining;
             this.resting = !!d.resting;
+            if (d.access === 'testers') this.tester = !!d.tester;
             this.loaded = true;
             this.scrollDown();
         } catch (e) {
             this.loaded = true;
         }
+    },
+
+    get privateTesting() {
+        return !!this.cfg.testersOnly && this.tester !== true;
+    },
+    get lockedOut() {
+        return !!this.cfg.testersOnly && this.tester === false;
     },
 
     get unlocked() {
@@ -149,6 +158,7 @@ Alpine.data('flovaChat', (cfg) => ({
             if (err.needsLogin) this.authed = false;
             if (err.code === 'resting') this.resting = true;
             if (err.code === 'daily_limit') this.remaining = 0;
+            if (err.code === 'private_testing') this.tester = false;
         } finally {
             this.sending = false;
             this.scrollDown();

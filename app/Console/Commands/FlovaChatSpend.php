@@ -25,6 +25,9 @@ class FlovaChatSpend extends Command
             return [
                 'usd' => Spend::usdSince($from),
                 'chat_usd' => round((float) (clone $q)->sum('usd'), 6),
+                // subscription-engine replies: no API money, API-list-price equivalent only
+                'chat_usd_equiv' => round((float) (clone $q)->sum('usd_equiv'), 6),
+                'subscription_replies' => (clone $q)->where('role', 'assistant')->where('engine', 'subscription')->count(),
                 'tts_usd' => round((float) GptMessage::where('tts_at', '>=', $from)->sum('tts_usd'), 6),
                 'messages' => (clone $q)->where('role', 'user')->count(),
                 'stub_messages' => (clone $q)->where('role', 'user')->where('provider', 'stub')->count(),
@@ -43,6 +46,7 @@ class FlovaChatSpend extends Command
             'tts_provider' => app(FlovaChat::class)->ttsProvider()->name(),
             'tts_model' => (string) config('flovachat.elevenlabs.model'),
             'access' => (string) config('flovachat.access'),
+            'subscription_on_mainnet' => (bool) config('flovachat.subscription_on_mainnet'),
             'ceiling_usd' => (float) config('flovachat.monthly_usd_ceiling'),
             'resting' => Spend::restingReason(),
             'month' => $row($month),
@@ -62,8 +66,8 @@ class FlovaChatSpend extends Command
         $this->line(sprintf('Ceiling $%.2f/month · %s', $out['ceiling_usd'], $out['resting'] ? 'RESTING ('.$out['resting'].')' : 'active'));
         foreach (['month' => 'This month', 'today' => 'Today'] as $k => $label) {
             $r = $out[$k];
-            $this->line(sprintf('%-10s $%.4f (chat $%.4f + voice $%.4f) · %d messages (%d stub) from %d wallets · %d voice plays · tokens in %d (cached %d) out %d',
-                $label, $r['usd'], $r['chat_usd'], $r['tts_usd'], $r['messages'], $r['stub_messages'], $r['addresses'], $r['voice_plays'], $r['tokens_in'], $r['tokens_cached'], $r['tokens_out']));
+            $this->line(sprintf('%-10s $%.4f real (chat $%.4f + voice $%.4f) · subscription replies %d (API-equivalent $%.4f) · %d messages (%d stub) from %d wallets · %d voice plays · tokens in %d (cached %d) out %d',
+                $label, $r['usd'], $r['chat_usd'], $r['tts_usd'], $r['subscription_replies'], $r['chat_usd_equiv'], $r['messages'], $r['stub_messages'], $r['addresses'], $r['voice_plays'], $r['tokens_in'], $r['tokens_cached'], $r['tokens_out']));
         }
 
         return self::SUCCESS;

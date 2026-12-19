@@ -66,11 +66,18 @@ class Spend
         return round($chat + $tts, 6);
     }
 
-    /** null = chat available; otherwise 'paused' (manual switch) or 'ceiling' (monthly USD reached). */
+    /**
+     * null = chat available; otherwise 'paused' (manual switch), 'mainnet_block' (subscription engine on a mainnet host
+     * without FLOVACHAT_SUBSCRIPTION_ON_MAINNET) or 'ceiling' (monthly REAL USD reached: API-engine chat + voice; the
+     * subscription engine's replies count 0, their API-equivalent sits in usd_equiv).
+     */
     public static function restingReason(): ?string
     {
         if (config('flovachat.paused')) {
             return 'paused';
+        }
+        if (FlovaChat::subscriptionBlocked()) {
+            return 'mainnet_block';
         }
         $ceiling = (float) config('flovachat.monthly_usd_ceiling');
         if ($ceiling > 0 && self::monthUsd() >= $ceiling) {

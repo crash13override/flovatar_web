@@ -55,6 +55,7 @@ class FlovaChatTest extends TestCase
         (new \CreateGptAssistantsTable)->up();
         (new \CreateGptThreadsTable)->up();
         (require base_path('database/migrations/2026_12_19_100001_flovachat_messages.php'))->up();
+        (require base_path('database/migrations/2026_12_19_200001_flovachat_messages_engine.php'))->up();
         Schema::create('users', function (Blueprint $t) {
             $t->id();
             $t->string('name')->nullable();
@@ -419,7 +420,7 @@ class FlovaChatTest extends TestCase
 
         $this->assertSame('OZ0L6eISlOejga3XjDFt', Voices::resolve('OZ0L6eISlOejga3XjDFt'));
         $this->assertSame('OZ0L6eISlOejga3XjDFt', Voices::resolve('EXAVITQu4vr4xnSDxMaL')); // Sarah -> Talia
-        $this->assertSame('6WwXjDDEMyNmFG95zycZ', Voices::resolve('z9Mm8K0FFqeh78FNXYno')); // unknown library voice -> default
+        $this->assertSame('6WwXjDDEMyNmFG95zycZ', Voices::resolve('zzzzzzzzzzzzzzzzzzzz')); // unknown voice -> default
         $this->assertSame('6WwXjDDEMyNmFG95zycZ', Voices::resolve(null));
     }
 
@@ -450,5 +451,176 @@ class FlovaChatTest extends TestCase
         }
         $flovatar = file_get_contents(resource_path('views/flovatar.blade.php'));
         $this->assertStringNotContainsString('has been retired', $flovatar);
+    }
+
+    // ---- Desiglicious gateway (subscription engine), tester gate, mainnet switch, voice replacement ----
+
+    private const GW = 'https://desiglicious-testnet.flovatar.com';
+
+    private const SECRET = 'tester-secret-0123456789abcdefXYZ';
+
+    private function gateway(array $reply = [], int $status = 200, bool $fake = true): void
+    {
+        config(['flovachat.provider' => 'desiglicious', 'flovachat.tts_provider' => 'desiglicious',
+            'flovachat.gateway.url' => self::GW, 'flovachat.gateway.token' => str_repeat('g', 64),
+            'flovachat.gateway.resolve' => 'desiglicious-testnet.flovatar.com:443:10.1.0.4', 'app.url' => 'https://testnet.flovatar.com']);
+        if (! $fake) {
+            return;
+        }
+        Http::fake([
+            self::GW.'/internal/v1/chat/reply' => Http::response($reply + ['id' => 1, 'text' => 'Ciao from the subscription!', 'model' => 'gpt-6.1-terra',
+                'vendor' => 'codex', 'mode' => 'direct', 'engine' => 'subscription', 'route' => 'primary', 'fallback' => null,
+                'usage' => ['in' => 1500, 'cached' => 1152, 'out' => 45], 'apiEquivalentUsd' => 0.000631, 'usd' => 0, 'ms' => 1900, 'modelMs' => 1850], $status),
+            self::GW.'/internal/v1/tts' => Http::response('ID3-gateway-mp3', 200, ['Content-Type' => 'audio/mpeg', 'X-Gateway-Chars' => '27', 'X-Gateway-Model' => 'eleven_flash_v2_5']),
+        ]);
+    }
+
+    public function test_gateway_provider_request_shape_and_subscription_metering(): void
+    {
+        $this->gateway();
+        GptAssistant::create(['flow_id' => 7, 'voice_id' => '6WwXjDDEMyNmFG95zycZ', 'description' => 'hi', 'user_instruction' => 'Pirate talk.', 'suggestions' => []]);
+        $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 7, 'message' => 'first'])->assertOk();
+        $res = $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'Where are you from?'])->assertOk();
+        $this->assertSame('Ciao from the subscription!', $res->json('reply.content'));
+
+        $sent = Http::recorded()[1][0];
+        $b = $sent->data();
+        $this->assertSame(self::GW.'/internal/v1/chat/reply', $sent->url());
+        $this->assertTrue($sent->hasHeader('Authorization', 'Bearer '.str_repeat('g', 64)));
+        $persona = GptAssistant::where('flow_id', 7)->first();
+        $this->assertSame(Persona::instructions(Flovatar::where('flow_id', 7)->first(), $persona), $b['instructions']);  // same cached prefix
+        $this->assertStringStartsWith(substr(Persona::instructions(Flovatar::where('flow_id', 8)->first(), null), 0, 200), $b['instructions']);
+        $this->assertSame('Where are you from?', $b['message']);
+        $this->assertSame([['role' => 'user', 'content' => 'first'], ['role' => 'assistant', 'content' => 'Ciao from the subscription!']], $b['history']);
+        $this->assertSame(['testnet.flovatar.com', 'testnet', 300], [$b['site'], $b['network'], $b['maxOutputTokens']]);
+        $this->assertNotSame(self::ALICE, $b['userRef']);
+        $this->assertStringNotContainsString(substr(self::ALICE, 2), (string) $b['userRef']);
+
+        $m = GptMessage::where('role', 'assistant')->latest('id')->first();
+        $this->assertSame(['desiglicious', 'gpt-6.1-terra', 'subscription', 1500, 1152, 45], [$m->provider, $m->model, $m->engine, $m->tokens_in, $m->tokens_cached, $m->tokens_out]);
+        $this->assertSame(0.0, (float) $m->usd, 'subscription replies are no API money');
+        $this->assertEqualsWithDelta(0.000631, $m->usd_equiv, 1e-9);
+        $this->assertSame(0.0, Spend::monthUsd(), 'the ceiling counts real money only');
+    }
+
+    public function test_gateway_errors_never_500_and_store_nothing(): void
+    {
+        $this->gateway([], 200, false);
+        $answers = [Http::response(['error' => 'engine_offline', 'message' => 'No chat engine'], 503), Http::response(['error' => 'engine_error'], 502)];
+        Http::fake([self::GW.'/*' => function () use (&$answers) {
+            return $answers ? array_shift($answers) : throw new \Illuminate\Http\Client\ConnectionException('down');
+        }]);
+        $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertStatus(503)->assertJson(['error' => 'resting']);
+        $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertStatus(502)->assertJson(['error' => 'provider_error']);
+        $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertStatus(503)->assertJson(['error' => 'resting']);
+        config(['flovachat.gateway.token' => '']);  // not configured: rests, never calls
+        $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertStatus(503);
+        $this->assertSame(0, GptMessage::count());
+    }
+
+    public function test_tts_via_gateway_is_metered_as_real_money(): void
+    {
+        $this->gateway();
+        GptAssistant::create(['flow_id' => 8, 'voice_id' => 'JBFqnCBsd6RMkjVDRZzb', 'description' => '', 'user_instruction' => '', 'suggestions' => []]);
+        $r = $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 8, 'message' => 'hi'])->json('reply');
+        $this->postJson('/chat/tts', ['message_id' => $r['id']])->assertOk()->assertHeader('Content-Type', 'audio/mpeg');
+        Http::assertSent(fn (HttpRequest $q) => $q->url() === self::GW.'/internal/v1/tts' && $q['voiceId'] === '6WwXjDDEMyNmFG95zycZ'
+            && $q['model'] === 'eleven_flash_v2_5' && $q['text'] === $r['content']);
+        $this->assertEqualsWithDelta(27 * 0.00004, GptMessage::find($r['id'])->tts_usd, 1e-9);
+        $this->assertEqualsWithDelta(27 * 0.00004, Spend::monthUsd(), 1e-9);
+    }
+
+    public function test_tester_gate_blocks_send_and_voice_without_the_cookie(): void
+    {
+        $this->gateway();
+        config(['flovachat.access' => 'testers', 'flovachat.tester_secret' => self::SECRET]);
+        $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertStatus(403)->assertJson(['error' => 'private_testing']);
+        $this->postJson('/chat/voice', ['voice_id' => '6WwXjDDEMyNmFG95zycZ'])->assertStatus(403);
+        $this->postJson('/chat/history', ['flow_id' => 7])->assertOk()->assertJson(['access' => 'testers', 'tester' => false]);
+        Http::assertNothingSent();
+        $this->assertSame(0, GptMessage::count());
+        $this->assertSame(0, GptAssistant::count(), 'no persona created for a refused message');
+        $this->assertStringContainsString('"testersOnly":true', $this->get('/chat/7')->assertOk()->getContent());
+        $this->assertStringContainsString('private testing', $this->get('/chat')->assertOk()->getContent());
+    }
+
+    public function test_tester_link_sets_a_cookie_that_survives_wallet_switches(): void
+    {
+        $this->gateway();
+        config(['flovachat.access' => 'testers', 'flovachat.tester_secret' => self::SECRET]);
+        $this->get('/chat/tester/wrong-secret-0123456789abcdef')->assertNotFound();
+        $this->get('/chat/tester/'.self::SECRET)->assertRedirect('/chat?tester=1')->assertCookie('flovachat_tester', \App\Services\FlovaChat\Testers::cookieValue());
+        $this->withCredentials()->withCookie('flovachat_tester', \App\Services\FlovaChat\Testers::cookieValue());  // JSON calls send cookies only withCredentials
+        $this->assertStringContainsString('Tester mode is on', $this->get('/chat?tester=1')->getContent());
+        $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertOk();
+        $this->as(self::BOB)->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi from another wallet'])->assertOk();
+        $this->postJson('/chat/history', ['flow_id' => 7])->assertJson(['tester' => true]);
+        // a rotated secret revokes old cookies
+        config(['flovachat.tester_secret' => self::SECRET.'-rotated']);
+        $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'still?'])->assertStatus(403);
+        // not in testers mode: the link is a plain 404
+        config(['flovachat.access' => 'open']);
+        $this->get('/chat/tester/'.self::SECRET.'-rotated')->assertNotFound();
+    }
+
+    public function test_mainnet_switch_blocks_the_subscription_engine_unless_turned_on(): void
+    {
+        $this->gateway();
+        config(['services.flow.network' => 'mainnet', 'flovachat.subscription_on_mainnet' => false]);
+        $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertStatus(503)->assertJson(['error' => 'resting']);
+        $this->postJson('/chat/history', ['flow_id' => 7])->assertJson(['resting' => true]);
+        Http::assertNothingSent();
+        $this->assertSame('mainnet_block', Spend::restingReason());
+
+        config(['flovachat.subscription_on_mainnet' => true]);
+        $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertOk();
+        Http::assertSent(fn (HttpRequest $q) => $q['network'] === 'mainnet');
+        // the switch never matters off-mainnet, nor for the plain OpenAI / stub providers
+        config(['flovachat.subscription_on_mainnet' => false, 'flovachat.provider' => 'stub', 'flovachat.tts_provider' => 'stub']);
+        $this->assertNull(Spend::restingReason());
+    }
+
+    public function test_voice_list_and_legacy_map_follow_the_voice_map(): void
+    {
+        $this->assertCount(48, Voices::all());
+        $this->assertFalse(Voices::allowed('fs2OqxduwXgp9foh2xjK'), 'official Callum replacement is 404 on our key');
+        $this->assertSame('J6QyEgpWnUhfFeU38ghG', Voices::resolve('N2lVS1w4EtoT3dr4eOWO'));  // Callum -> Craig
+        $this->assertSame('6WwXjDDEMyNmFG95zycZ', Voices::resolve('JBFqnCBsd6RMkjVDRZzb'));  // George -> Eldrin
+        $this->assertSame('80xg4eYwGZ1sSLTuoJW2', Voices::resolve('21m00Tcm4TlvDq8ikWAM'));  // legacy Rachel -> Isla
+        $map = json_decode(file_get_contents(resource_path('flovachat/voice-map.json')), true);
+        foreach (['default', 'legacy', 'dead'] as $g) {
+            foreach ($map[$g] as $from => $row) {
+                $this->assertTrue(Voices::allowed($row[0]), "$g $from -> {$row[0]} must be a curated voice");
+                $this->assertSame($row[0], Voices::resolve($from));
+            }
+        }
+    }
+
+    public function test_replace_voices_command_backs_up_and_rewrites_in_one_go(): void
+    {
+        $mk = fn (int $id, string $v) => GptAssistant::create(['flow_id' => $id, 'voice_id' => $v, 'description' => '', 'user_instruction' => '', 'suggestions' => []]);
+        $mk(101, 'JBFqnCBsd6RMkjVDRZzb');   // default (George)
+        $mk(102, 'JBFqnCBsd6RMkjVDRZzb');
+        $mk(103, '21m00Tcm4TlvDq8ikWAM');   // legacy (Rachel)
+        $mk(104, 'wViXBPUzp2ZZixB1xQuM');   // dead (Ryan)
+        $mk(105, 'OZ0L6eISlOejga3XjDFt');   // already curated
+        $mk(106, 'zzzzzzzzzzzzzzzzzzzz');   // unknown -> default voice
+
+        $this->artisan('flovachat:replace-voices', ['--dry-run' => true])
+            ->expectsOutputToContain('to change 5 (default 2, legacy 1, dead 1, unknown->default 1) · already curated 1')->assertSuccessful();
+        $this->assertSame('JBFqnCBsd6RMkjVDRZzb', GptAssistant::where('flow_id', 101)->value('voice_id'), 'dry run changes nothing');
+        $this->assertSame([], Storage::disk('local')->files('flovachat'));
+
+        $this->artisan('flovachat:replace-voices')->expectsOutputToContain('updated 5 personas')->assertSuccessful();
+        $this->assertSame(['6WwXjDDEMyNmFG95zycZ', '6WwXjDDEMyNmFG95zycZ', '80xg4eYwGZ1sSLTuoJW2', '10NkTYmU7tSz3Kkl3Lex', 'OZ0L6eISlOejga3XjDFt', '6WwXjDDEMyNmFG95zycZ'],
+            GptAssistant::orderBy('flow_id')->pluck('voice_id')->all());
+        $files = Storage::disk('local')->files('flovachat');
+        $this->assertCount(1, $files);
+        $this->assertMatchesRegularExpression('#^flovachat/voice-backup-\d{8}T\d{6}Z\.json$#', $files[0]);
+        $backup = json_decode(Storage::disk('local')->get($files[0]), true);
+        $this->assertCount(5, $backup['changes']);
+        $this->assertSame(['old' => 'JBFqnCBsd6RMkjVDRZzb', 'new' => '6WwXjDDEMyNmFG95zycZ'], array_intersect_key($backup['changes'][0], ['old' => 1, 'new' => 1]));
+        // second run: nothing left to change
+        $this->artisan('flovachat:replace-voices')->expectsOutputToContain('to change 0')->assertSuccessful();
     }
 }

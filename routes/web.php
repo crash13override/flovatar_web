@@ -422,6 +422,9 @@ Route::middleware('flovachat')->group(function () {
     Route::post('chat/persona', [\App\Http\Controllers\GptController::class, 'persona'])->name('chat.persona')->middleware('throttle:10,1');
     Route::post('chat/update', [\App\Http\Controllers\GptController::class, 'update'])->name('chat.update')->middleware('throttle:5,1');
     Route::post('chat/voice', [\App\Http\Controllers\GptController::class, 'voicePreview'])->name('chat.voice')->middleware('throttle:10,1');
+    // private testing (FLOVACHAT_ACCESS=testers): secret link -> tester cookie (404 for a wrong secret)
+    Route::get('chat/tester/{secret}', [\App\Http\Controllers\GptController::class, 'tester'])->name('chat.tester')
+        ->where('secret', '[A-Za-z0-9_-]{8,128}')->middleware('throttle:10,1');
     Route::get('chat/{flovatarId}', [\App\Http\Controllers\GptController::class, 'show'])->name('chat.show')
         ->where('flovatarId', '[^/]+')->middleware('throttle:60,1');
 });

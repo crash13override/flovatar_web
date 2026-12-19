@@ -12,6 +12,7 @@ export const ERROR_TEXT = {
     provider_error: 'Your Flovatar lost the signal for a moment. Please try again.',
     forbidden: 'Only the owner can edit this Flovatar, after unlocking FlovaChat.',
     bad_voice: 'Pick one of the listed voices.',
+    private_testing: 'FlovaChat is in private testing right now. It opens for everyone soon!',
 };
 
 /** {code, text, needsLogin} from an axios error (or a plain {status, data}). */

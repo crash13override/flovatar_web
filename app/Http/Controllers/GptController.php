@@ -11,6 +11,7 @@ use App\Services\FlovaChat\ChainBio;
 use App\Services\FlovaChat\FlovaChat;
 use App\Services\FlovaChat\Persona;
 use App\Services\FlovaChat\Refusal;
+use App\Services\FlovaChat\Testers;
 use App\Services\FlovaChat\Voices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -39,7 +40,7 @@ class GptController extends AuthController
             'description' => Persona::clean((string) $a->description, (int) config('flovachat.description_max') + 10),
         ])->filter(fn ($c) => isset($names[$c['flow_id']]))->values();
 
-        return view('chat.index', ['cards' => $cards]);
+        return view('chat.index', ['cards' => $cards, 'testers' => ['gated' => Testers::gated(), 'tester' => Testers::gated() && Testers::isTester(request())]]);
     }
 
     public function show($id)
@@ -56,6 +57,9 @@ class GptController extends AuthController
                 'owner' => strtolower((string) $flovatar->flow_address),
                 'unlocked' => ChainBio::indexedUnlocked($flovatar),
                 'chatAllowed' => FlovaChat::chatAllowed($flovatar),
+                // private testing: the same for every visitor (cache-safe); whether THIS browser is a tester comes
+                // from /chat/history
+                'testersOnly' => Testers::gated(),
                 'description' => (string) ($persona?->description ?? ''),
                 'voiceId' => Voices::resolve($persona?->voice_id),
                 'voices' => Voices::forEditor(),
@@ -77,8 +81,9 @@ class GptController extends AuthController
         if (! $flovatar) {
             return response()->json(['error' => 'not_found', 'message' => 'Flovatar not found.'], 404);
         }
+        $gate = ['access' => Testers::gated() ? 'testers' : 'public', 'tester' => Testers::gated() && Testers::isTester($request)];
         if (! $address) {
-            return ['authenticated' => false, 'messages' => []];
+            return ['authenticated' => false, 'messages' => []] + $gate;
         }
         $persona = FlovaChat::personaFor($flovatar);
         $thread = $persona ? GptThread::where('gpt_assistant_id', $persona->id)->where('flow_address', $address)->first() : null;
@@ -91,7 +96,22 @@ class GptController extends AuthController
             'messages' => $messages->map(fn ($m) => self::messageJson($m))->all(),
             'remaining' => max(0, $limit - \App\Services\FlovaChat\Spend::messagesToday($address)),
             'resting' => \App\Services\FlovaChat\Spend::restingReason() !== null,
-        ];
+        ] + $gate;
+    }
+
+    /**
+     * Private testing (FLOVACHAT_ACCESS=testers): /chat/tester/{secret} sets the long-lived tester cookie in this browser
+     * (survives wallet switches) and goes to the showroom. Wrong secret or not in testers mode: a plain 404.
+     */
+    public function tester(Request $request, string $secret)
+    {
+        abort_unless(Testers::gated() && Testers::secretMatches($secret), 404);
+
+        return redirect('/chat?tester=1')
+            ->withCookie(cookie((string) config('flovachat.tester_cookie'), Testers::cookieValue(), 60 * 24 * (int) config('flovachat.tester_days'),
+                '/', null, $request->isSecure(), true, false, 'lax'))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('Referrer-Policy', 'no-referrer');
     }
 
     public function sendMessage(Request $request)
@@ -109,6 +129,9 @@ class GptController extends AuthController
             return response()->json(['error' => 'not_found', 'message' => 'Flovatar not found.'], 404);
         }
 
+        if (! Testers::allows($request)) {
+            return Testers::refusal()->toResponse();  // private testing: nothing reaches a provider
+        }
         try {
             $turn = $this->chat->send($flovatar, $address, (string) $request->input('message'), $request->ip());
         } catch (Refusal $r) {
@@ -127,6 +150,9 @@ class GptController extends AuthController
         $address = $this->authenticatedFlowAddress();
         if (! $address) {
             return response()->json(['error' => 'login_required', 'message' => 'Connect and verify your wallet to listen.'], 401);
+        }
+        if (! Testers::allows($request)) {
+            return Testers::refusal()->toResponse();
         }
         $request->validate(['message_id' => 'required|integer|min:1']);
         $message = GptMessage::where('id', (int) $request->input('message_id'))->where('role', 'assistant')->where('flow_address', $address)->first();
@@ -195,6 +221,9 @@ class GptController extends AuthController
     {
         if (! $this->authenticatedFlowAddress()) {
             return response()->json(['error' => 'login_required', 'message' => 'Connect and verify your wallet.'], 401);
+        }
+        if (! Testers::allows($request)) {
+            return Testers::refusal()->toResponse();
         }
         $voice = (string) $request->input('voice_id');
         if (! Voices::allowed($voice)) {

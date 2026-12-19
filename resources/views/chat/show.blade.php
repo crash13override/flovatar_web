@@ -70,6 +70,7 @@
                     </div>
                 </div>
 
+                <p class="fc-note warn" x-show="privateTesting && !error" x-cloak data-flovachat="private-testing">FlovaChat is in private testing right now. It opens for everyone soon!</p>
                 <p class="fc-note err" x-show="error" x-cloak x-text="error" data-flovachat="error"></p>
                 <div class="fc-note" x-show="needsLogin || (!authed && loaded)" x-cloak data-flovachat="login">
                     <span x-text="wallet ? 'Your wallet is connected. Verify it once with a free signature (no transaction) to chat.' : 'Connect your wallet to chat. Anyone with a Flow wallet can talk with any Flovatar.'"></span>
@@ -77,8 +78,8 @@
                             x-text="verifying ? 'Check your wallet…' : (wallet ? 'Verify wallet (free signature)' : 'Connect wallet')"></button>
                 </div>
                 <form class="fc-form" @submit.prevent="send()">
-                    <input class="fc-input" type="text" x-model="message" x-bind:maxlength="cfg.maxInput" placeholder="Type a message…" aria-label="Message" autocomplete="off" data-flovachat="input">
-                    <button type="submit" class="fc-btn" x-bind:disabled="sending || !message.trim()" data-flovachat="send">Send</button>
+                    <input class="fc-input" type="text" x-model="message" x-bind:maxlength="cfg.maxInput" x-bind:disabled="lockedOut" placeholder="Type a message…" aria-label="Message" autocomplete="off" data-flovachat="input">
+                    <button type="submit" class="fc-btn" x-bind:disabled="sending || lockedOut || !message.trim()" data-flovachat="send">Send</button>
                 </form>
                 <div class="fc-meta">
                     <span x-show="remaining !== null" x-cloak x-text="remaining + ' messages left today'"></span>

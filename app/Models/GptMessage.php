@@ -14,6 +14,7 @@ class GptMessage extends Model
 
     protected $casts = [
         'usd' => 'float',
+        'usd_equiv' => 'float',
         'tts_usd' => 'float',
         'tts_at' => 'datetime',
     ];

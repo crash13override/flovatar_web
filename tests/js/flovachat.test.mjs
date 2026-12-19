@@ -58,7 +58,7 @@ test('owner edit needs owner + unlock; chain bio read', () => {
     assert.equal(chainUnlocked(null), null);
 });
 
-function component(axiosPost) {
+function component(axiosPost, extraCfg = {}) {
     const src = fs.readFileSync(path.join(root, 'resources/js/app/chat.js'), 'utf8').replace(/^import .*$/gm, '');
     const core = {chatError, mergeMessages, prepareMessage, avatarSvg, nextMouth, canEdit, chainUnlocked};
     const found = {};
@@ -71,7 +71,7 @@ function component(axiosPost) {
     const ctx = {...core, Alpine: {data: (n, f) => { found[n] = f; }}, window, location: {hash: ''}, Audio: class { play() { return Promise.resolve(); } pause() {} },
         URL: {createObjectURL: () => 'blob:x'}, Blob: class {}, setTimeout, clearInterval, setInterval, console};
     vm.runInNewContext(src, ctx);
-    const c = found.flovaChat({flowId: 7, owner: '0xowner', maxInput: 20, avatar: {before: '', after: '', mouth: 'M', mouths: ['N']}});
+    const c = found.flovaChat({flowId: 7, owner: '0xowner', maxInput: 20, avatar: {before: '', after: '', mouth: 'M', mouths: ['N']}, ...extraCfg});
     c.$nextTick = (f) => f();
     c.$refs = {};
     return {c, window, listeners};
@@ -138,4 +138,31 @@ test('play: TTS fetched once per message, mouth animates, replay uses the cached
     await c.play(m);
     assert.equal(calls.filter(([u]) => u === '/chat/tts').length, 1);
     c.stopAudio();
+});
+
+test('private testing: non-testers see the notice and are locked out, testers chat', async () => {
+    assert.equal(chatError({response: {status: 403, data: {error: 'private_testing'}}}).text, 'FlovaChat is in private testing right now. It opens for everyone soon!');
+    let tester = false;
+    const {c} = component(async (url, body) => {
+        if (url === '/chat/history') return {data: {authenticated: true, messages: [], remaining: 30, access: 'testers', tester}};
+        const e = new Error('x'); e.response = {status: 403, data: {error: 'private_testing', message: 'FlovaChat is in private testing right now.'}}; throw e;
+    }, {testersOnly: true});
+    assert.equal(c.privateTesting, true);   // unknown yet: notice shown, but login stays possible
+    assert.equal(c.lockedOut, false);
+    c.init();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(c.tester, false);
+    assert.equal(c.lockedOut, true);
+    tester = true;
+    await c.loadHistory();
+    assert.equal(c.privateTesting, false);
+    assert.equal(c.lockedOut, false);
+    // the server still has the last word: a refused send flips the state back
+    c.message = 'hi';
+    await c.send();
+    assert.equal(c.tester, false);
+    assert.match(c.error, /private testing/);
+    // public mode: no notice at all
+    const pub = component(async () => ({data: {authenticated: true, messages: []}})).c;
+    assert.equal(pub.privateTesting, false);
 });
