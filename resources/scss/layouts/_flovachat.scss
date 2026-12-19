@@ -48,17 +48,17 @@ $fc-sky: #7fd3ff;
 .fc-layout { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 28px; align-items: start;
   @include media('<desktop') { grid-template-columns: 1fr; } }
 
-.fc-device { position: relative; background: $fc-frame; border: 3px solid #000; border-radius: 36px; padding: 16px 48px;
+.fc-device { position: relative; overflow: hidden; background: $fc-frame; border: 3px solid #000; border-radius: 36px; padding: 16px 48px;
   box-shadow: inset 0 0 10px 10px rgba(0, 0, 0, .2);
-  .fc-ctl { position: absolute; top: 0; bottom: 0; width: 44px; display: flex; align-items: center; pointer-events: none;
-    img { width: 100%; } &.l { left: 2px; } &.r { right: 2px; } }
+  .fc-ctl { position: absolute; top: 12px; bottom: 12px; width: 40px; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; } &.l { left: 4px; } &.r { right: 4px; } }
   .fc-screen { position: relative; background: radial-gradient(circle at 50% 30%, #3a2276, $fc-ink 70%); border: 3px solid #000; border-radius: 14px; overflow: hidden; aspect-ratio: 1 / 1;
     > div, > img { position: absolute; inset: 0; width: 100%; height: 100%; }
     svg { width: 100%; height: 100%; display: block; }
     &.talking > div { animation: fc-bob .35s ease-in-out infinite alternate; } }
   .fc-gear { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(0, 0, 0, .55); border: 0; border-radius: 50%; padding: 6px; cursor: pointer; line-height: 0;
     svg { width: 22px; height: 22px; } }
-  @include media('<tablet') { padding: 12px 36px; .fc-ctl { width: 32px; } }
+  @include media('<tablet') { padding: 12px 34px; .fc-ctl { width: 28px; } }
 }
 @keyframes fc-bob { from { transform: translateY(0); } to { transform: translateY(-1.5%); } }
 
@@ -72,7 +72,8 @@ $fc-sky: #7fd3ff;
   min-height: 520px; max-height: calc(100vh - 160px);
   @include media('<desktop') { max-height: none; min-height: 420px; } }
 .fc-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; min-height: 240px; }
-.fc-msg { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-wrap;
+.fc-msg { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere;
+  > span { white-space: pre-wrap; }
   &.user { align-self: flex-end; background: #e9e6f2; color: $fc-ink; border-bottom-right-radius: 6px; }
   &.assistant { align-self: flex-start; background: $fc-purple; color: #fff; border-bottom-left-radius: 6px; }
   .fc-play { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; background: rgba(0, 0, 0, .25); color: #fff; border: 0; border-radius: 999px;
@@ -103,6 +104,7 @@ $fc-sky: #7fd3ff;
     background: rgba(0, 0, 0, .35); color: #fff; padding: 8px 12px; font-size: 15px; font-family: inherit;
     &:focus { outline: none; border-color: $fc-yellow; } }
   select option { color: #000; }
+  textarea, select { font-family: $roboto-condensed !important; text-transform: none !important; letter-spacing: 0 !important; }
   .fc-row { display: flex; gap: 8px; align-items: center; select { flex: 1; } }
   .fc-count { font-size: 12px; opacity: .6; text-align: right; }
   .fc-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }

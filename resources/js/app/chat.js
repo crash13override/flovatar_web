@@ -58,13 +58,14 @@ Alpine.data('flovaChat', (cfg) => ({
             }
         });
         // owner tools: read the unlock state from chain once the wallet shows the owner is here
-        const ownerCheck = () => {
-            this.wallet = (window.user && window.user.addr) ? String(window.user.addr).toLowerCase() : null;
+        const ownerCheck = (u) => {
+            const user = u || window.user;
+            this.wallet = (user && user.addr) ? String(user.addr).toLowerCase() : null;
             if (this.wallet && this.wallet === this.cfg.owner && window.getFlovatar) {
                 window.getFlovatar(this.cfg.owner, this.cfg.flowId);
             }
         };
-        window.addEventListener('user-loaded', () => setTimeout(ownerCheck, 0));
+        window.addEventListener('user-loaded', (e) => setTimeout(() => ownerCheck(e.detail && e.detail.user), 0));
         window.addEventListener('logged-out', () => { this.wallet = null; });
         ownerCheck();
         if (location.hash === '#edit') {
