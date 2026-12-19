@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
-import {chatError, mergeMessages, prepareMessage, avatarSvg, nextMouth, canEdit, chainUnlocked} from '../../resources/js/app/chat-core.mjs';
+import {chatError, mergeMessages, prepareMessage, avatarSvg, nextMouth, canEdit, chainUnlocked, draftKey, parseDraft} from '../../resources/js/app/chat-core.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -60,7 +60,7 @@ test('owner edit needs owner + unlock; chain bio read', () => {
 
 function component(axiosPost, extraCfg = {}) {
     const src = fs.readFileSync(path.join(root, 'resources/js/app/chat.js'), 'utf8').replace(/^import .*$/gm, '');
-    const core = {chatError, mergeMessages, prepareMessage, avatarSvg, nextMouth, canEdit, chainUnlocked};
+    const core = {chatError, mergeMessages, prepareMessage, avatarSvg, nextMouth, canEdit, chainUnlocked, draftKey, parseDraft};
     const found = {};
     const listeners = {};
     const window = {
@@ -166,3 +166,26 @@ test('private testing: non-testers see the notice and are locked out, testers ch
     const pub = component(async () => ({data: {authenticated: true, messages: []}})).c;
     assert.equal(pub.privateTesting, false);
 });
+
+test('editor offers settings left over from the unlock popup; locked Flovatar -> unlock link', async () => {
+    const {c, window} = component(async (url) => (url === '/chat/persona'
+        ? {data: {description: 'server', user_instruction: '', voice_id: 'eldrin'}} : {data: {authenticated: true, messages: [], chatAllowed: true, unlocked: true}}),
+    {owner: '0xaaaa', unlocked: true, voices: [{id: 'eldrin'}, {id: 'craig'}]});
+    const store = {[draftKey(7)]: JSON.stringify({description: 'from popup', user_instruction: 'notes', voice_id: 'craig'})};
+    window.localStorage = {getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; }};
+    c.init();
+    await new Promise((r) => setTimeout(r, 0));
+    await c.openEditor();
+    assert.equal(c.draft.description, 'from popup');
+    c.useDraft();
+    assert.deepEqual([c.form.description, c.form.voice_id, c.draft], ['from popup', 'craig', null]);
+    c.forgetDraft();
+    assert.equal(store[draftKey(7)], undefined);
+
+    const locked = component(async () => ({data: {authenticated: true, messages: [], chatAllowed: false, unlocked: false}}), {owner: '0xaaaa', unlocked: false, chatAllowed: false, unlockedOnly: true}).c;
+    locked.init();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(locked.chatAllowed, false);
+    assert.equal(locked.unlockUrl(), '/flovatars/7#unlock-chat');
+});
+

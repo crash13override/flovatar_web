@@ -27,7 +27,6 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
     foundAddress: '',
     flovatarStory: '',
     showSale: false,
-    showChatUnlock: false,
     showGift: false,
     currentGiftAddress: '',
     currentCreatorName: null,
@@ -418,12 +417,6 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
         if(this.isOwned() && this.isFlovatar() && this.loggedIn()){
             //console.log('set name execute');
             window.flovatarUnlock3d(this.flovatar.id);
-        }
-    },
-    unlockChat(){
-        this.showChatUnlock = false;
-        if(this.isOwned() && this.isFlovatar() && this.loggedIn() && window.flovatarUnlockChat){
-            window.flovatarUnlockChat(this.flovatar.id);
         }
     },
     refreshAvatar(){

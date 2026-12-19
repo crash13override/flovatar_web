@@ -93,8 +93,14 @@ class FlovaChat
         );
     }
 
+    /** The asking wallet owns this Flovatar AND FlovaChat is unlocked (chain read, short cache; DB copy as fallback). */
     public function isOwnerWithUnlock(Flovatar $flovatar, string $address): bool
     {
+        $state = app(ChainBio::class)->cachedState($flovatar, $address);
+        if ($state !== null) {
+            return $state['owner'] === strtolower($address) && $state['unlocked'];
+        }
+
         return strtolower((string) $flovatar->flow_address) === $address && ChainBio::indexedUnlocked($flovatar);
     }
 
@@ -108,10 +114,13 @@ class FlovaChat
         return (int) config($this->isOwnerWithUnlock($flovatar, $address) ? 'flovachat.daily_tts_unlocked' : 'flovachat.daily_tts');
     }
 
-    /** Access mode: 'unlocked' = only Flovatars with FlovaChat unlocked on chain (indexed bio.chat) can be chatted with. */
-    public static function chatAllowed(Flovatar $flovatar): bool
+    /**
+     * Access mode: 'unlocked' = only Flovatars with FlovaChat unlocked ON CHAIN can be chatted with (ChainBio::unlocked:
+     * chain read with a short cache that POST /chat/refresh busts right after an unlock; never only the DB row).
+     */
+    public static function chatAllowed(Flovatar $flovatar, ?string $address = null): bool
     {
-        return config('flovachat.access') !== 'unlocked' || ChainBio::indexedUnlocked($flovatar);
+        return config('flovachat.access') !== 'unlocked' || app(ChainBio::class)->unlocked($flovatar, $address);
     }
 
     public static function assertAwake(): void
@@ -135,7 +144,7 @@ class FlovaChat
         if (mb_strlen($text) > $max) {
             throw new Refusal('too_long', 422, "Please keep your message under {$max} characters.");
         }
-        if (! self::chatAllowed($flovatar)) {
+        if (! self::chatAllowed($flovatar, $address)) {
             throw new Refusal('locked', 403, "This Flovatar's FlovaChat isn't unlocked yet. Its owner can unlock it for Đ5,000.");
         }
         self::assertAwake();

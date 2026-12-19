@@ -420,7 +420,9 @@ Route::middleware('flovachat')->group(function () {
     Route::post('chat/send', [\App\Http\Controllers\GptController::class, 'sendMessage'])->name('chat.send')->middleware('throttle:10,1');
     Route::post('chat/tts', [\App\Http\Controllers\GptController::class, 'tts'])->name('chat.tts')->middleware('throttle:12,1');
     Route::post('chat/persona', [\App\Http\Controllers\GptController::class, 'persona'])->name('chat.persona')->middleware('throttle:10,1');
-    Route::post('chat/update', [\App\Http\Controllers\GptController::class, 'update'])->name('chat.update')->middleware('throttle:5,1');
+    Route::post('chat/update', [\App\Http\Controllers\GptController::class, 'update'])->name('chat.update')->middleware('throttle:10,1');
+    // re-read one Flovatar on chain + sync this site's DB row (after a sealed unlock; no indexer/queue needed)
+    Route::post('chat/refresh', [\App\Http\Controllers\GptController::class, 'refresh'])->name('chat.refresh')->middleware('throttle:20,1');
     Route::post('chat/voice', [\App\Http\Controllers\GptController::class, 'voicePreview'])->name('chat.voice')->middleware('throttle:10,1');
     // private testing (FLOVACHAT_ACCESS=testers): secret link -> tester cookie (404 for a wrong secret)
     Route::get('chat/tester/{secret}', [\App\Http\Controllers\GptController::class, 'tester'])->name('chat.tester')

@@ -22,6 +22,7 @@ import {flovatarSetNameTx} from './flow/flovatar-set-name.tx';
 import {flovatarSetPositionTx} from './flow/flovatar-set-position.tx';
 import {flovatarUnlock3dTx} from './flow/flovatar-unlock-3d.tx';
 import {flovatarUnlockChatTx} from './flow/flovatar-unlock-chat.tx';
+import {getDustBalanceScript} from './flow/get-dust-balance.script';
 import {flovatarAddStoryTx} from './flow/flovatar-add-story.tx';
 import {flobotAddBackgroundTx} from './flow/flobot-add-background.tx';
 import {flobotRemoveBackgroundTx} from './flow/flobot-remove-background.tx';
@@ -2227,6 +2228,31 @@ window.flovatarUnlockChat = async function(flovatarId){
     } catch(error){
         window.dispatch('transaction-error', {message: error});
     }
+}
+
+// FlovaChat unlock popup on the Flovatar page (resources/js/app/chat-unlock.js): the same transaction (same file, so the
+// passkey template pin is unchanged), but promise-based and without the global loader: the popup shows its own steps.
+// onStage('wallet') -> wallet prompt open; onStage('sealing', txId) -> sent. Resolves with the txId once SEALED without
+// error; rejects (Error with the wallet / chain message) when declined or failed: nothing to save then.
+window.flovatarUnlockChatSealed = async function(flovatarId, onStage){
+    if(onStage){ onStage('wallet'); }
+    const txId = await flovatarUnlockChatTx(flovatarId);
+    if(onStage){ onStage('sealing', txId); }
+    const transaction = await fcl.tx(txId).onceSealed();
+    const err = window.transError(transaction);
+    if(err){
+        throw new Error(err);
+    }
+    window.dispatch('flovatar-chat-unlocked', {flovatarId: flovatarId, txId: txId});
+    if(window.user && window.user.addr){
+        window.getFlovatar(window.user.addr, flovatarId);
+    }
+    return txId;
+}
+
+// ĐUST balance of a wallet as a Number (0 when it has no ĐUST vault; null when the read fails).
+window.getDustBalance = async function(address){
+    try { return Number(await getDustBalanceScript(address)); } catch(e){ console.log('dust balance read failed', e); return null; }
 }
 
 

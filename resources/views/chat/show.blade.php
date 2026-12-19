@@ -12,7 +12,7 @@
 @php($fcAvatar = $chat['avatar'])
 @php($fcCfg = array_merge($chat, ['avatar' => $fcAvatar ? ['mouth' => $fcAvatar['mouth'], 'mouths' => $fcAvatar['mouths'], 'before' => '', 'after' => ''] : null]))
 <script>window.__flovachat = @json($fcCfg);</script>
-<section class="fc fc-chat" x-data="flovaChat(window.__flovachat)" data-flovachat="chat" @keydown.escape.window="showEditor = false; showUnlock = false">
+<section class="fc fc-chat" x-data="flovaChat(window.__flovachat)" data-flovachat="chat" @keydown.escape.window="showEditor = false">
     <div class="container">
         <p class="fc-eyebrow"><a href="/chat" style="color: inherit">FlovaChat</a></p>
         <div class="fc-layout">
@@ -38,7 +38,7 @@
                     <p class="fc-desc" x-text="cfg.description || 'Say hi! I crash-landed on Earth in 2021 and I have stories to tell.'">{{ $chat['description'] !== '' ? $chat['description'] : 'Say hi! I crash-landed on Earth in 2021 and I have stories to tell.' }}</p>
                     <div class="fc-actions">
                         <a class="fc-btn ghost small" href="/flovatars/{{ $chat['flowId'] }}">Flovatar page</a>
-                        <button type="button" class="fc-btn small" x-show="isOwner() && !unlocked" x-cloak @click.prevent="showUnlock = true" data-flovachat="unlock-open">Unlock FlovaChat · Đ5,000</button>
+                        <a class="fc-btn small" x-show="isOwner() && !unlocked" x-cloak x-bind:href="unlockUrl()" data-flovachat="unlock-open">Unlock FlovaChat · Đ5,000</a>
                         <button type="button" class="fc-btn small" x-show="canEdit()" x-cloak @click.prevent="openEditor()">Edit persona &amp; voice</button>
                     </div>
                 </div>
@@ -61,23 +61,31 @@
                         </div>
                     </template>
                     <div class="fc-typing" x-show="sending" x-cloak aria-label="Typing"><i></i><i></i><i></i></div>
-                    <div class="fc-empty" x-show="messages.length === 0 && !sending">
+                    <div class="fc-empty" x-show="messages.length === 0 && !sending && chatAllowed"{!! $chat['chatAllowed'] ? '' : ' x-cloak' !!}>
                         <p x-show="!resting">Say hi to {{ $chat['name'] }}! Ask about Flova, Dust, or where the last porthole took them.</p>
                         <p x-show="resting" x-cloak>FlovaChat is resting for a while. Please come back later!</p>
-@if(! $chat['chatAllowed'])
-                        <p class="fc-note warn">This Flovatar's FlovaChat isn't unlocked yet. Its owner can unlock it for Đ5,000.</p>
-@endif
+                    </div>
+                    {{-- FLOVACHAT_ACCESS=unlocked and this Flovatar has not unlocked FlovaChat (chain read) --}}
+                    <div class="fc-locked" x-show="!chatAllowed"{!! $chat['chatAllowed'] ? ' x-cloak' : '' !!} data-flovachat="locked">
+                        <p>{{ $chat['name'] }} can't talk yet: its FlovaChat isn't unlocked.</p>
+                        <p x-show="isOwner()" x-cloak data-flovachat="locked-owner">It's yours! Unlock it on its Flovatar page: pick its greeting, character and voice, then burn Đ5,000.</p>
+                        <p x-show="!isOwner()">Its owner can unlock it for Đ5,000. Meanwhile, plenty of Flovatars are ready to chat.</p>
+                        <div class="fc-actions">
+                            <a class="fc-btn" x-show="isOwner()" x-cloak x-bind:href="unlockUrl()" data-flovachat="locked-unlock">Unlock chat</a>
+                            <a class="fc-btn" x-show="!isOwner()" href="/chat" data-flovachat="locked-showroom">Flovatars that can talk</a>
+                            <a class="fc-btn ghost" href="/flovatars/{{ $chat['flowId'] }}">Flovatar page</a>
+                        </div>
                     </div>
                 </div>
 
                 <p class="fc-note warn" x-show="privateTesting && !error" x-cloak data-flovachat="private-testing">FlovaChat is in private testing right now. It opens for everyone soon!</p>
                 <p class="fc-note err" x-show="error" x-cloak x-text="error" data-flovachat="error"></p>
-                <div class="fc-note" x-show="needsLogin || (!authed && loaded)" x-cloak data-flovachat="login">
+                <div class="fc-note" x-show="chatAllowed && (needsLogin || (!authed && loaded))" x-cloak data-flovachat="login">
                     <span x-text="wallet ? 'Your wallet is connected. Verify it once with a free signature (no transaction) to chat.' : 'Connect your wallet to chat. Anyone with a Flow wallet can talk with any Flovatar.'"></span>
                     <button type="button" class="fc-btn small" style="margin-left: 8px" @click.prevent="verifyWallet()" x-bind:disabled="verifying" data-flovachat="verify"
                             x-text="verifying ? 'Check your wallet…' : (wallet ? 'Verify wallet (free signature)' : 'Connect wallet')"></button>
                 </div>
-                <form class="fc-form" @submit.prevent="send()">
+                <form class="fc-form" @submit.prevent="send()" x-show="chatAllowed"{!! $chat['chatAllowed'] ? '' : ' x-cloak' !!}>
                     <input class="fc-input" type="text" x-model="message" x-bind:maxlength="cfg.maxInput" x-bind:disabled="lockedOut" placeholder="Type a message…" aria-label="Message" autocomplete="off" data-flovachat="input">
                     <button type="submit" class="fc-btn" x-bind:disabled="sending || lockedOut || !message.trim()" data-flovachat="send">Send</button>
                 </form>
@@ -89,24 +97,15 @@
         </div>
     </div>
 
-    {{-- owner: unlock (Đ5,000 burned on chain) --}}
-    <div class="fc-modal" x-show="showUnlock" x-cloak @click.self="showUnlock = false" role="dialog" aria-modal="true" data-flovachat="unlock-dialog">
-        <div class="fc-dialog">
-            <h2>Unlock FlovaChat</h2>
-            <p>Burn <span class="fc-price">Đ5,000</span> to give {{ $chat['name'] }} its own personality and voice: write its
-                public greeting and private character notes, and pick one of the voices. The ĐUST is burned on chain
-                (Flovatar.unlockChat) and the unlock stays with this Flovatar.</p>
-            <div class="fc-dialog-actions">
-                <button type="button" class="fc-btn ghost" @click.prevent="showUnlock = false">Cancel</button>
-                <button type="button" class="fc-btn" @click.prevent="unlockChat()" data-flovachat="unlock-confirm">Burn Đ5,000 and unlock</button>
-            </div>
-        </div>
-    </div>
-
     {{-- owner: persona editor (needs the unlock; server re-checks ownership + bio.chat on chain) --}}
     <div class="fc-modal" x-show="showEditor" x-cloak @click.self="showEditor = false" role="dialog" aria-modal="true" data-flovachat="editor">
         <div class="fc-dialog">
             <h2>Edit {{ $chat['name'] }}</h2>
+            <div class="fc-note warn" x-show="draft" x-cloak data-flovachat="editor-draft">
+                You have settings from the unlock that were not saved yet.
+                <button type="button" class="fc-btn small" style="margin-left: 6px" @click.prevent="useDraft()">Use them</button>
+                <button type="button" class="fc-btn ghost small" @click.prevent="forgetDraft()">Discard</button>
+            </div>
             <label for="fc-desc">Greeting <small>(public, shown on the chat page)</small></label>
             <textarea id="fc-desc" rows="2" x-model="form.description" x-bind:maxlength="cfg.descriptionMax" x-bind:disabled="editorBusy"></textarea>
             <div class="fc-count" x-text="(form.description || '').length + ' / ' + cfg.descriptionMax"></div>

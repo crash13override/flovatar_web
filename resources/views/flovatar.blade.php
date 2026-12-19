@@ -108,7 +108,9 @@
                                 <ul class="btns-list">
 
 @if(config('flovatar.chatEnabled'))
-                                    <li x-show="!chatUnlocked()">
+                                    {{-- FlovaChat (Luca 19 Dec): unlocked on chain (bio.chat == "true") -> Chat for every visitor (+ Edit persona for
+                                         its owner); not unlocked -> "Unlock chat" for the owner only (popup below); nobody else sees a chat button --}}
+                                    <li x-show="chatUnlocked()" x-cloak>
                                         <a class="btn btn-sm btn-green" x-bind:href="'/chat/'+mint()" data-flovachat="chat-button">
                                             <span class="inner">
                                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="20" height="20" style="margin-right: 3px;" aria-hidden="true">
@@ -117,6 +119,20 @@
                                                 Chat
                                             </span>
                                         </a>
+                                    </li>
+                                    <li x-show="chatUnlocked() && isOwned()" x-cloak>
+                                        <a class="btn btn-sm btn-lilac" x-bind:href="'/chat/'+mint()+'#edit'" data-flovachat="edit-persona"><span class="inner"><span class="long-label">Edit persona</span><span class="short-label">Persona</span></span></a>
+                                    </li>
+                                    <li x-show="isFlovatar() && !chatUnlocked() && isOwned()" x-cloak>
+                                        <button type="button" class="btn btn-sm btn-green" x-bind:disabled="!loggedIn()" data-flovachat="unlock-button"
+                                                @click.prevent.stop="$dispatch('flovachat-unlock-open', {flowId: flovatar ? flovatar.id : mint(), mint: mint(), name: name() ? name() : 'Flovatar #'+mint()})">
+                                            <span class="inner">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="20" height="20" style="margin-right: 3px;" aria-hidden="true">
+                                                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+                                                </svg>
+                                                Unlock chat
+                                            </span>
+                                        </button>
                                     </li>
 @endif
                                     <li>
@@ -154,31 +170,7 @@
                             </div>
                         </div>
 @if(config('flovatar.chatEnabled'))
-                        {{-- FlovaChat unlocked on chain (bio.chat == "true"): a clear "Chat with <name>" button for every visitor --}}
-                        <div class="fc-item-box fc-talk-box" x-show="isFlovatar() && chatUnlocked()" x-cloak data-flovachat="talk-box">
-                            <p><b x-text="name() ? name() : 'Flovatar #'+mint()"></b> has FlovaChat: talk with it and hear its voice.</p>
-                            <a class="fc-btn" x-bind:href="'/chat/'+mint()" data-flovachat="talk-button">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" width="18" height="18" aria-hidden="true" style="vertical-align: -4px; margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /></svg>
-                                <span x-text="'Chat with '+(name() ? name() : '#'+mint())"></span>
-                            </a>
-                        </div>
-                        {{-- FlovaChat owner tools: unlock (Đ5,000 burned, Flovatar.unlockChat) or edit the persona on /chat/{id} --}}
-                        <div class="fc-item-box" x-show="isOwned() && isFlovatar()" x-cloak data-flovachat="item-owner">
-                            <p x-show="!chatUnlocked()">FlovaChat: burn Đ5,000 to give your Flovatar its own personality and voice.</p>
-                            <p x-show="chatUnlocked()">FlovaChat is unlocked: edit your Flovatar's personality and voice.</p>
-                            <button type="button" class="fc-btn" x-show="!chatUnlocked()" x-bind:disabled="!loggedIn()" @click.prevent="showChatUnlock = true" data-flovachat="item-unlock">Unlock · Đ5,000</button>
-                            <a class="fc-btn ghost" x-show="chatUnlocked()" x-bind:href="'/chat/'+mint()+'#edit'">Edit persona</a>
-                        </div>
-                        <div class="fc-modal" x-show="showChatUnlock" x-cloak @click.self="showChatUnlock = false" @keydown.escape.window="showChatUnlock = false" role="dialog" aria-modal="true" data-flovachat="item-unlock-dialog">
-                            <div class="fc-dialog">
-                                <h2>Unlock FlovaChat</h2>
-                                <p>Burn <span class="fc-price">Đ5,000</span> to give <b x-text="name() ? name() : 'Flovatar #'+mint()"></b> its own personality and voice on FlovaChat. The ĐUST is burned on chain and the unlock stays with this Flovatar.</p>
-                                <div class="fc-dialog-actions">
-                                    <button type="button" class="fc-btn ghost" @click.prevent="showChatUnlock = false">Cancel</button>
-                                    <button type="button" class="fc-btn" @click.prevent="unlockChat()" data-flovachat="item-unlock-confirm">Burn Đ5,000 and unlock</button>
-                                </div>
-                            </div>
-                        </div>
+                        @include('partials.flovachat-unlock')
 @endif
                     </div>
 

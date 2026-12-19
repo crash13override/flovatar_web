@@ -15,7 +15,7 @@
         <p class="fc-eyebrow">FlovaChat</p>
         <h1 class="fc-title">Talk with any Flovatar</h1>
         <p class="fc-lead">Every Flovatar crash-landed on Earth with a story to tell. Pick one below, or open any Flovatar
-            page and press <b>Chat</b>. Owners can unlock FlovaChat for Đ5,000 to give their Flovatar its own personality and voice.</p>
+            page and press <b>Chat</b>. Owners can unlock FlovaChat for Đ5,000 on their Flovatar's page (<b>Unlock chat</b>) to give it its own personality and voice.</p>
 @if($testers['gated'])
         <p class="fc-note {{ $testers['tester'] ? '' : 'warn' }}" data-flovachat="tester-state">{{ $testers['tester']
             ? 'Tester mode is on in this browser: you can chat with any wallet you connect.'
@@ -23,7 +23,7 @@
 @endif
 
         @if($cards->isEmpty())
-        <p class="fc-note">No Flovatar has written its greeting yet. Open any Flovatar page and press <b>Chat</b>.</p>
+        <p class="fc-note">{{ ($unlockedOnly ?? false) ? 'No Flovatar has unlocked FlovaChat yet. Own one? Open its page and press Unlock chat.' : 'No Flovatar has written its greeting yet. Open any Flovatar page and press Chat.' }}</p>
         @endif
         <div class="fc-grid">
             @foreach($cards as $card)

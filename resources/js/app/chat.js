@@ -1,5 +1,5 @@
 import Alpine from "alpinejs";
-import {chatError, mergeMessages, prepareMessage, avatarSvg, nextMouth, canEdit, chainUnlocked} from './chat-core.mjs';
+import {chatError, mergeMessages, prepareMessage, avatarSvg, nextMouth, canEdit, chainUnlocked, draftKey, parseDraft} from './chat-core.mjs';
 
 // FlovaChat page (/chat/{id}; resources/views/chat/show.blade.php). Server: App\Http\Controllers\GptController.
 // The HTML is the same for every visitor; the conversation loads from /chat/history with the wallet session.
@@ -28,11 +28,12 @@ Alpine.data('flovaChat', (cfg) => ({
     // owner tools
     unlockedChain: null,
     showEditor: false,
-    showUnlock: false,
     editorBusy: false,
     editorError: '',
     editorSaved: false,
     form: {description: '', user_instruction: '', voice_id: ''},
+    draft: null, // settings typed in the Flovatar page's unlock popup that were not saved yet (localStorage)
+    chatAllowedNow: null, // fresh from /chat/history (chain read); null = use the page's value
 
     init() {
         this.audio = new Audio();
@@ -54,7 +55,6 @@ Alpine.data('flovaChat', (cfg) => ({
         window.addEventListener('flovatar-chat-unlocked', (e) => {
             if (e.detail && String(e.detail.flovatarId) === String(this.cfg.flowId)) {
                 this.unlockedChain = true;
-                this.showUnlock = false;
                 this.openEditor();
             }
         });
@@ -95,6 +95,8 @@ Alpine.data('flovaChat', (cfg) => ({
             if (typeof d.remaining === 'number') this.remaining = d.remaining;
             this.resting = !!d.resting;
             if (d.access === 'testers') this.tester = !!d.tester;
+            if (typeof d.chatAllowed === 'boolean') this.chatAllowedNow = d.chatAllowed;
+            if (typeof d.unlocked === 'boolean') this.unlockedChain = d.unlocked;
             this.loaded = true;
             this.scrollDown();
         } catch (e) {
@@ -107,6 +109,17 @@ Alpine.data('flovaChat', (cfg) => ({
     },
     get lockedOut() {
         return !!this.cfg.testersOnly && this.tester === false;
+    },
+
+    // FLOVACHAT_ACCESS=unlocked: only Flovatars with FlovaChat unlocked on chain can talk
+    get chatAllowed() {
+        if (this.chatAllowedNow !== null) return this.chatAllowedNow;
+        if (this.cfg.unlockedOnly && this.unlockedChain !== null) return this.unlockedChain;
+        return this.cfg.chatAllowed !== false;
+    },
+    // the unlock lives on the Flovatar page (popup with the settings + Đ5,000 burn)
+    unlockUrl() {
+        return '/flovatars/' + this.cfg.flowId + '#unlock-chat';
     },
 
     get unlocked() {
@@ -234,13 +247,14 @@ Alpine.data('flovaChat', (cfg) => ({
         this.editorError = '';
         this.editorSaved = false;
         if (!this.isOwner()) return;
-        if (!this.unlocked) { this.showUnlock = true; return; }
+        if (!this.unlocked) { window.location.href = this.unlockUrl(); return; }
         this.showEditor = true;
         if (!this.authed) { this.editorError = chatError({status: 401}).text; this.needsLogin = true; return; }
         this.editorBusy = true;
         try {
             const res = await window.axios.post('/chat/persona', {flow_id: this.cfg.flowId});
             this.form = {description: res.data.description || '', user_instruction: res.data.user_instruction || '', voice_id: res.data.voice_id || this.cfg.voiceId};
+            try { this.draft = parseDraft(window.localStorage.getItem(draftKey(this.cfg.flowId))); } catch (x) { this.draft = null; }
         } catch (e) {
             this.editorError = chatError(e).text;
         } finally {
@@ -257,6 +271,7 @@ Alpine.data('flovaChat', (cfg) => ({
             this.cfg.voiceId = res.data.voice_id || this.cfg.voiceId;
             this.audioUrls = {};
             this.editorSaved = true;
+            this.forgetDraft();
             setTimeout(() => { this.showEditor = false; this.editorSaved = false; }, 900);
         } catch (e) {
             this.editorError = chatError(e).text;
@@ -276,9 +291,16 @@ Alpine.data('flovaChat', (cfg) => ({
         }
     },
 
-    unlockChat() {
-        this.showUnlock = false;
-        window.flovatarUnlockChat(this.cfg.flowId);
+    // settings from the unlock popup that could not be saved there: fill the editor with them (saved on Save)
+    useDraft() {
+        if (!this.draft) return;
+        const ok = (this.cfg.voices || []).some((v) => v.id === this.draft.voice_id);
+        this.form = {description: this.draft.description, user_instruction: this.draft.user_instruction, voice_id: ok ? this.draft.voice_id : this.form.voice_id};
+        this.draft = null;
+    },
+    forgetDraft() {
+        this.draft = null;
+        try { window.localStorage.removeItem(draftKey(this.cfg.flowId)); } catch (x) { /* ignore */ }
     },
 
     scrollDown() {

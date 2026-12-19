@@ -85,3 +85,97 @@ export function chainUnlocked(flovatar) {
     const bio = flovatar.bio || (flovatar.metadata && flovatar.metadata.bio) || null;
     return !!(bio && bio.chat === 'true');
 }
+
+// ---- unlock popup (Flovatar page, resources/js/app/chat-unlock.js) ----
+
+/** Đ burned by Flovatar.unlockChat (the contract's pre-condition: exactly 5000.0). */
+export const UNLOCK_PRICE = 5000;
+
+/** localStorage key of the settings typed in the unlock popup (kept until saved, offered by the /chat/{id}#edit editor). */
+export function draftKey(flowId) {
+    return 'flovachat:unlock-draft:' + flowId;
+}
+
+/** A stored draft -> {description, user_instruction, voice_id} or null. */
+export function parseDraft(raw) {
+    if (!raw) return null;
+    try {
+        const d = JSON.parse(raw);
+        if (!d || typeof d !== 'object') return null;
+        const out = {description: String(d.description || ''), user_instruction: String(d.user_instruction || ''), voice_id: String(d.voice_id || '')};
+        return (out.description || out.user_instruction || out.voice_id) ? out : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+/** Đ5,000 / Đ6,251.17 style. */
+export function fmtDust(n) {
+    const v = Number(n) || 0;
+    return 'Đ' + v.toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+}
+
+/**
+ * Checks before ANY transaction: lengths, a listed voice, a known ĐUST balance >= the price.
+ * cfg: {descriptionMax, instructionMax, voices: [{id}], price}. Returns {ok, error, field}.
+ */
+export function validateUnlock(form, cfg, balance) {
+    const f = form || {};
+    const c = cfg || {};
+    const price = Number(c.price || UNLOCK_PRICE);
+    if (String(f.description || '').length > Number(c.descriptionMax || 0)) {
+        return {ok: false, field: 'description', error: 'The greeting is too long (max ' + c.descriptionMax + ' characters).'};
+    }
+    if (String(f.user_instruction || '').length > Number(c.instructionMax || 0)) {
+        return {ok: false, field: 'user_instruction', error: 'The character notes are too long (max ' + c.instructionMax + ' characters).'};
+    }
+    if (!(c.voices || []).some((v) => v && v.id === f.voice_id)) {
+        return {ok: false, field: 'voice_id', error: 'Pick one of the listed voices.'};
+    }
+    if (balance === null || balance === undefined || Number.isNaN(Number(balance))) {
+        return {ok: false, field: 'balance', error: 'Your ĐUST balance could not be read yet. Please try again in a moment.'};
+    }
+    if (Number(balance) < price) {
+        return {ok: false, field: 'balance', error: 'This wallet has ' + fmtDust(balance) + ' but unlocking needs ' + fmtDust(price) + '. Nothing was charged.'};
+    }
+    return {ok: true, field: '', error: ''};
+}
+
+/** Retry? 403 forbidden (the server's chain read doesn't see bio.chat yet), network errors, 5xx, 429. */
+export function saveRetryable(e) {
+    const err = chatError(e);
+    const status = ((e && e.response) || e || {}).status || 0;
+    return err.code === 'forbidden' || err.code === 'network' || status >= 500 || status === 429;
+}
+
+/**
+ * POST the settings right after the unlock sealed; retries while the chain read lags.
+ * post(url, body) like axios.post; opts {delays: ms before each attempt, sleep(ms)}. -> {ok, data, error, attempts}
+ */
+export async function saveWithRetry(post, body, opts = {}) {
+    const delays = opts.delays || [0, 2000, 3000, 5000, 8000];
+    const sleep = opts.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+    let last = null;
+    for (let i = 0; i < delays.length; i++) {
+        if (delays[i] > 0) await sleep(delays[i]);
+        try {
+            const res = await post('/chat/update', body);
+            return {ok: true, data: (res && res.data) || {}, error: '', attempts: i + 1};
+        } catch (e) {
+            last = e;
+            if (!saveRetryable(e)) break;
+            if (opts.onRetry) opts.onRetry(i + 1);
+        }
+    }
+    return {ok: false, data: null, error: chatError(last).text, code: chatError(last).code, attempts: delays.length};
+}
+
+/** Friendly text for a declined / failed unlock transaction (nothing was burned or saved). */
+export function unlockTxError(e) {
+    const msg = String((e && (e.message || e)) || '');
+    if (/declined|reject|cancel|denied|abort/i.test(msg)) return 'The transaction was cancelled in the wallet. Nothing was burned; your settings are still here.';
+    if (/already been unlocked|already unlocked/i.test(msg)) return 'FlovaChat is already unlocked for this Flovatar.';
+    if (/amount of \$?DUST|Could not borrow owner's Vault|insufficient|balance/i.test(msg)) return "The wallet's ĐUST could not cover the Đ5,000. Nothing was burned.";
+    return 'The unlock transaction did not go through' + (msg ? ' (' + msg.slice(0, 140) + ')' : '') + '. Nothing was saved; you can try again.';
+}
+

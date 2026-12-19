@@ -18,7 +18,6 @@ $fc-sky: #7fd3ff;
   .fc-lead { max-width: 760px; font-size: 18px; line-height: 1.4; opacity: .9; margin: 0 0 26px; }
 }
 [x-cloak].fc-modal, [x-cloak].fc-item-box { display: none !important; }
-.fc-item-box.fc-talk-box { background: rgba(80, 220, 140, .14); .fc-btn { font-size: 15px; padding: 9px 18px; } }
 .fc-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 9px 18px; cursor: pointer;
     font-family: $roboto-condensed; font-weight: 700; font-size: 15px; line-height: 1.2; text-decoration: none;
     background: $fc-yellow; color: $fc-ink !important;
@@ -117,3 +116,30 @@ $fc-sky: #7fd3ff;
   p { margin: 0; flex: 1 1 220px; font-size: 14px; line-height: 1.35; }
   .fc-btn { padding: 7px 14px; font-size: 14px; &.ghost { color: inherit !important; box-shadow: inset 0 0 0 2px currentColor; } }
 }
+
+// ---- Flovatar page: unlock popup (partials/flovachat-unlock.blade.php); always the dark FlovaChat dialog (v1 + v2, light + dark) ----
+.fc-modal .fc-unlock {
+  .fc-sub { margin: 0 0 6px; font-size: 15px; line-height: 1.4; opacity: .92; }
+  .fc-note { margin: 8px 0 0; }
+  .fc-note.err { background: rgba(255, 80, 110, .18); }
+  .fc-note.warn { background: rgba(255, 238, 80, .14); }
+  textarea::placeholder { color: rgba(255, 255, 255, .4); }
+  .fc-btn.small { padding: 7px 14px; font-size: 14px; }
+  .fc-btn.ghost { background: transparent; color: #fff !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
+  .fc-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .fc-pay { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; margin-top: 16px; padding: 10px 12px;
+    border-radius: 12px; background: rgba(255, 255, 255, .07); font-size: 14px;
+    small { display: block; opacity: .65; font-size: 12px; } }
+  .fc-bal { font-weight: 700; &.short { color: #ff7a93; } }
+  .fc-step { margin: 8px 0; padding-left: 26px; position: relative; opacity: .5;
+    &::before { content: ''; position: absolute; left: 4px; top: 4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; }
+    &.now { opacity: 1; &::before { border-color: $fc-yellow; border-top-color: transparent; animation: fc-spin .8s linear infinite; } }
+    &.done { opacity: .9; &::before { background: #50dc8c; border-color: #50dc8c; } } }
+  .fc-tx { font-size: 12px; opacity: .6; font-family: monospace; }
+  @media (max-width: 560px) { padding: 16px 14px; h2 { font-size: 28px; } .fc-dialog-actions .fc-btn { flex: 1 1 auto; justify-content: center; } }
+}
+@keyframes fc-spin { to { transform: rotate(360deg); } }
+// chat page: locked state (FLOVACHAT_ACCESS=unlocked and this Flovatar not unlocked)
+.fc-locked { margin: auto; text-align: center; max-width: 440px; padding: 20px; font-size: 17px; line-height: 1.45;
+  .fc-actions { justify-content: center; } }
+

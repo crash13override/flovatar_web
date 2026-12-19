@@ -15,6 +15,7 @@ use App\Services\FlovaChat\StubTts;
 use App\Services\FlovaChat\Voices;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -32,6 +33,11 @@ class FlovaChatTest extends TestCase
     private const BOB = '0x3333333333333333';
 
     public bool $chainUnlocked = true;
+
+    /** chain stand-in: flow_id => ['owner' => '0x…', 'unlocked' => bool] (default: the DB owner; #7 = $chainUnlocked) */
+    public array $chain = [];
+
+    public int $chainReads = 0;
 
     protected function setUp(): void
     {
@@ -86,11 +92,20 @@ class FlovaChatTest extends TestCase
         $test = $this;
         $this->app->instance(ChainBio::class, new class($test) extends ChainBio {
             public function __construct(private $test) {}
-            public function ownerUnlocked(string $address, int $flowId): bool
-            {
-                $f = Flovatar::where('flow_id', $flowId)->first();
 
-                return $f && strtolower($f->flow_address) === $address && $this->test->chainUnlocked;
+            // the one chain read (Flow REST script in production): first candidate that holds the Flovatar
+            protected function fetchState(int $flowId, array $candidates): ?array
+            {
+                $this->test->chainReads++;
+                $f = Flovatar::where('flow_id', $flowId)->first();
+                $c = $this->test->chain[$flowId] ?? null;
+                $owner = strtolower($c['owner'] ?? (string) $f?->flow_address);
+                if (! in_array($owner, array_map('strtolower', $candidates), true)) {
+                    return null;
+                }
+                $unlocked = $c['unlocked'] ?? ($flowId === 7 ? $this->test->chainUnlocked : ($f && ChainBio::indexedUnlocked($f)));
+
+                return ['owner' => $owner, 'unlocked' => $unlocked];
             }
         });
         Storage::fake('local');
@@ -314,7 +329,7 @@ class FlovaChatTest extends TestCase
         config(['flovachat.access' => 'unlocked']);
         $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 8, 'message' => 'hi'])->assertStatus(403)->assertJson(['error' => 'locked']);
         $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertOk();
-        $this->assertStringContainsString("FlovaChat isn't unlocked yet", $this->get('/chat/8')->getContent());
+        $this->assertStringContainsString("its FlovaChat isn't unlocked", $this->get('/chat/8')->getContent());
     }
 
     // ---- voice ----
@@ -451,10 +466,19 @@ class FlovaChatTest extends TestCase
         }
         $flovatar = file_get_contents(resource_path('views/flovatar.blade.php'));
         $this->assertStringNotContainsString('has been retired', $flovatar);
-        // unlocked Flovatars (bio.chat == "true") get a "Chat with <name>" box for every visitor, inside the switch
-        $this->assertMatchesRegularExpression('/@if\(config\(\'flovatar\.chatEnabled\'\)\)\s*\{\{--[^\n]*--\}\}\s*<div class="fc-item-box fc-talk-box" x-show="isFlovatar\(\) && chatUnlocked\(\)"/', $flovatar);
-        $this->assertStringContainsString('data-flovachat="talk-button"', $flovatar);
-        $this->assertStringContainsString('<li x-show="!chatUnlocked()">', $flovatar);
+        // button row (Luca 19 Dec): Chat only for unlocked Flovatars (every visitor) + Edit persona for their owner;
+        // "Unlock chat" (popup) only for the owner of a not-unlocked one; nobody else gets a chat button
+        $this->assertStringContainsString('<li x-show="chatUnlocked()" x-cloak>', $flovatar);
+        $this->assertStringContainsString('data-flovachat="chat-button"', $flovatar);
+        $this->assertStringContainsString('<li x-show="chatUnlocked() && isOwned()" x-cloak>', $flovatar);
+        $this->assertStringContainsString('data-flovachat="edit-persona"', $flovatar);
+        $this->assertStringContainsString('<li x-show="isFlovatar() && !chatUnlocked() && isOwned()" x-cloak>', $flovatar);
+        $this->assertStringContainsString("\$dispatch('flovachat-unlock-open'", $flovatar);
+        $this->assertMatchesRegularExpression("/^@if\(config\('flovatar.chatEnabled'\)\)\n\s*@include\('partials.flovachat-unlock'\)\n@endif$/m", $flovatar);
+        // the green talk box, the old owner box and the old confirm-only dialog are gone (the row + popup replace them)
+        foreach (['talk-box', 'talk-button', 'data-flovachat="item-owner"', 'item-unlock-dialog', 'showChatUnlock', 'FlovaChat: burn'] as $gone) {
+            $this->assertStringNotContainsString($gone, $flovatar);
+        }
     }
 
     // ---- Desiglicious gateway (subscription engine), tester gate, mainnet switch, voice replacement ----
@@ -626,5 +650,102 @@ class FlovaChatTest extends TestCase
         $this->assertSame(['old' => 'JBFqnCBsd6RMkjVDRZzb', 'new' => '6WwXjDDEMyNmFG95zycZ'], array_intersect_key($backup['changes'][0], ['old' => 1, 'new' => 1]));
         // second run: nothing left to change
         $this->artisan('flovachat:replace-voices')->expectsOutputToContain('to change 0')->assertSuccessful();
+    }
+
+    // ---- unlock popup + chain-first unlock state (Luca 19 Dec: works on staging = no indexer, no queue, prod-snapshot DB) ----
+
+    public function test_access_check_reads_chain_not_a_stale_db_row(): void
+    {
+        config(['flovachat.access' => 'unlocked']);
+        // DB says locked (#8 bio []), chain says unlocked -> allowed
+        $this->chain[8] = ['owner' => self::BOB, 'unlocked' => true];
+        $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 8, 'message' => 'hi'])->assertOk();
+        // DB says unlocked (#7), chain says not -> refused
+        $this->chainUnlocked = false;
+        Cache::forget(ChainBio::cacheKey(7));
+        $this->postJson('/chat/send', ['flow_id' => 7, 'message' => 'hi'])->assertStatus(403)->assertJson(['error' => 'locked']);
+    }
+
+    public function test_refresh_after_unlock_busts_the_cache_and_syncs_this_sites_db_row(): void
+    {
+        config(['flovachat.access' => 'unlocked']);
+        $this->flovatar(9, self::OWNER, 'Nova', ['bio' => ['story' => 'x']]);  // snapshot: old owner, no bio.chat
+        $this->chain[9] = ['owner' => self::ALICE, 'unlocked' => false];     // on chain: moved to Alice, not unlocked
+        $this->as(self::ALICE)->postJson('/chat/send', ['flow_id' => 9, 'message' => 'hi'])->assertStatus(403);
+        $reads = $this->chainReads;
+        $this->postJson('/chat/send', ['flow_id' => 9, 'message' => 'hi'])->assertStatus(403);
+        $this->assertSame($reads, $this->chainReads, 'cached for a short while');
+
+        $this->chain[9]['unlocked'] = true;  // Alice's unlock tx sealed
+        $this->postJson('/chat/send', ['flow_id' => 9, 'message' => 'hi'])->assertStatus(403);  // still the cached state
+        $this->postJson('/chat/refresh', ['flow_id' => 9])->assertOk()->assertJson(['found' => true, 'owner' => self::ALICE, 'unlocked' => true]);
+        $f = Flovatar::where('flow_id', 9)->first();
+        $this->assertSame(self::ALICE, $f->flow_address);
+        $this->assertSame('true', $f->flow_metadata['bio']['chat']);
+        $this->assertSame('x', $f->flow_metadata['bio']['story']);
+        $this->postJson('/chat/send', ['flow_id' => 9, 'message' => 'hi'])->assertOk();
+        // showroom (DB list) has it now; the chat page says it can talk
+        $this->assertStringContainsString('href="/chat/9"', $this->get('/chat')->getContent());
+        $this->assertStringContainsString('"chatAllowed":true', $this->get('/chat/9')->getContent());
+
+        // anonymous refresh works too (it only writes chain truth); unknown Flovatar 404
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/chat/refresh', ['flow_id' => 9])->assertOk()->assertJson(['unlocked' => true]);
+        $this->postJson('/chat/refresh', ['flow_id' => 999])->assertStatus(404);
+    }
+
+    public function test_unlock_popup_prefill_and_save_right_after_the_unlock(): void
+    {
+        GptAssistant::create(['flow_id' => 8, 'voice_id' => 'JBFqnCBsd6RMkjVDRZzb', 'description' => 'Old greeting', 'user_instruction' => 'Old notes', 'suggestions' => []]);
+        // before the unlock: the on-chain owner may read the existing persona (prefill), nobody else; nobody may save
+        $this->as(self::BOB)->postJson('/chat/persona', ['flow_id' => 8])->assertOk()
+            ->assertJson(['description' => 'Old greeting', 'user_instruction' => 'Old notes', 'voice_id' => '6WwXjDDEMyNmFG95zycZ', 'existing' => true]);
+        $body = ['flow_id' => 8, 'description' => 'Hi, I am Bob\'s!', 'user_instruction' => 'Grumpy but kind.', 'voice_id' => 'J6QyEgpWnUhfFeU38ghG'];
+        $this->postJson('/chat/update', $body)->assertStatus(403)->assertJson(['error' => 'forbidden']);
+        $this->as(self::ALICE)->postJson('/chat/persona', ['flow_id' => 8])->assertStatus(403);
+        $this->as(self::BOB);
+
+        // the tx sealed: the save re-reads the chain itself (no indexer) and syncs the DB row
+        $this->chain[8] = ['owner' => self::BOB, 'unlocked' => true];
+        $this->postJson('/chat/update', $body)->assertOk()->assertJson(['ok' => true, 'voice_id' => 'J6QyEgpWnUhfFeU38ghG']);
+        $this->assertSame('true', Flovatar::where('flow_id', 8)->first()->flow_metadata['bio']['chat']);
+        $p = GptAssistant::where('flow_id', 8)->first();
+        $this->assertSame(['Hi, I am Bob\'s!', 'Grumpy but kind.', 'J6QyEgpWnUhfFeU38ghG'], [$p->description, $p->user_instruction, $p->voice_id]);
+        $this->postJson('/chat/persona', ['flow_id' => 8])->assertOk()->assertJson(['existing' => true, 'voice_id' => 'J6QyEgpWnUhfFeU38ghG']);
+    }
+
+    public function test_locked_chat_page_and_unlocked_only_showroom(): void
+    {
+        config(['flovachat.access' => 'unlocked']);
+        GptAssistant::create(['flow_id' => 8, 'voice_id' => '6WwXjDDEMyNmFG95zycZ', 'description' => 'Locked greeting', 'user_instruction' => '', 'suggestions' => []]);
+        $html = $this->get('/chat/8')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<div class="fc-locked" x-show="!chatAllowed" data-flovachat="locked">/', $html);  // visible without JS
+        $this->assertStringContainsString("can't talk yet", $html);
+        $this->assertStringContainsString('href="/flovatars/8"', $html);
+        $this->assertStringContainsString('data-flovachat="locked-unlock"', $html);  // owner link -> Flovatar page #unlock-chat
+        $this->assertStringNotContainsString('data-flovachat="unlock-dialog"', $html);
+        $open = $this->get('/chat/7')->getContent();
+        $this->assertMatchesRegularExpression('/<div class="fc-locked" x-show="!chatAllowed" x-cloak/', $open);
+
+        $room = $this->get('/chat')->assertOk()->getContent();
+        $this->assertStringContainsString('href="/chat/7"', $room);
+        $this->assertStringNotContainsString('href="/chat/8"', $room);
+        config(['flovachat.access' => 'open']);
+        $this->assertStringContainsString('href="/chat/8"', $this->get('/chat')->getContent());
+    }
+
+    public function test_chain_script_targets_the_sites_network(): void
+    {
+        config(['services.flow.address' => null, 'services.flow.network' => 'mainnet']);
+        $this->assertStringContainsString('import Flovatar from 0x921ea449dffec68a', ChainBio::script());
+        config(['services.flow.network' => 'testnet']);
+        $this->assertStringContainsString('import Flovatar from 0x2c6a4c4342aeca55', ChainBio::script());
+        $this->assertStringContainsString('Flovatar.getFlovatar(address: a, flovatarId: flovatarId)', ChainBio::script());
+        $this->assertSame(['owner' => '0x2a0eccae942667be', 'unlocked' => true], ChainBio::parseState(['owner' => '0x2A0ECCAE942667BE', 'chat' => 'true']));
+        $this->assertSame(['owner' => '0x2a0eccae942667be', 'unlocked' => false], ChainBio::parseState(['owner' => '2a0eccae942667be', 'chat' => '']));
+        $this->assertNull(ChainBio::parseState(null));
+        $f = $this->flovatar(10, '0xABC', 'x');
+        $this->assertSame(['0x2222222222222222', '0xabc'], ChainBio::candidates($f, self::ALICE));
+        $this->assertSame(['0xabc'], ChainBio::candidates($f, 'nope'));
     }
 }
