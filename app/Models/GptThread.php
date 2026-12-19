@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * FlovaChat was retired in 2026-11. The table is kept for data retention only;
- * nothing in the app reads or writes it any more.
+ * FlovaChat conversation of one wallet address with one Flovatar persona. Messages live in gpt_messages; gpt_id is
+ * the legacy OpenAI thread id (old history stayed at OpenAI and is not shown).
  */
 class GptThread extends Model
 {
@@ -23,5 +23,10 @@ class GptThread extends Model
     public function assistant()
     {
         return $this->belongsTo(GptAssistant::class);
+    }
+
+    public function messages()
+    {
+        return $this->hasMany(GptMessage::class, 'gpt_thread_id');
     }
 }

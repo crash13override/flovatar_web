@@ -1,0 +1,149 @@
+// ---------------------------------------------------------===
+// FlovaChat (/chat, /chat/{id}; CHAT_ENABLED). The "FlovaChat device" of 2023 (grey-teal frame, side controls) with the
+// site's fonts and colours. Every class is prefixed fc- so nothing leaks into other pages.
+// ---------------------------------------------------------===
+
+$fc-frame: #92a09f;
+$fc-ink: #120726;
+$fc-purple: #5f3faf;
+$fc-pink: #ef2ac1;
+$fc-yellow: #ffee50;
+$fc-sky: #7fd3ff;
+
+.fc { padding: 40px 0 70px; color: #fff;
+  [x-cloak] { display: none !important; }
+  .fc-eyebrow { font-family: $staatliches; letter-spacing: 2px; color: $fc-yellow; margin: 0 0 4px; font-size: 16px; }
+  .fc-title { font-family: $korolev-condensed; font-size: 60px; line-height: 1; margin: 0 0 10px;
+    @include media('<tablet') { font-size: 42px; } }
+  .fc-lead { max-width: 760px; font-size: 18px; line-height: 1.4; opacity: .9; margin: 0 0 26px; }
+}
+[x-cloak].fc-modal, [x-cloak].fc-item-box { display: none !important; }
+.fc-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 9px 18px; cursor: pointer;
+    font-family: $roboto-condensed; font-weight: 700; font-size: 15px; line-height: 1.2; text-decoration: none;
+    background: $fc-yellow; color: $fc-ink !important;
+    &:hover { filter: brightness(1.06); }
+    &[disabled] { opacity: .5; cursor: not-allowed; }
+    &.ghost { background: transparent; color: #fff !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); }
+    &.pink { background: $fc-pink; color: #fff !important; }
+    &.small { padding: 5px 12px; font-size: 13px; }
+    svg { width: 18px; height: 18px; flex: none; }
+}
+.fc-note { font-size: 14px; line-height: 1.4; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, .08); margin: 10px 0 0;
+    &.warn { background: rgba(255, 238, 80, .14); color: $fc-yellow; }
+    &.err { background: rgba(239, 42, 193, .16); color: #ffc4ee; }
+}
+
+// ---- showroom ----
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 26px 18px; margin-top: 10px; }
+.fc-card { display: flex; flex-direction: column; align-items: center; text-decoration: none; color: #fff !important; text-align: center;
+  &:hover .fc-card-img { transform: translateY(-4px) rotate(-1deg); }
+  // every card reserves room for a 4-line bubble; the bubble sits at the bottom of that slot, so the tail, the avatar
+  // and the name line up across the row whatever the greeting's length (longer greetings are clamped to 4 lines)
+  .fc-bubble-slot { width: 100%; font-size: 15px; height: calc(4 * 1.3em + 20px); display: flex; align-items: flex-end; }
+  .fc-bubble { position: relative; background: #fff; color: $fc-ink; border-radius: 18px; padding: 10px 14px; font-size: 15px; line-height: 1.3;
+    width: 100%; box-sizing: border-box; overflow-wrap: anywhere;
+    &::after { content: ''; position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); border: 12px solid transparent; border-top-color: #fff; border-bottom: 0; } }
+  .fc-bubble-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+  .fc-card-img { width: 200px; height: 200px; margin-top: 6px; transition: transform .2s; object-fit: contain; scale: 1.25; }
+  .fc-card-name { font-family: $staatliches; letter-spacing: 1px; font-size: 18px; margin-top: 2px; }
+}
+
+// ---- chat page ----
+.fc-layout { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 28px; align-items: start;
+  @include media('<desktop') { grid-template-columns: 1fr; } }
+
+.fc-device { position: relative; overflow: hidden; background: $fc-frame; border: 3px solid #000; border-radius: 36px; padding: 16px 48px;
+  box-shadow: inset 0 0 10px 10px rgba(0, 0, 0, .2);
+  .fc-ctl { position: absolute; top: 12px; bottom: 12px; width: 40px; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; } &.l { left: 4px; } &.r { right: 4px; } }
+  .fc-screen { position: relative; background: radial-gradient(circle at 50% 30%, #3a2276, $fc-ink 70%); border: 3px solid #000; border-radius: 14px; overflow: hidden; aspect-ratio: 1 / 1;
+    > div, > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+    svg { width: 100%; height: 100%; display: block; }
+    &.talking > div:not(.fc-bg) { animation: fc-bob .35s ease-in-out infinite alternate; } }
+  .fc-gear { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(0, 0, 0, .55); border: 0; border-radius: 50%; padding: 6px; cursor: pointer; line-height: 0;
+    svg { width: 22px; height: 22px; } }
+  @include media('<tablet') { padding: 12px 34px; .fc-ctl { width: 28px; } }
+}
+@keyframes fc-bob { from { transform: translateY(0); } to { transform: translateY(-1.5%); } }
+
+.fc-id { margin-top: 14px;
+  h1 { font-family: $korolev-condensed; font-size: 44px; line-height: 1; margin: 0; overflow-wrap: anywhere; }
+  .fc-desc { margin: 8px 0 0; font-size: 16px; line-height: 1.4; opacity: .9; font-style: italic; }
+  .fc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+}
+
+.fc-panel { background: rgba(255, 255, 255, .06); border: 2px solid rgba(255, 255, 255, .14); border-radius: 22px; padding: 14px; display: flex; flex-direction: column;
+  min-height: 520px; max-height: calc(100vh - 160px);
+  @include media('<desktop') { max-height: none; min-height: 420px; } }
+.fc-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; min-height: 240px; }
+.fc-msg { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere;
+  > span { white-space: pre-wrap; }
+  &.user { align-self: flex-end; background: #e9e6f2; color: $fc-ink; border-bottom-right-radius: 6px; }
+  &.assistant { align-self: flex-start; background: $fc-purple; color: #fff; border-bottom-left-radius: 6px; }
+  .fc-play { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; background: rgba(0, 0, 0, .25); color: #fff; border: 0; border-radius: 999px;
+    padding: 3px 10px 3px 6px; font-size: 13px; cursor: pointer;
+    svg { width: 18px; height: 18px; } &[disabled] { opacity: .6; cursor: wait; } }
+}
+.fc-typing { align-self: flex-start; background: $fc-purple; border-radius: 18px; padding: 12px 16px; display: flex; gap: 5px;
+  i { width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: .5; animation: fc-dot 1s infinite; }
+  i:nth-child(2) { animation-delay: .15s; } i:nth-child(3) { animation-delay: .3s; } }
+@keyframes fc-dot { 50% { opacity: 1; transform: translateY(-3px); } }
+.fc-empty { margin: auto; text-align: center; max-width: 420px; opacity: .85; font-size: 18px; line-height: 1.4; padding: 20px; }
+.fc-form { display: flex; gap: 8px; margin-top: 10px;
+  input.fc-input { flex: 1; min-width: 0; height: 46px; box-sizing: border-box; margin: 0; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .3);
+    background: rgba(0, 0, 0, .35); color: #fff; padding: 0 16px; font-size: 16px;
+    &::placeholder { color: rgba(255, 255, 255, .55); } &:focus { outline: none; border-color: $fc-yellow; } }
+  .fc-btn { height: 46px; }
+}
+.fc-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; opacity: .65; margin-top: 6px; }
+
+// ---- owner editor / unlock dialog ----
+.fc-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(8, 3, 20, .72);
+  .fc-dialog { background: #1d0f3d; border: 2px solid rgba(255, 255, 255, .2); border-radius: 20px; padding: 20px 22px; width: 100%; max-width: 560px;
+    max-height: calc(100vh - 32px); overflow-y: auto; color: #fff; }
+  h2 { font-family: $korolev-condensed; font-size: 34px; margin: 0 0 8px; line-height: 1; }
+  label { display: block; font-weight: 700; margin: 14px 0 4px; small { font-weight: 400; opacity: .7; } }
+  textarea, select { width: 100%; box-sizing: border-box; margin: 0; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .25);
+    background: rgba(0, 0, 0, .35); color: #fff; padding: 8px 12px; font-size: 15px; font-family: inherit;
+    &:focus { outline: none; border-color: $fc-yellow; } }
+  select option { color: #000; }
+  textarea, select { font-family: $roboto-condensed !important; text-transform: none !important; letter-spacing: 0 !important; }
+  .fc-row { display: flex; gap: 8px; align-items: center; select { flex: 1; } }
+  .fc-count { font-size: 12px; opacity: .6; text-align: right; }
+  .fc-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .fc-price { font-family: $staatliches; font-size: 22px; color: $fc-yellow; letter-spacing: 1px; }
+}
+
+// ---- Flovatar page: chat box (replaces the 2026-11 retirement notice) ----
+.fc-item-box { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(127, 127, 127, .12); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+  p { margin: 0; flex: 1 1 220px; font-size: 14px; line-height: 1.35; }
+  .fc-btn { padding: 7px 14px; font-size: 14px; &.ghost { color: inherit !important; box-shadow: inset 0 0 0 2px currentColor; } }
+}
+
+// ---- Flovatar page: unlock popup (partials/flovachat-unlock.blade.php); always the dark FlovaChat dialog (v1 + v2, light + dark) ----
+.fc-modal .fc-unlock {
+  .fc-sub { margin: 0 0 6px; font-size: 15px; line-height: 1.4; opacity: .92; }
+  .fc-note { margin: 8px 0 0; }
+  .fc-note.err { background: rgba(255, 80, 110, .18); }
+  .fc-note.warn { background: rgba(255, 238, 80, .14); }
+  textarea::placeholder { color: rgba(255, 255, 255, .4); }
+  .fc-btn.small { padding: 7px 14px; font-size: 14px; }
+  .fc-btn.ghost { background: transparent; color: #fff !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
+  .fc-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .fc-pay { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; margin-top: 16px; padding: 10px 12px;
+    border-radius: 12px; background: rgba(255, 255, 255, .07); font-size: 14px;
+    small { display: block; opacity: .65; font-size: 12px; } }
+  .fc-bal { font-weight: 700; &.short { color: #ff7a93; } }
+  .fc-step { margin: 8px 0; padding-left: 26px; position: relative; opacity: .5;
+    &::before { content: ''; position: absolute; left: 4px; top: 4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; }
+    &.now { opacity: 1; &::before { border-color: $fc-yellow; border-top-color: transparent; animation: fc-spin .8s linear infinite; } }
+    &.done { opacity: .9; &::before { background: #50dc8c; border-color: #50dc8c; } } }
+  .fc-tx { font-size: 12px; opacity: .6; font-family: monospace; }
+  @media (max-width: 560px) { padding: 16px 14px; h2 { font-size: 28px; } .fc-dialog-actions .fc-btn { flex: 1 1 auto; justify-content: center; } }
+}
+@keyframes fc-spin { to { transform: rotate(360deg); } }
+// chat page: locked state (FLOVACHAT_ACCESS=unlocked and this Flovatar not unlocked)
+.fc-locked { margin: auto; text-align: center; max-width: 440px; padding: 20px; font-size: 17px; line-height: 1.45;
+  .fc-actions { justify-content: center; } }
+

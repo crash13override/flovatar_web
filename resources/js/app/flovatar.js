@@ -254,6 +254,10 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
     unlocked3d(){
         return this.bioValue('3d');
     },
+    // FlovaChat unlock (Đ5,000, Flovatar.unlockChat): bio.chat == "true"
+    chatUnlocked(){
+        return this.bioValue('chat') === 'true';
+    },
     position(){
         return this.bioValue('position');
     },

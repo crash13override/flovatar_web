@@ -57,6 +57,7 @@ return [
     'flovatar-set-name' => ['sha256' => '4a94646df93fe973b28ec7a84a44ea0b166e64bf53143d1259e5fb4f9fea870e', 'label' => 'Set the name (ĐUST)'],
     'flovatar-set-position' => ['sha256' => 'a47090329468fa30150734dfacd93a1e1b2b9644da318b40b00b10aa76fe0eb0', 'label' => 'Set the position (ĐUST)'],
     'flovatar-unlock-3d' => ['sha256' => '3dd75767cf2648a4fb7bf9b42f241ce4a1323e49f407300e55993219dd219f6a', 'label' => 'Unlock 3D (ĐUST)'],
+    'flovatar-unlock-chat' => ['sha256' => 'a8a9898b80a104f8df761d1270ad596673c5750b3b4596bd0f57f46245562722', 'label' => 'Unlock FlovaChat (ĐUST)'],
     'island-clear-residents' => ['sha256' => '28637b9cea1f4f34072261ea039a683b03fc15cffbcdeed7926ccc75005043d2', 'label' => 'Remove residents from your island'],
     'island-move-resident' => ['sha256' => '85e1d324a09284724d1c2cba9a5de9a7540e06bc4717fce230bc64d9d160b24c', 'label' => 'Move a resident on your island'],
     'island-open-pack' => ['sha256' => 'ffc5190b4d46f0cb8abbfb3a00fe6e6bbc64bc5d60dea8825f1378c91b520147', 'label' => 'Open a TerraKit pack'],

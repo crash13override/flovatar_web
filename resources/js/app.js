@@ -31,6 +31,8 @@ require('./app/dust-collectible');
 require('./app/dust-builder');
 require('./app/showroom-collectible');
 require('./app/asteroid-builder');
+require('./app/chat');
+require('./app/chat-unlock');
 
 window.Alpine = Alpine;
 

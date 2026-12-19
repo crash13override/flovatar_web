@@ -22,7 +22,7 @@ class RedirectController extends Controller
         }
         return $this->toOwnerUrl('flovatars', $flovatar);
     }
-    /** FlovaChat was retired: send old /chat/{id|name} links to the Flovatar page. */
+    /** FlovaChat off (CHAT_ENABLED=false): old /chat/{id|name} links go to the Flovatar page (App\Http\Middleware\FlovaChatEnabled). */
     public function retiredChat($flovatarId)
     {
         return redirect('/flovatars/'.rawurlencode($flovatarId), 301);

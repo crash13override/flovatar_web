@@ -154,6 +154,7 @@ class ProcessGraffleEvents extends BaseJob
         } else if($event->type == $this->getEventAddress('FlovatarUpdated') ||
             $event->type == $this->getEventAddress('FlovatarNameSet') ||
             $event->type == $this->getEventAddress('FlovatarPositionChanged') ||
+            $event->type == $this->getEventAddress('FlovatarUnlockedChat') || // FlovaChat unlock: bio.chat = "true"
             $event->type == $this->getEventAddress('FlovatarStoryAdded')){
             $flovatar = Flovatar::whereFlowId($event->flow_metadata['id'])->first();
             if($flovatar) {

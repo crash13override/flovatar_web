@@ -42,6 +42,13 @@
             </div>
         </section>
     </div>
+@if(config('flovatar.chatEnabled'))
+        <div class="promo-bottom-right" data-flovachat="cta">
+            <a href="/chat" class="pack-sale-promo">
+                <img src="/images/CTA-Homepage-FlovaChat.svg" alt="FlovaChat: talk with any Flovatar">
+            </a>
+        </div>
+@endif
         <section class="features">
             <div class="container">
                 <div class="intro">

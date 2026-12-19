@@ -62,6 +62,9 @@ return [
     'dapperEnabled' => env('DAPPER_ENABLED', false),
     'flobitSaleEnabled' => env('FLOBIT_SALE_ENABLED', false),
     'dustEnabled' => env('DUST_ENABLED', false),
+    // FlovaChat (chat with your Flovatar, config/flovachat.php). Off by default: /chat redirects, no nav link, CTA or
+    // Flovatar-page button. Routes are registered from this flag: run config:cache + route:cache after changing it.
+    'chatEnabled' => env('CHAT_ENABLED', false),
     // 'daemon' (default): flow:stream + queue workers run under Supervisor.
     // 'scheduled': no daemons; the scheduler polls the chain and drains the queues every minute (testnet / low-RAM).
     'indexerMode' => env('FLOW_INDEXER_MODE', 'daemon'),

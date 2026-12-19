@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * FlovaChat was retired in 2026-11. The table is kept for data retention only;
- * nothing in the app reads or writes it any more.
+ * FlovaChat persona of one Flovatar (flow_id): public description, owner-written instructions, ElevenLabs voice.
+ * Created lazily on the first chat message (never on a page view). gpt_id = legacy OpenAI assistant id (null for
+ * personas created since the Dec 2026 relaunch, which runs on the Responses API).
  */
 class GptAssistant extends Model
 {

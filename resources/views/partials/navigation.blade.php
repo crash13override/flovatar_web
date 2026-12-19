@@ -56,6 +56,9 @@
                     <div class="sub-menu menu-drop" id="sub-nav-explore">
                         <ul class="sub-nav">
                             <li><a href="{{ route('story') }}">Story</a></li>
+@if(config('flovatar.chatEnabled'))
+                            <li><a href="/chat" data-nav="chat">FlovaChat</a></li>
+@endif
                             <li><a href="https://fudnews.com" target="_blank">FUD News</a></li>
                             <li><a href="https://flov.dev" target="_blank">Flov.dev</a></li>
                             <li><a href="{{ route('explore') }}">More</a></li>

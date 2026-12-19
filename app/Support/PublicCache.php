@@ -38,6 +38,7 @@ class PublicCache
         'admin', 'admin/*', 'sanctum/*',
         'api/v2/auth/*',
         'passkey', 'passkey/*',
+        'chat/tester/*', // sets the FlovaChat tester cookie (stateless requests may not set cookies)
     ];
 
     /** GET paths that never need a session, even for logged-in users (images, JSON). */

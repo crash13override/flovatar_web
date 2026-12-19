@@ -410,11 +410,26 @@ Route::view('story', 'story')->name('story');
 Route::view('__headless_404', 'headless.404')->name('headless.404');
 
 
-// FlovaChat (OpenAI/ElevenLabs) was retired in 2026-11. Old shared chat links go to the
-// Flovatar page (which shows the retirement notice); the former chat API endpoints are gone (404).
-Route::redirect('chat', '/', 301);
-Route::get('chat/{flovatarId}', [RedirectController::class, 'retiredChat'])
-    ->where('flovatarId', '(?!(send|check|checkaddress|tts|update)$)[^/]+');
+// FlovaChat (config/flovachat.php, CHAT_ENABLED; KB notes/flovachat-relaunch-PLAN.md). On: showroom, chat page and the
+// session-bound chat endpoints (wallet login required to send / listen / edit; spend guards in FlovaChat). Off (default):
+// the `flovachat` middleware keeps the old redirects (/chat -> /, /chat/{id|name} -> Flovatar page, 301) and 404s the
+// endpoints. Checked per request (config:cache is enough after flipping CHAT_ENABLED; no route:cache needed).
+Route::middleware('flovachat')->group(function () {
+    Route::get('chat', [\App\Http\Controllers\GptController::class, 'index'])->name('chat.index');
+    Route::post('chat/history', [\App\Http\Controllers\GptController::class, 'history'])->name('chat.history')->middleware('throttle:30,1');
+    Route::post('chat/send', [\App\Http\Controllers\GptController::class, 'sendMessage'])->name('chat.send')->middleware('throttle:10,1');
+    Route::post('chat/tts', [\App\Http\Controllers\GptController::class, 'tts'])->name('chat.tts')->middleware('throttle:12,1');
+    Route::post('chat/persona', [\App\Http\Controllers\GptController::class, 'persona'])->name('chat.persona')->middleware('throttle:10,1');
+    Route::post('chat/update', [\App\Http\Controllers\GptController::class, 'update'])->name('chat.update')->middleware('throttle:10,1');
+    // re-read one Flovatar on chain + sync this site's DB row (after a sealed unlock; no indexer/queue needed)
+    Route::post('chat/refresh', [\App\Http\Controllers\GptController::class, 'refresh'])->name('chat.refresh')->middleware('throttle:20,1');
+    Route::post('chat/voice', [\App\Http\Controllers\GptController::class, 'voicePreview'])->name('chat.voice')->middleware('throttle:10,1');
+    // private testing (FLOVACHAT_ACCESS=testers): secret link -> tester cookie (404 for a wrong secret)
+    Route::get('chat/tester/{secret}', [\App\Http\Controllers\GptController::class, 'tester'])->name('chat.tester')
+        ->where('secret', '[A-Za-z0-9_-]{8,128}')->middleware('throttle:10,1');
+    Route::get('chat/{flovatarId}', [\App\Http\Controllers\GptController::class, 'show'])->name('chat.show')
+        ->where('flovatarId', '[^/]+')->middleware('throttle:60,1');
+});
 
 // Stealth/on features (App\Support\Stealth, config/stealth.php): routes exist when the feature's mode is stealth or on
 // (config only, route:cache safe); the `stealth:<feature>` middleware 404s every request the feature is not visible to

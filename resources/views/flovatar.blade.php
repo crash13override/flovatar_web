@@ -107,6 +107,34 @@
                             <div class="btns-list-wrap">
                                 <ul class="btns-list">
 
+@if(config('flovatar.chatEnabled'))
+                                    {{-- FlovaChat (Luca 19 Dec): unlocked on chain (bio.chat == "true") -> Chat for every visitor (+ Edit persona for
+                                         its owner); not unlocked -> "Unlock chat" for the owner only (popup below); nobody else sees a chat button --}}
+                                    <li x-show="chatUnlocked()" x-cloak>
+                                        <a class="btn btn-sm btn-green" x-bind:href="'/chat/'+mint()" data-flovachat="chat-button">
+                                            <span class="inner">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="20" height="20" style="margin-right: 3px;" aria-hidden="true">
+                                                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+                                                </svg>
+                                                Chat
+                                            </span>
+                                        </a>
+                                    </li>
+                                    <li x-show="chatUnlocked() && isOwned()" x-cloak>
+                                        <a class="btn btn-sm btn-lilac" x-bind:href="'/chat/'+mint()+'#edit'" data-flovachat="edit-persona"><span class="inner"><span class="long-label">Edit persona</span><span class="short-label">Persona</span></span></a>
+                                    </li>
+                                    <li x-show="isFlovatar() && !chatUnlocked() && isOwned()" x-cloak>
+                                        <button type="button" class="btn btn-sm btn-green" x-bind:disabled="!loggedIn()" data-flovachat="unlock-button"
+                                                @click.prevent.stop="$dispatch('flovachat-unlock-open', {flowId: flovatar ? flovatar.id : mint(), mint: mint(), name: name() ? name() : 'Flovatar #'+mint()})">
+                                            <span class="inner">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="20" height="20" style="margin-right: 3px;" aria-hidden="true">
+                                                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+                                                </svg>
+                                                Unlock chat
+                                            </span>
+                                        </button>
+                                    </li>
+@endif
                                     <li>
                                         <button x-bind:class="mode3dEnabled ? 'active' : ''" @click.prevent.stop="mode3dEnabled = !mode3dEnabled" class="btn btn-sm btn-lilac"><span class="inner"><span class="short-label">3D</span><span class="long-label">3D VIEW</span></span></button>
                                     </li>
@@ -141,10 +169,9 @@
                                 <button @click.prevent.stop="sendGift" x-bind:disabled="!loggedIn()" type="submit" class="btn btn-icon btn-green"><span class="inner"><i class="icon-check"></i></span></button>
                             </div>
                         </div>
-                        {{-- FlovaChat and its ÐUST-paid chat-editing unlock were retired in 2026-11 (no chat button any more). --}}
-                        <p class="feature-retired-notice" style="margin:12px 0 0;padding:8px 12px;border-radius:8px;background:rgba(127,127,127,.12);font-size:13px;line-height:1.4;opacity:.85;">
-                            FlovaChat, including the ÐUST chat-editing unlock, has been retired. Chat is no longer available for any Flovatar.
-                        </p>
+@if(config('flovatar.chatEnabled'))
+                        @include('partials.flovachat-unlock')
+@endif
                     </div>
 
                     <div class="content-box" x-show="isSale() || (isOwned() && showSale)">
