@@ -748,4 +748,15 @@ class FlovaChatTest extends TestCase
         $this->assertSame(['0x2222222222222222', '0xabc'], ChainBio::candidates($f, self::ALICE));
         $this->assertSame(['0xabc'], ChainBio::candidates($f, 'nope'));
     }
+
+    public function test_refresh_unlocks_command_syncs_a_snapshot_db(): void
+    {
+        GptAssistant::create(['flow_id' => 8, 'voice_id' => '6WwXjDDEMyNmFG95zycZ', 'description' => 'x', 'user_instruction' => '', 'suggestions' => []]);
+        $this->chain[8] = ['owner' => self::BOB, 'unlocked' => true];  // unlocked on chain, the snapshot doesn't know
+        $this->artisan('flovachat:refresh-unlocks', ['--dry-run' => true, '--sleep' => 0])
+            ->expectsOutput('DRY RUN: checked 2 · unlocked 2 · newly_flagged 1 · owner_changed 0 · not_found 0')->assertSuccessful();
+        $this->assertFalse(ChainBio::indexedUnlocked(Flovatar::where('flow_id', 8)->first()));
+        $this->artisan('flovachat:refresh-unlocks', ['--sleep' => 0])->assertSuccessful();
+        $this->assertTrue(ChainBio::indexedUnlocked(Flovatar::where('flow_id', 8)->first()));
+    }
 }
