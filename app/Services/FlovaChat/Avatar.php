@@ -25,7 +25,9 @@ class Avatar
         }
         $svg = fn ($id) => $id ? TemplateSvgs::get($id) : '';
 
-        $before = $svg($meta['backgroundId'] ?? null).$svg($ids['body']).$svg($ids['clothing']).$svg($ids['nose']);
+        // the background is its own layer: it stays still while the Flovatar bobs when talking
+        $background = $svg($meta['backgroundId'] ?? null);
+        $before = $svg($ids['body']).$svg($ids['clothing']).$svg($ids['nose']);
         $mouth = $svg($ids['mouth']);
         $after = $svg($ids['facialHair']).$svg($ids['hair']).$svg($ids['eyes'])
             .$svg($meta['accessoryId'] ?? null).$svg($meta['eyeglassesId'] ?? null).$svg($meta['hatId'] ?? null);
@@ -37,7 +39,7 @@ class Avatar
         $mouths = $names ? FlovatarTemplate::where('category', 'mouth')->whereIn('name', $names)
             ->where('flow_id', '!=', $ids['mouth'])->orderBy('flow_id')->limit(6)->pluck('svg')->filter()->values()->all() : [];
 
-        return ['before' => $before, 'mouth' => $mouth, 'after' => $after, 'mouths' => $mouths];
+        return ['background' => $background, 'before' => $before, 'mouth' => $mouth, 'after' => $after, 'mouths' => $mouths];
     }
 
     /** "B53H371FxE262N454M442C145" -> body/hair/facialHair/eyes/nose/mouth/clothing template ids. */

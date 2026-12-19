@@ -449,12 +449,14 @@ class FlovaChatTest extends TestCase
         }
         $f = $this->flovatar(9, self::BOB, 'Avi', ['backgroundId' => 847, 'metadata' => ['combination' => 'B53H371FxE262N454M442C145']]);
         $l = Avatar::layers($f);
-        $this->assertSame('<g id="t847"/><g id="t53"/><g id="t145"/><g id="t454"/>', $l['before']);
+        $this->assertSame('<g id="t847"/>', $l['background']);
+        $this->assertSame('<g id="t53"/><g id="t145"/><g id="t454"/>', $l['before']);
         $this->assertSame('<g id="t442"/>', $l['mouth']);
         $this->assertSame('<g id="t371"/><g id="t262"/>', $l['after']);
         $this->assertSame(['<g id="t900"/>'], $l['mouths']);
         $html = $this->get('/chat/9')->assertOk()->getContent();
-        $this->assertStringContainsString('<g id="t847"/>', $html);
+        // background in its own non-bobbing layer
+        $this->assertMatchesRegularExpression('/<div class="fc-bg"><svg[^>]*><g id="t847"\/>/', $html);
     }
 
     public function test_nav_link_and_home_cta_follow_the_switch(): void

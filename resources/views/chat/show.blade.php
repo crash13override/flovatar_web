@@ -21,6 +21,9 @@
                     <div class="fc-ctl l"><img src="/images/controls-left.svg" alt=""></div>
                     <div class="fc-screen" x-bind:class="playingId !== null ? 'talking' : ''" data-flovachat="avatar">
 @if($fcAvatar)
+@if($fcAvatar['background'] !== '')
+                        <div class="fc-bg">{!! config('flovatar.svgOpen').$fcAvatar['background'].config('flovatar.svgClose') !!}</div>
+@endif
                         <div>{!! config('flovatar.svgOpen').$fcAvatar['before'].config('flovatar.svgClose') !!}</div>
                         <div x-html="avatarHtml()">{!! config('flovatar.svgOpen').$fcAvatar['mouth'].config('flovatar.svgClose') !!}</div>
                         <div>{!! config('flovatar.svgOpen').$fcAvatar['after'].config('flovatar.svgClose') !!}</div>
