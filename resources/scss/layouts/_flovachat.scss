@@ -18,6 +18,7 @@ $fc-sky: #7fd3ff;
   .fc-lead { max-width: 760px; font-size: 18px; line-height: 1.4; opacity: .9; margin: 0 0 26px; }
 }
 [x-cloak].fc-modal, [x-cloak].fc-item-box { display: none !important; }
+.fc-item-box.fc-talk-box { background: rgba(80, 220, 140, .14); .fc-btn { font-size: 15px; padding: 9px 18px; } }
 .fc-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 9px 18px; cursor: pointer;
     font-family: $roboto-condensed; font-weight: 700; font-size: 15px; line-height: 1.2; text-decoration: none;
     background: $fc-yellow; color: $fc-ink !important;

@@ -451,6 +451,10 @@ class FlovaChatTest extends TestCase
         }
         $flovatar = file_get_contents(resource_path('views/flovatar.blade.php'));
         $this->assertStringNotContainsString('has been retired', $flovatar);
+        // unlocked Flovatars (bio.chat == "true") get a "Chat with <name>" box for every visitor, inside the switch
+        $this->assertMatchesRegularExpression('/@if\(config\(\'flovatar\.chatEnabled\'\)\)\s*\{\{--[^\n]*--\}\}\s*<div class="fc-item-box fc-talk-box" x-show="isFlovatar\(\) && chatUnlocked\(\)"/', $flovatar);
+        $this->assertStringContainsString('data-flovachat="talk-button"', $flovatar);
+        $this->assertStringContainsString('<li x-show="!chatUnlocked()">', $flovatar);
     }
 
     // ---- Desiglicious gateway (subscription engine), tester gate, mainnet switch, voice replacement ----

@@ -108,7 +108,7 @@
                                 <ul class="btns-list">
 
 @if(config('flovatar.chatEnabled'))
-                                    <li>
+                                    <li x-show="!chatUnlocked()">
                                         <a class="btn btn-sm btn-green" x-bind:href="'/chat/'+mint()" data-flovachat="chat-button">
                                             <span class="inner">
                                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="20" height="20" style="margin-right: 3px;" aria-hidden="true">
@@ -154,6 +154,14 @@
                             </div>
                         </div>
 @if(config('flovatar.chatEnabled'))
+                        {{-- FlovaChat unlocked on chain (bio.chat == "true"): a clear "Chat with <name>" button for every visitor --}}
+                        <div class="fc-item-box fc-talk-box" x-show="isFlovatar() && chatUnlocked()" x-cloak data-flovachat="talk-box">
+                            <p><b x-text="name() ? name() : 'Flovatar #'+mint()"></b> has FlovaChat: talk with it and hear its voice.</p>
+                            <a class="fc-btn" x-bind:href="'/chat/'+mint()" data-flovachat="talk-button">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" width="18" height="18" aria-hidden="true" style="vertical-align: -4px; margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.76c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /></svg>
+                                <span x-text="'Chat with '+(name() ? name() : '#'+mint())"></span>
+                            </a>
+                        </div>
                         {{-- FlovaChat owner tools: unlock (Đ5,000 burned, Flovatar.unlockChat) or edit the persona on /chat/{id} --}}
                         <div class="fc-item-box" x-show="isOwned() && isFlovatar()" x-cloak data-flovachat="item-owner">
                             <p x-show="!chatUnlocked()">FlovaChat: burn Đ5,000 to give your Flovatar its own personality and voice.</p>
