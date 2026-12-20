@@ -1,0 +1,22 @@
+[Unit]
+Description=Flovatar STL worker (claims /api/stl-jobs, builds from ~/stl-parts, uploads to R2)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=%h/stl-worker/stl-worker.mjs
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/flovatar-stl/worker.env
+Environment=STL_PARTS_DIR=%h/stl-parts STL_TMP_DIR=%h/.cache/stl-worker
+ExecStart=/usr/bin/node %h/stl-worker/stl-worker.mjs
+Restart=always
+RestartSec=30
+TimeoutStopSec=660
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=512M
+UMask=0077
+
+[Install]
+WantedBy=default.target

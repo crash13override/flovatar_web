@@ -50,7 +50,8 @@ class StlPartLibrary
 
     public function has(string $part): bool
     {
-        return isset($this->manifest()[$part]) && is_file($this->file($part));
+        // remote builds (stl.remote): the .tri files live on the agent box; the manifest is the source of truth here
+        return isset($this->manifest()[$part]) && (config('stl.remote') || is_file($this->file($part)));
     }
 
     public function info(string $part): ?array

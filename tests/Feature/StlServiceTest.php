@@ -59,6 +59,7 @@ class StlServiceTest extends TestCase
             $t->timestamps();
         });
         (include base_path('database/migrations/2026_11_29_100001_create_flovatar_stls_table.php'))->up();
+        (include base_path('database/migrations/2026_12_20_000001_create_stl_jobs_table.php'))->up();
     }
 
     protected function tearDown(): void
@@ -213,5 +214,82 @@ class StlServiceTest extends TestCase
         config(['stl.enabled' => false]);
         GenerateFlovatarStl::debounced(9);
         Queue::assertPushed(GenerateFlovatarStl::class, 1);
+    }
+
+    /** Simulates the agent-box worker: concatenate the listed parts behind the header, gzip, "upload". */
+    private function agentBuild(array $job): array
+    {
+        $files = array_map(fn ($p) => $this->dir.'/agent-parts/'.$p['file'], $job['parts']);
+        $out = $this->dir.'/agent.stl.gz';
+        $res = StlCombiner::combine($files, $out, $job['gzip_level'], $job['label']);
+        Storage::disk('stltest')->put($job['storage']['key'], file_get_contents($out));
+
+        return ['hash' => $job['hash'], 'triangles' => $res['triangles'], 'bytes' => $res['bytes'], 'sha256' => $res['sha256'],
+            'gz_bytes' => $res['file_bytes'], 'build_ms' => 5];
+    }
+
+    public function test_remote_builds_go_through_the_stl_job_api(): void
+    {
+        (new StlPartLibrary($this->dir.'/parts'))->import($this->dir.'/obj');
+        // the agent box has the .tri files; the server keeps only manifest.json
+        mkdir($this->dir.'/agent-parts');
+        foreach (glob($this->dir.'/parts/*.tri') as $f) {
+            rename($f, $this->dir.'/agent-parts/'.basename($f));
+        }
+        $token = str_repeat('ab', 20);
+        config(['stl.remote' => true, 'render.worker_token' => $token]);
+        $auth = ['Authorization' => 'Bearer '.$token];
+        $f = Flovatar::create(['flow_id' => 7, 'flow_metadata' => $this->meta(['hatId' => '20'])]);
+        $b = app(FlovatarStlBuilder::class);
+
+        $this->postJson('/api/stl-jobs/claim')->assertStatus(401);
+        $this->assertSame('queued', $b->generate(7)['status']);
+        Storage::disk('stltest')->assertMissing('testnet/flovatar/stl/7.stl');
+
+        $job = $this->postJson('/api/stl-jobs/claim', [], $auth)->assertOk()->json('job');
+        $this->assertSame(7, $job['flow_id']);
+        $this->assertSame(['body__basebody.tri', 'hat__cap.tri'], array_column($job['parts'], 'file'));
+        $this->assertSame(4, $job['triangles']);
+        $this->assertSame('testnet/flovatar/stl/7.stl', $job['storage']['key']);
+        $this->assertNull($this->postJson('/api/stl-jobs/claim', [], $auth)->json('job')); // leased: not handed out twice
+
+        $report = $this->agentBuild($job);
+        // a wrong report is refused and retried later; the record is not written
+        $this->postJson('/api/stl-jobs/'.$job['id'].'/complete', ['gz_bytes' => $report['gz_bytes'] + 1] + $report, $auth)->assertStatus(422);
+        $this->assertNull(FlovatarStl::where('flow_id', 7)->first()?->parts_hash);
+        $this->assertSame('pending', \App\Models\StlJob::find($job['id'])->status);
+        \App\Models\StlJob::whereKey($job['id'])->update(['available_at' => now()]);
+        $job = $this->postJson('/api/stl-jobs/claim', [], $auth)->json('job');
+
+        $this->postJson('/api/stl-jobs/'.$job['id'].'/complete', $this->agentBuild($job), $auth)->assertOk()->assertJson(['status' => 'done']);
+        $rec = FlovatarStl::where('flow_id', 7)->first();
+        $this->assertSame(['agent', 'done', 4], [$rec->source, $rec->status, $rec->triangles]);
+        $this->assertSame(0, \App\Models\StlJob::count());
+        [$count] = $this->readStl(gzdecode(Storage::disk('stltest')->get('testnet/flovatar/stl/7.stl')));
+        $this->assertSame(4, $count);
+        $this->assertSame('unchanged', $b->generate(7)['status']);
+
+        // loadout changes while the worker builds -> 409 stale, back to pending, next claim gets the new parts
+        $f->update(['flow_metadata' => $this->meta(['hatId' => '20', 'accessoryId' => '30'])]);
+        $this->assertSame('queued', $b->generate(7)['status']);
+        $job = $this->postJson('/api/stl-jobs/claim', [], $auth)->json('job');
+        $f->update(['flow_metadata' => $this->meta(['accessoryId' => '30'])]);
+        $this->postJson('/api/stl-jobs/'.$job['id'].'/complete', $this->agentBuild($job), $auth)->assertStatus(409);
+        $job = $this->postJson('/api/stl-jobs/claim', [], $auth)->json('job');
+        $this->assertSame(['body__basebody.tri', 'accessory__pan.tri'], array_column($job['parts'], 'file'));
+        $this->postJson('/api/stl-jobs/'.$job['id'].'/complete', $this->agentBuild($job), $auth)->assertOk();
+        $this->assertSame(['body/basebody', 'accessory/pan'], FlovatarStl::where('flow_id', 7)->first()->parts);
+
+        // worker failures: retried with backoff, then given up (previous good record kept)
+        $this->assertSame('queued', $b->generate(7, true)['status']);
+        for ($i = 0; $i < 4; $i++) {
+            \App\Models\StlJob::query()->update(['available_at' => now()]);
+            $job = $this->postJson('/api/stl-jobs/claim', [], $auth)->json('job');
+            $this->postJson('/api/stl-jobs/'.$job['id'].'/fail', ['error' => 'boom'], $auth)->assertOk();
+        }
+        $this->assertSame('failed', \App\Models\StlJob::first()->status);
+        $rec = FlovatarStl::where('flow_id', 7)->first();
+        $this->assertSame(['done', 'boom'], [$rec->status, $rec->error]);
+        $this->assertSame(['failed' => 1, 'available' => 0], $this->getJson('/api/stl-jobs', $auth)->json('counts'));
     }
 }

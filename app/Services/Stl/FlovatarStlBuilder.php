@@ -154,6 +154,10 @@ class FlovatarStlBuilder
         if ($dryRun) {
             return ['status' => 'dry-run', 'hash' => $plan['hash'], 'missing' => $plan['missing'], 'parts' => $plan['parts']];
         }
+        if (config('stl.remote')) {
+            // built on the agent box (StlJobs + /api/stl-jobs); the record is written when its upload is verified
+            return app(StlJobs::class)->queue($flowId, $plan['hash'], $force);
+        }
 
         $t0 = microtime(true);
         $tmpDir = rtrim((string) config('stl.tmp_path'), '/');
@@ -203,7 +207,7 @@ class FlovatarStlBuilder
         }
     }
 
-    private function fail(int $flowId, ?FlovatarStl $record, array $plan, string $error): array
+    public function fail(int $flowId, ?FlovatarStl $record, array $plan, string $error): array
     {
         if ($record) {
             // keep the last good file/record (the object on R2 is untouched); just note the error

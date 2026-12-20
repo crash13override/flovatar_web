@@ -70,6 +70,14 @@ Route::middleware([\App\Http\Middleware\AuthenticateRenderWorker::class, 'thrott
     Route::post('{job}/fail', [\App\Http\Controllers\Api\RenderJobController::class, 'fail'])->whereNumber('job')->name('api.renderjobs.fail');
 });
 
+// STL worker (agent box, STL_REMOTE=true): same bearer token + rules as the render worker. See StlJobController.
+Route::middleware([\App\Http\Middleware\AuthenticateRenderWorker::class, 'throttle:240,1'])->prefix('stl-jobs')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\StlJobController::class, 'index'])->name('api.stljobs.index');
+    Route::post('claim', [\App\Http\Controllers\Api\StlJobController::class, 'claim'])->name('api.stljobs.claim');
+    Route::post('{job}/complete', [\App\Http\Controllers\Api\StlJobController::class, 'complete'])->whereNumber('job')->name('api.stljobs.complete');
+    Route::post('{job}/fail', [\App\Http\Controllers\Api\StlJobController::class, 'fail'])->whereNumber('job')->name('api.stljobs.fail');
+});
+
 /*
 | Takeover layer runtime config + images (App\Support\Takeover): only while TAKEOVER_MODE / PFP_TOOL_MODE / PUZZLE_MODE is
 | stealth or on. The controller sets its own Cache-Control (public for "on", private for stealth testers, 404 no-store).
