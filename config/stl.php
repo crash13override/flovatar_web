@@ -33,6 +33,14 @@ return [
     // Template map config file; default: 'stl-parts' on mainnet, 'stl-parts-testnet' elsewhere (other template ids).
     'parts_config' => env('STL_PARTS_CONFIG'),
 
+    // true = this box does not build: builds become `stl_jobs` rows that the agent-box worker claims over the
+    // render worker API (/api/stl-jobs, bearer RENDER_WORKER_TOKEN), builds from its own copy of the part library and
+    // uploads to R2; the server verifies the object before recording it. The server then needs only manifest.json in
+    // STL_PARTS_PATH (part sha256s for the parts hash), not the 7 GB of .tri files.
+    'remote' => (bool) env('STL_REMOTE', false),
+    'lease_seconds' => (int) env('STL_LEASE_SECONDS', 900),
+    'max_attempts' => (int) env('STL_MAX_ATTEMPTS', 4),
+
     // Bump to rebuild every STL (changes every parts hash).
     'version' => 1,
 ];
