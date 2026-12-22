@@ -25,7 +25,8 @@ class VerifyOwners extends Command
         $models = [
             'flovatars' => ['./scripts/get_flovatar.cdc', "A.$a.Flovatar.Deposit"],
             'flovatar_components' => ['./scripts/get_component.cdc', "A.$a.FlovatarComponent.Deposit"],
-            'dust_collectibles' => ['./scripts/get_collectible.cdc', "A.$a.FlovatarDustCollectible.Deposit"],
+            // light script: get_collectible.cdc builds the SVG on chain and fails (computation limit) for heavy collectibles
+            'dust_collectibles' => ['./scripts/get_collectible_light.cdc', "A.$a.FlovatarDustCollectible.Deposit"],
         ];
         $n = (int) $this->option('sample');
         $totals = ['ok' => 0, 'mismatch' => 0, 'no_owner' => 0];

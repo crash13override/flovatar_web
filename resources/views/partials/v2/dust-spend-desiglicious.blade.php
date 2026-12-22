@@ -13,7 +13,7 @@
                     <div class="txt-col">
                         <strong class="block-title">ĐUST Utilities</strong>
                         <h2>Design with Desiglicious</h2>
-                        <p>Desiglicious 3000 is the AI vending machine in the FUB studio. Fill its tank with ĐUST, describe the items you want and it designs them for you: pick a Sip, a Gulp or a Sloooosh (3 Sloooosh a day), and you only pay for the work it actually does.</p>
+                        <p>Desiglicious 3000 is the AI vending machine in the FUB studio. Fill its tank with ĐUST, describe the items you want and it designs them for you: pick a Sip, a Gulp or a Sloooosh (20 Sloooosh a day), and you only pay for the work it actually does.</p>
                         <a href="{{ \App\Support\DustPage::desigliciousUrl() }}" class="btn-pink">Open Desiglicious</a>
                     </div>
                 </div>

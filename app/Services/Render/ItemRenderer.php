@@ -114,6 +114,28 @@ class ItemRenderer
     }
 
     /**
+     * Stable Display-view thumbnail of a DUST collectible: FlovatarDustCollectible.resolveView(Display) points at
+     * https://images.flovatar.com/collectible/svg/{id}.svg (= dust_collectibles.svg, written by the legacy image
+     * export, which is off since the relaunch: ids 798+ had no object and wallets showed a broken image).
+     *
+     * @return string|null the key written, null for other types
+     */
+    public static function putDisplayThumbnail(string $type, int $flowId, string $svg): ?string
+    {
+        if ($type !== 'collectible' || trim($svg) === '') {
+            return null;
+        }
+        $prefix = (string) config('render.prefix');
+        if (config('services.flow.network') !== 'mainnet' && ! str_starts_with($prefix, 'testnet')) {
+            throw new RuntimeException('Refusing to write a non-mainnet thumbnail outside the testnet/ prefix (RENDER_PREFIX)');
+        }
+        $key = $prefix.'collectible/svg/'.$flowId.'.svg';
+        Storage::disk(config('render.disk'))->put($key, $svg, ['ContentType' => 'image/svg+xml', 'CacheControl' => 'public, max-age=300']);
+
+        return $key;
+    }
+
+    /**
      * @return array{status: string, hash?: string, bytes?: int, ms?: int, error?: string}
      *   status: rendered | unchanged | missing | dry-run | error
      */
@@ -158,6 +180,7 @@ class ItemRenderer
                 $disk->put((string) config('render.prefix').'island/png/'.$flowId.'.png', $files['full.png'][0],
                     ['ContentType' => 'image/png', 'CacheControl' => 'public, max-age=300']);
             }
+            self::putDisplayThumbnail($type, $flowId, $src['full']);
             $this->timings['upload'] = (int) round((microtime(true) - $t) * 1000);
 
             $bytes = array_sum(array_map(fn ($f) => strlen($f[0]), $files));
