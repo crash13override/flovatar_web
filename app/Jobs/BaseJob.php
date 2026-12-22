@@ -12,6 +12,7 @@ use App\Models\FlovatarTemplate;
 use App\Models\FlovatarComponent;
 use App\Models\Pack;
 use App\Models\SaleOffer;
+use App\Services\Flow\CollectibleSvgComposer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -27,6 +28,9 @@ class BaseJob implements ShouldQueue
 
     protected $eventsList;
     protected $eventsBaseList;
+
+    /** Path used by the last getCollectibleFlowMeta(): 'chain-svg' or 'light+offchain-svg'. */
+    protected ?string $collectibleMetaSource = null;
 
     /**
      * Create a new job instance.
@@ -577,13 +581,77 @@ class BaseJob implements ShouldQueue
         try {
             $results = Flow::script('./scripts/get_collectible.cdc')->argAddress($address)->argInt($id)->debug()->run();
         } catch (ProcessFailedException $e) {
-            info('Process failed Get Collectible!!!');
+            $error = $e->getProcess()->getErrorOutput().$e->getProcess()->getOutput();
+            info('Process failed Get Collectible!!! #'.$id.(str_contains($error, 'computation limit exceeded') ? ' (on-chain SVG build exceeds the script computation limit)' : ''));
         }
 
 
         //info(print_r($results,true));
 
         return $results;
+    }
+
+    /**
+     * Same FlovatarDustCollectibleData as get_collectible.cdc but with svg = nil: never hits the computation limit.
+     */
+    protected function getCollectibleLightFromChain($id, $address)
+    {
+        $results = null;
+        try {
+            $results = Flow::script('./scripts/get_collectible_light.cdc')->argAddress($address)->argInt($id)->run();
+        } catch (ProcessFailedException $e) {
+            info('Process failed Get Collectible (light)!!! #'.$id);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Collectible data from chain in the parseFlowResponse shape. Tries get_collectible.cdc (SVG built on chain)
+     * and, when that fails (heavy SVG over the access-node computation limit) or returns nothing, the light
+     * script + the SVG composed off-chain exactly like FlovatarDustCollectible.NFT.getSvg().
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function getCollectibleFlowMeta($id, $address)
+    {
+        $collectible = $this->parseFlowResponse($this->getCollectibleFromChain($id, $address));
+        if ($collectible && isset($collectible['id']) && isset($collectible['metadata'])) {
+            $this->collectibleMetaSource = 'chain-svg';
+
+            return $collectible;
+        }
+        $collectible = $this->parseFlowResponse($this->getCollectibleLightFromChain($id, $address));
+        if (! $collectible || ! isset($collectible['id']) || ! isset($collectible['metadata']) || ! isset($collectible['series'])) {
+            return null;
+        }
+        $this->collectibleMetaSource = 'light+offchain-svg';
+        try {
+            $collectible['svg'] = $this->collectibleSvgComposer()->compose((int) $collectible['series'], $collectible['layers'] ?? []);
+        } catch (\RuntimeException $e) {
+            info('Collectible #'.$id.': off-chain SVG composition failed: '.$e->getMessage());
+
+            return null;
+        }
+        info('Collectible #'.$id.': SVG composed off-chain from series/templates ('.strlen($collectible['svg']).' bytes, light script)');
+
+        return $collectible;
+    }
+
+    protected function collectibleSvgComposer(): CollectibleSvgComposer
+    {
+        return new CollectibleSvgComposer(
+            function (int $seriesId) {
+                $series = $this->parseFlowResponse($this->getCollectibleSeriesFromChain($seriesId));
+
+                return is_array($series) ? $series : null;
+            },
+            function (int $templateId) {
+                $template = $this->parseFlowResponse($this->getCollectibleTemplateFromChain($templateId));
+
+                return is_array($template) && isset($template['svg']) && is_string($template['svg']) ? $template['svg'] : null;
+            }
+        );
     }
     protected function syncCollectibleFromFlow($id, $flowMeta){
 
@@ -616,8 +684,8 @@ class BaseJob implements ShouldQueue
     }
     protected function syncCollectibleFromFlowAddress($id, $address)
     {
-        $collectible = $this->parseFlowResponse($this->getCollectibleFromChain($id, $address));
-        if($collectible && isset($collectible['id']) && isset($collectible['metadata'])){
+        $collectible = $this->getCollectibleFlowMeta($id, $address);
+        if($collectible){
             return $this->syncCollectibleFromFlow($collectible['id'], $collectible);
         }
 
