@@ -77,7 +77,8 @@ import {getTemplateScript} from './flow/get-template.script';
 import {getTemplatesScript} from './flow/get-templates.script';
 import {getDustAccessoryScript} from './flow/get-dust-accessory.script';
 import {getDustAccessoriesScript} from './flow/get-dust-accessories.script';
-import {getDustCollectibleScript} from './flow/get-dust-collectible.script';
+import {getDustCollectibleScript, getDustCollectibleLightScript} from './flow/get-dust-collectible.script';
+import {readDustCollectible} from './app/collectible-read.mjs';
 import {initAccountTx} from './flow/init-account.tx';
 import {initAccountDapperTx} from './flow/init-account-dapper.tx';
 import {initAccountDustTx} from './flow/init-account-dust.tx';
@@ -742,13 +743,13 @@ window.getDustAccessories = async function(address){
     });
 }
 window.getDustCollectible = async function(address, collectibleId){
-    let data = null;
-    try { data = await getDustCollectibleScript(address, collectibleId); } catch(e){ console.log('collectible read failed', e); }
-    if(!data){
-        const idx = await indexedFallback('collectible', collectibleId);
-        if(idx){ window.dispatch('fcollectible-loaded', {collectible: idx, fromIndex: true}); return; }
-    }
-    window.dispatch('fcollectible-loaded', {collectible: data});
+    const r = await readDustCollectible({
+        heavy: () => getDustCollectibleScript(address, collectibleId),
+        light: () => getDustCollectibleLightScript(address, collectibleId),
+        index: () => indexedFallback('collectible', collectibleId),
+        log: (m, e) => console.log(m, e),
+    });
+    window.dispatch('fcollectible-loaded', r.fromIndex ? {collectible: r.collectible, fromIndex: true} : {collectible: r.collectible});
 }
 
 window.openPack = async function(packId){
