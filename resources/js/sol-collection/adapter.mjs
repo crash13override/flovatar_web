@@ -86,6 +86,19 @@ export function toComponent(c, tpl) {
         ...(max !== undefined && max !== null ? {maxMintable: max} : {}), asset: c.address, program: c.program, ...sale(c)};
 }
 
+/**
+ * Art of a template as the wallet's own card of it draws it (CollectionData::card image = the item's art source), else
+ * the default instance's art host — never this host's bare /api/image/template/{id} while an art host is set: this
+ * site's DB is another id space (testnet's 75 / 458 are other templates; 586+ are missing → broken stack images).
+ */
+export function templateImage(components, id, artHost = '') {
+    for (const c of components || []) {
+        const m = (c && c.metadata) || c || {};
+        if (String(m.templateId) === String(id) && m.image) { return m.image; }
+    }
+    return String(artHost || '').replace(/\/+$/, '') + '/api/image/template/' + int(id);
+}
+
 /** Pack type of the Flow pack art (collection.js packType): from the pack's own type / series / name. */
 export function packType(c) {
     const s = String(((c.attributes && (c.attributes.type || c.attributes.series)) || '') + ' ' + (c.name || '')).toLowerCase();

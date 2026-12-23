@@ -189,7 +189,8 @@ function setup({claim = true, me = QA} = {}) {
         formatPrice: (v) => Number(v).toFixed(2),
     };
     globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };
-    const base = {address: QA, init() {}, airdropFlobits() { return 7; }, isCollectionOwner() { return false; }};
+    const base = {address: QA, init() {}, airdropFlobits() { return 7; }, isCollectionOwner() { return false; },
+        componentsStackedTerraKit() { return [{templateId: '589', count: 3, name: 'FUB'}]; }, componentsStackedFlobit() { return [{templateId: '12', count: 2}]; }};
     const c = collectionMixin(base);
     c.init();
     return {c, events};
@@ -240,4 +241,18 @@ test('mixin: Flobit mint label and pack type', () => {
     c.solPackInfo = {31000050: {type: 'deluxe'}};
     assert.equal(c.packType('31000050'), 'deluxe');
     assert.equal(c.packType('1'), 'standard');
+});
+
+test('stack + Sparks/booster tile art = the cards\' own art (art source), never this host\'s template ids', () => {
+    const {c} = setup();
+    window.SOL_SITE.artHost = 'https://flovatar.com';
+    c.components = [{id: '1', templateId: 589, image: 'https://flovatar.com/api/image/template/589'},
+        {id: '2', price: 1, metadata: {templateId: 75, image: 'https://flovatar.com/api/image/template/75'}}];
+    c.boostTpl = {rare: 75};
+    assert.equal(c.componentsStackedTerraKit()[0].image, 'https://flovatar.com/api/image/template/589');
+    assert.equal(c.componentsStackedTerraKit()[0].name, 'FUB');
+    assert.equal(c.componentsStackedFlobit()[0].image, 'https://flovatar.com/api/image/template/12', 'no card of it: the art host');
+    assert.equal(c.tplImg('rare', 75), 'https://flovatar.com/api/image/template/75');
+    assert.equal(c.tplImg('spark', 458), 'https://flovatar.com/api/image/template/458');
+    assert.equal(A.templateImage([], 458, ''), '/api/image/template/458', 'no art host = this site (its DB is the table)');
 });

@@ -20,7 +20,7 @@
  * Flow host: nothing here runs (no window.SOL_SITE.collection), the Flow component is unchanged.
  */
 import * as web3 from '@solana/web3.js';
-import {toFlowShapes, dustNumber, dripPlan, dripUnits, nextDrip, claimError, DRIP_PER_TX} from './adapter.mjs';
+import {toFlowShapes, dustNumber, dripPlan, dripUnits, nextDrip, claimError, templateImage, DRIP_PER_TX} from './adapter.mjs';
 import * as B from '../sol-builders/tx.mjs';
 import {configPda} from '../sol-site/tx.mjs';
 import {run, accountData, accountsData, explorer} from '../sol-site/client.mjs';
@@ -194,6 +194,10 @@ export function collectionMixin(base) {
             const max = own !== undefined && own !== null ? own : this.getMaxMintable(component.metadata ? component.metadata.templateId : component.templateId);
             return m ? '# ' + m + ' / ' + max : '#' + component.id;
         },
+        // stacks + Sparks/booster tiles: the cards' own art (their art source), not this host's template ids
+        componentsStackedFlobit() { return base.componentsStackedFlobit.call(this).map((s) => ({...s, image: templateImage(this.components, s.templateId, (window.SOL_SITE || {}).artHost)})); },
+        componentsStackedTerraKit() { return base.componentsStackedTerraKit.call(this).map((s) => ({...s, image: templateImage(this.components, s.templateId, (window.SOL_SITE || {}).artHost)})); },
+        tplImg(kind, fallback) { return templateImage(this.components, (this.boostTpl || {})[kind] || fallback, (window.SOL_SITE || {}).artHost); },
         packType(pack) { const i = this.solPackInfo[String(pack)]; return i ? i.type : 'standard'; },
         solExplorer(sig) { return explorer('tx', sig); },
         solClaimText() {
