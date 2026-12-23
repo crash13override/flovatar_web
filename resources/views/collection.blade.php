@@ -452,7 +452,7 @@
                             <div class="col" x-show="groupTerraKit[flobit.templateId]">
                                 <a href="#" @click.prevent.stop="groupTerraKit[flobit.templateId] = false" class="card stack" x-bind:class="flobit.rarity">
                                     <div class="img-hold">
-                                        <img x-bind:src="'/api/image/template/'+flobit.templateId" alt="flobit" />
+                                        <img x-bind:src="{!! \App\Support\CollectionCards::x('stack.img', "'/api/image/template/'+flobit.templateId", 'flobit') !!}" alt="flobit" />
                                     </div>
                                     <div class="wrap">
                                         <dl>
