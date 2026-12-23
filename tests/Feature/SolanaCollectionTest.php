@@ -163,6 +163,8 @@ class SolanaCollectionTest extends TestCase
         $this->assertStringContainsString('placeholder="Solana address"', $html);
         $this->assertStringNotContainsString("'/api/image/'+flovatar.id", $html);
         $this->assertStringContainsString('data-sol-page="collection"', $html);
+        // TerraKit stacks: the stack's art (the cards' art source), not this host's template ids
+        $this->assertStringContainsString('<img x-bind:src="flobit.image || (\'/api/image/template/\'+flobit.templateId)" alt="flobit" />', $html);
         // page config: data API, ĐUST mints with the account menu's labels (site mint first, devnet test mint after), claim on
         $c = $this->client($html)['collection'];
         $this->assertSame('/sol/api/collection/'.self::QA, $c['api']);
@@ -424,6 +426,7 @@ class SolanaCollectionTest extends TestCase
         $this->assertStringContainsString("formatPrice(flovatar.price)+' <span>Flow</span>'", $html);
         $this->assertStringContainsString("x-bind:href=\"'/components/'+component.id+'/'+address\"", $html);
         $this->assertStringContainsString('placeholder="0x0000000000000000"', $html);
+        $this->assertStringContainsString("<img x-bind:src=\"'/api/image/template/'+flobit.templateId\" alt=\"flobit\" />", $html); // TerraKit stack, Flow as is
         // Sportvatars tab hidden until Sportvatar is ready again (Luca, 14 Dec 2026): COLLECTION_SPORTVATAR_TAB brings it back
         $this->assertStringNotContainsString("activeTab = 'sportvatar'", $html);
         $this->assertStringNotContainsString('value="sportvatar"', $html);
