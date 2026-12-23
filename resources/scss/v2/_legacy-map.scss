@@ -469,6 +469,34 @@
     background: var(--v2-deep);
     box-shadow: inset 0 0 0 1.5px var(--v2-line);
 }
+// "Upgrade Flobits" + icon did not fit the fixed 148 px button (text spilled over the arrow, icon outside):
+// the button takes the panel's width, label and icon centred inside it.
+@media (min-width: 768px) {
+    .site-v2 .upgrade-bar .info {
+        padding-left: 26px;
+        padding-right: 12px;
+    }
+    .site-v2 .upgrade-bar .info .btn.pink-alt {
+        width: auto;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .site-v2 .upgrade-bar .info .btn.pink-alt .inner {
+        justify-content: center;
+        gap: 6px;
+        padding: 0 10px;
+        white-space: nowrap;
+    }
+    .site-v2 .upgrade-bar .info .btn.pink-alt .inner span {
+        margin: 0;
+    }
+    .site-v2 .upgrade-bar .info .btn.pink-alt .inner span.upgradeBtnText {
+        font-size: 22px;
+    }
+    .site-v2 .upgrade-bar .info .btn.pink-alt .inner span.icon-upgrade {
+        font-size: 24px;
+    }
+}
 
 // ---- layouts/explore
 .site-v2 .hero-explore .hero-content .text-blue {
