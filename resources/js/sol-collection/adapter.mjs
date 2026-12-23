@@ -8,9 +8,10 @@
  * No `**` with BigInt (the site's Babel turns it into Math.pow, which throws).
  */
 
-/** catmap category numbers (programs/flovatar builders.rs CAT_*, resources/js/sol-builders/tx.mjs CAT) → Flow names */
+/** catmap category numbers (programs/flovatar builders.rs CAT_*, flovatar-solana templates/build_catmap.py CATEGORY_CODES,
+ * resources/js/sol-builders/tx.mjs CAT — a test keeps them equal) → Flow names */
 export const CAT_NAME = {1: 'body', 2: 'hair', 3: 'facialHair', 4: 'eyes', 5: 'nose', 6: 'mouth', 7: 'clothing', 8: 'accessory', 9: 'hat',
-    10: 'eyeglasses', 11: 'background', 12: 'spark', 13: 'boost', 14: 'flobotkit', 17: 'arms', 18: 'legs', 19: 'head', 20: 'face'};
+    10: 'eyeglasses', 11: 'background', 12: 'spark', 13: 'boost', 14: 'flobotkit', 15: 'fub', 16: 'land', 17: 'arms', 18: 'legs', 19: 'head', 20: 'face'};
 export const TERRAKIT_CATEGORIES = ['land', 'fub', 'flobotkit'];
 export const DUST_DECIMALS = 8;
 /** claim_drip instructions per transaction: ~103–158k CU each (P1 measurements) and ~70 bytes each fit 1,232 B / 1.4M CU */
@@ -66,13 +67,23 @@ export function toCollectible(c) {
     return {id: String(c.flow_id), mint: a.mint || String(c.flow_id), name: itemName(c), url: c.url, image: c.image, asset: c.address, program: c.program, layers, ...sale(c)};
 }
 
-/** A Flobit (Spark, boost and TerraKit included: the category decides the tab, as on Flow). */
+/**
+ * A Flobit (Spark, boost and TerraKit included: the category decides the tab, as on Flow). Its template id is an id of
+ * its program's template table, which need not be this site's (solana.flovatar.com: mainnet ids, testnet DB):
+ *   category  the program's catmap code (c.category) → the server's template meta (c.template, same source as the art)
+ *             → the page's template list, only when the server sent no meta key (= this site's DB is that table)
+ *   name / rarity / max mintable  the program's rarity map (c.rarity) / the server's meta first, the page list as above
+ */
 export function toComponent(c, tpl) {
-    const t = tpl.get(int(c.template_id)) || null;
-    const category = (t && t.category) || CAT_NAME[c.category] || (typeof c.category === 'string' ? c.category : 'flobit');
-    return {id: String(c.flow_id), templateId: int(c.template_id), category, rarity: c.rarity || (t && t.rarity) || 'common',
-        name: (t && t.name) || ('Flobit #' + c.flow_id), mint: (c.attributes && c.attributes.mint) || null, url: c.url, image: c.image,
-        asset: c.address, program: c.program, ...sale(c)};
+    const remote = Object.prototype.hasOwnProperty.call(c, 'template');
+    const m = remote ? (c.template || {}) : null;
+    const t = remote ? null : (tpl.get(int(c.template_id)) || null);
+    const pick = (k) => (m && m[k]) || (t && t[k]) || null;
+    const category = CAT_NAME[c.category] || pick('category') || (typeof c.category === 'string' && c.category ? c.category : 'flobit');
+    const max = m ? m.max_mintable : (t ? t.max_mintable : undefined);
+    return {id: String(c.flow_id), templateId: int(c.template_id), category, rarity: c.rarity || pick('rarity') || 'common',
+        name: pick('name') || ('Flobit #' + c.flow_id), mint: (c.attributes && c.attributes.mint) || null, url: c.url, image: c.image,
+        ...(max !== undefined && max !== null ? {maxMintable: max} : {}), asset: c.address, program: c.program, ...sale(c)};
 }
 
 /** Pack type of the Flow pack art (collection.js packType): from the pack's own type / series / name. */

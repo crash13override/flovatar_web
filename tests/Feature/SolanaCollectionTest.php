@@ -296,6 +296,123 @@ class SolanaCollectionTest extends TestCase
         $this->assertSame(2, $ended['days']);
     }
 
+    // ------------------------------------------------------------------------------------------ Flobit template meta
+
+    /** A catmap account of the program in CategoryMap's cache: entry i = template i + 1 (hat unless listed). */
+    private function putCatmap(string $program, array $codes, int $count = 600): void
+    {
+        $entries = '';
+        for ($t = 1; $t <= $count; $t++) {
+            $entries .= chr($codes[$t] ?? 9).chr(1);
+        }
+        $data = str_repeat("\0", 8).pack('V', $count)."\1\0".str_repeat("\0", 32).$entries;
+        Cache::put('sol-chain:catmap:'.\App\Chain\Solana\Addresses::catmap($program), base64_encode($data), 300);
+    }
+
+    private const PAULY_CODES = [458 => 12, 73 => 13, 75 => 13, 586 => 14, 589 => 15, 590 => 15, 592 => 16, 12 => 9];
+
+    /** flovatar.com's /api/v2/templates for Pauly's template ids (mainnet; this test DB's flovatar_templates = testnet rows). */
+    private function mainnetTemplates(): array
+    {
+        $t = fn ($id, $name, $cat, $rarity, $max = 0) => ['id' => $id, 'name' => $name, 'category' => $cat, 'color' => 'default', 'series' => '1', 'rarity' => $rarity,
+            'description' => '', 'max_mintable' => $max, 'burned' => 0, 'flow_id' => $id, 'flow_address' => '0x921ea449dffec68a', 'created_at' => null, 'updated_at' => null];
+
+        return [$t(12, 'Cowboy Hat', 'hat', 'rare', 250), $t(73, 'Epic', 'boost', 'epic'), $t(75, 'Rare', 'boost', 'rare'), $t(458, 'Spark', 'spark', 'common'),
+            $t(586, 'Flobot Kit', 'flobotkit', 'common'), $t(589, 'FUB', 'fub', 'common'), $t(590, 'FUB', 'fub', 'epic'), $t(592, 'Asteroid', 'land', 'common')];
+    }
+
+    public function test_flobit_cards_carry_the_template_meta_of_their_art_source_not_this_db(): void
+    {
+        \App\Chain\Solana\TemplateMeta::flush();
+        // this site's DB = Flow testnet: the same ids are other templates (Pauly, 23 Dec: Spark shown as "Double Overtime")
+        DB::table('flovatar_templates')->insert([
+            ['flow_id' => 458, 'name' => 'Double Overtime', 'category' => 'eyeglasses', 'rarity' => 'epic', 'max_mintable' => 100],
+            ['flow_id' => 73, 'name' => 'FUB', 'category' => 'fub', 'rarity' => 'epic', 'max_mintable' => 1000],
+        ]);
+        $default = (string) config('solana_chain.flovatar_program');
+        config(['solana_chain.art_host' => 'https://art.example.test', 'solana_builders.templates_origin' => 'https://origin.example.test', 'solana_builders.enabled' => false]);
+        Http::fake([
+            'art.example.test/api/v2/templates' => Http::response($this->mainnetTemplates()),
+            'origin.example.test/api/v2/templates' => Http::response([['flow_id' => 458, 'name' => 'Origin Spark', 'category' => 'spark', 'rarity' => 'common', 'max_mintable' => 0]]),
+            'rpc.example.test/*' => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => null]),
+        ]);
+        $this->putCatmap($default, self::PAULY_CODES);
+        $card = fn ($tid, $prog = null) => CollectionData::card('flobit', ['address' => 'A'.$tid, 'flow_id' => (string) (4611686018427387904 + $tid), 'program' => $prog ?? $default,
+            'template_id' => $tid, 'attributes' => ['template_id' => (string) $tid], 'slots' => []]);
+        $expect = [458 => [12, 'Spark', 'spark'], 73 => [13, 'Epic', 'boost'], 75 => [13, 'Rare', 'boost'], 586 => [14, 'Flobot Kit', 'flobotkit'],
+            589 => [15, 'FUB', 'fub'], 592 => [16, 'Asteroid', 'land'], 12 => [9, 'Cowboy Hat', 'hat']];
+        foreach ($expect as $tid => [$code, $name, $cat]) {
+            $c = $card($tid);
+            $this->assertSame([$code, $name, $cat], [$c['category'], $c['template']['name'], $c['template']['category']], "tid $tid");
+            $this->assertSame('https://art.example.test/api/image/template/'.$tid, $c['image']); // the same source as the art
+        }
+        $this->assertSame(['name' => 'Epic', 'category' => 'boost', 'rarity' => 'epic', 'max_mintable' => 0], $card(73)['template']);
+        $this->assertSame(250, $card(12)['template']['max_mintable']);
+        // unknown at the source: key present, null (the page must not read this DB's row of that id)
+        $this->assertArrayHasKey('template', $c = $card(599));
+        $this->assertNull($c['template']);
+        // an extra instance: its templates origin (= its art host)
+        $x = $card(458, self::BUILDERS);
+        $this->assertSame(['https://origin.example.test/api/image/template/458', 'Origin Spark'], [$x['image'], $x['template']['name']]);
+        // one fetch per host, cached
+        $this->assertCount(1, Http::recorded(fn ($r) => str_contains($r->url(), 'art.example.test/api/v2/templates')));
+        $this->assertCount(1, Http::recorded(fn ($r) => str_contains($r->url(), 'origin.example.test/api/v2/templates')));
+        // art from this site (no art host / no origin): this DB IS the instance's table, no meta key (the page list is right)
+        config(['solana_chain.art_host' => '', 'solana_builders.templates_origin' => '']);
+        \App\Chain\Solana\TemplateMeta::flush();
+        $this->assertArrayNotHasKey('template', $card(458));
+        $this->assertArrayNotHasKey('template', $card(458, self::BUILDERS));
+        $this->assertSame('/api/image/template/458', $card(458)['image']);
+    }
+
+    public function test_template_meta_source_down_serves_the_last_good_copy_and_retries_once_a_minute(): void
+    {
+        \App\Chain\Solana\TemplateMeta::flush();
+        $calls = 0;
+        $up = true;
+        Http::fake(['art.example.test/api/v2/templates' => function () use (&$calls, &$up) {
+            $calls++;
+
+            return $up ? Http::response($this->mainnetTemplates()) : Http::response('boom', 500);
+        }]);
+        $m = \App\Chain\Solana\TemplateMeta::class;
+        $this->assertSame('Spark', $m::of('https://art.example.test', 458)['name']);
+        // an hour later the source is down: the stale copy, one retry per minute
+        $this->travel(61)->minutes();
+        $up = false;
+        $m::flush();
+        $this->assertSame('Spark', $m::of('https://art.example.test', 458)['name']);
+        $m::flush();
+        $this->assertSame('Spark', $m::of('https://art.example.test', 458)['name']);
+        $this->assertSame(2, $calls);
+        // never had a copy + down: nothing (cards show the catmap category and "Flobit #id"), no request storm
+        Cache::flush();
+        $m::flush();
+        $this->assertNull($m::of('https://art.example.test', 458));
+        $this->assertSame([], $m::list('https://art.example.test'));
+        $this->assertSame(3, $calls);
+        $this->assertSame([], $m::list(''));
+    }
+
+    public function test_solana_collection_page_lists_the_templates_of_its_art_source(): void
+    {
+        \App\Chain\Solana\TemplateMeta::flush();
+        $up = true;
+        Http::fake(['art.example.test/api/v2/templates' => function () use (&$up) {
+            return $up ? Http::response($this->mainnetTemplates()) : Http::response('down', 503);
+        }]);
+        $this->solanaHost(['solana_chain.art_host' => 'https://art.example.test']);
+        $html = (string) $this->get('http://'.self::SOL.'/collection/'.self::QA)->assertOk()->getContent();
+        $this->assertStringContainsString('window.templates = [{"id":12,"name":"Cowboy Hat","category":"hat"', $html);
+        $this->assertStringNotContainsString('"name":"Rock Hat"', $html);
+        // source down and never cached: this DB's list, as before
+        Cache::flush();
+        \App\Chain\Solana\TemplateMeta::flush();
+        $up = false;
+        $html = (string) $this->get('http://'.self::SOL.'/collection/'.self::QA)->assertOk()->getContent();
+        $this->assertStringContainsString('window.templates = [{"id":1,"name":"Rock Hat","category":"hat"', $html);
+    }
+
     // ------------------------------------------------------------------------------------------ Flow host
 
     public function test_flow_host_collection_page_keeps_the_flow_markup(): void

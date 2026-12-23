@@ -80,6 +80,57 @@ test('TerraKits and boosts follow the Flow template categories; names and pack t
     assert.equal(A.packType({name: 'x', attributes: {type: 'dust-flobit'}}), 'dustpack');
 });
 
+test('Solana Flobit categories: catmap code first, then the server meta (art source); never the page list of another id space', () => {
+    // Pauly's wallet (23 Dec): the builders instance holds MAINNET template ids, the page list is this site's TESTNET DB
+    const SITE = A.templateIndex([
+        {flow_id: 458, name: 'Double Overtime', category: 'eyeglasses', rarity: 'epic', max_mintable: 100},
+        {flow_id: 73, name: 'FUB', category: 'fub', rarity: 'epic', max_mintable: 1000},
+        {flow_id: 75, name: 'Flobot Kit', category: 'flobotkit', rarity: 'common', max_mintable: 1000},
+        {flow_id: 12, name: 'Testnet Thing', category: 'clothing', rarity: 'common', max_mintable: 50},
+    ]);
+    const meta = (name, category, rarity, max) => ({name, category, rarity, max_mintable: max});
+    const card = (id, tid, cat, template, extra = {}) => ({flow_id: id, template_id: tid, category: cat, template, attributes: {}, image: 'https://flovatar.com/api/image/template/' + tid, ...extra});
+    const cases = [
+        [card('101', 458, 12, meta('Spark', 'spark', 'common', 0)), 'spark', 'Spark'],
+        [card('102', 73, 13, meta('Epic', 'boost', 'epic', 0), {rarity: 'epic'}), 'boost', 'Epic'],
+        [card('103', 75, 13, meta('Rare', 'boost', 'rare', 0), {rarity: 'rare'}), 'boost', 'Rare'],
+        [card('104', 586, 14, meta('Flobot Kit', 'flobotkit', 'common', 0)), 'flobotkit', 'Flobot Kit'],
+        [card('105', 589, 15, meta('FUB', 'fub', 'common', 0)), 'fub', 'FUB'],
+        [card('106', 592, 16, meta('Asteroid', 'land', 'common', 0)), 'land', 'Asteroid'],
+        [card('107', 12, 9, meta('Cowboy Hat', 'hat', 'rare', 250)), 'hat', 'Cowboy Hat'], // a normal hat
+    ];
+    const tabOf = (x) => (['spark', 'boost'].includes(x.category) ? 'spark' : (A.TERRAKIT_CATEGORIES.includes(x.category) ? 'terrakit' : 'flobit'));
+    for (const [c, category, name] of cases) {
+        const x = A.toComponent(c, SITE);
+        assert.deepEqual([x.category, x.name], [category, name], c.flow_id);
+    }
+    const all = cases.map(([c]) => A.toComponent(c, SITE));
+    assert.deepEqual(all.filter((x) => tabOf(x) === 'terrakit').map((x) => x.id), ['104', '105', '106']);
+    assert.deepEqual(all.filter((x) => tabOf(x) === 'spark').map((x) => x.id), ['101', '102', '103']);
+    assert.deepEqual(all.filter((x) => tabOf(x) === 'flobit').map((x) => x.id), ['107']);
+    assert.deepEqual([all[1].rarity, all[6].rarity, all[6].maxMintable], ['epic', 'rare', 250]);
+    // catmap code wins over a disagreeing meta; no catmap (RPC down) → the meta; meta key null = unknown there: never the
+    // page list of the same id (it is another template), the catmap still sorts the tab
+    assert.equal(A.toComponent(card('108', 458, 12, meta('X', 'hat', 'common', 1)), SITE).category, 'spark');
+    assert.deepEqual(((x) => [x.category, x.name])(A.toComponent(card('109', 73, undefined, meta('Epic', 'boost', 'epic', 0)), SITE)), ['boost', 'Epic']);
+    const unknown = A.toComponent(card('110', 458, 12, null), SITE);
+    assert.deepEqual([unknown.category, unknown.name, unknown.rarity, unknown.maxMintable], ['spark', 'Flobit #110', 'common', undefined]);
+    assert.equal(A.toComponent(card('111', 12, undefined, null), SITE).category, 'flobit');
+    // no meta key at all = this site's DB is the instance's table (testnet-native instance): the page list as before
+    const local = A.toComponent({flow_id: '112', template_id: 12, attributes: {}}, SITE);
+    assert.deepEqual([local.category, local.name, local.maxMintable], ['clothing', 'Testnet Thing', 50]);
+    // a listed Flobit keeps the same fields in its Flow sale object
+    const s = A.toFlowShapes({items: {}, listed: [{...card('113', 589, 15, meta('FUB', 'fub', 'epic', 0)), kind: 'flobit', price: 1}]}, []);
+    assert.deepEqual([s.componentSales[0].metadata.category, s.componentSales[0].metadata.name], ['fub', 'FUB']);
+});
+
+test('catmap names = sol-builders CAT (both ways) and cover every Flow Flobit tab category', async () => {
+    const {CAT_NAME} = await import('../../resources/js/sol-builders/tx.mjs');
+    assert.deepEqual(A.CAT_NAME, Object.fromEntries(Object.entries(CAT_NAME).map(([k, v]) => [Number(k), v])));
+    for (const c of ['spark', 'boost', ...A.TERRAKIT_CATEGORIES]) { assert.ok(Object.values(A.CAT_NAME).includes(c), c); }
+    assert.deepEqual([CAT.fub, CAT.land], [15, 16]); // flovatar-solana templates/build_catmap.py CATEGORY_CODES
+});
+
 test('ĐUST amounts: exact base units, no BigInt power', () => {
     assert.equal(A.dustNumber('2676123689934'), 26761.23689934);
     assert.equal(A.dustNumber(0), 0);
@@ -185,6 +236,7 @@ test('mixin: Flobit mint label and pack type', () => {
     c.getMaxMintable = () => 250;
     assert.equal(c.getComponentMint({id: '72005', mint: null, templateId: 296}), '#72005');
     assert.equal(c.getComponentMint({id: '1', mint: '7', templateId: 296}), '# 7 / 250');
+    assert.equal(c.getComponentMint({id: '2', mint: '7', templateId: 296, maxMintable: 1000}), '# 7 / 1000', 'the card meta (art source) first');
     c.solPackInfo = {31000050: {type: 'deluxe'}};
     assert.equal(c.packType('31000050'), 'deluxe');
     assert.equal(c.packType('1'), 'standard');
