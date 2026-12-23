@@ -22,7 +22,7 @@ export const KIND = {flovatar: 1, flobit: 2, flobot: 3, likee: 4, pack: 5};
 export const REG = {flovatarCombo: 1, flovatarName: 2, flobotCombo: 3, likeeCombo: 4, likeeName: 5};
 // catmap categories (programs/flovatar/src/builders.rs CAT_*; docs/EQUIP-SLOTS.md for 8–11)
 export const CAT = {body: 1, hair: 2, facialHair: 3, eyes: 4, nose: 5, mouth: 6, clothing: 7, accessory: 8, hat: 9,
-    eyeglasses: 10, background: 11, spark: 12, boost: 13, flobotkit: 14, arms: 17, legs: 18, head: 19, face: 20};
+    eyeglasses: 10, background: 11, spark: 12, boost: 13, flobotkit: 14, fub: 15, land: 16, arms: 17, legs: 18, head: 19, face: 20};
 export const CAT_NAME = Object.fromEntries(Object.entries(CAT).map(([k, v]) => [v, k]));
 export const FLOVATAR_TRAITS = ['body', 'hair', 'facialHair', 'eyes', 'nose', 'mouth', 'clothing'];
 export const FLOBOT_PARTS = ['body', 'head', 'arms', 'legs', 'face'];

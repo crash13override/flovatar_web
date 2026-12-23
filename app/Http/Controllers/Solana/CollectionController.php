@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Solana;
 use App\Chain\Solana\CollectionData;
 use App\Chain\Solana\Reader;
 use App\Chain\Solana\SolSite;
+use App\Chain\Solana\TemplateMeta;
 use App\Chain\Solana\WalletKit;
 use App\Http\Controllers\CollectionController as FlowCollection;
 use App\Http\Controllers\Controller;
@@ -40,6 +41,12 @@ class CollectionController extends Controller
             $data = [];
         }
         $data += ['templates' => [], 'templatesDust' => []];
+        // the Flobit template ids of the default instance belong to its art source (TemplateMeta: on solana.flovatar.com
+        // flovatar.com's = mainnet ids, this DB is Flow testnet's): the page's list comes from there too, so max-mintable,
+        // sorting, filters and names match the cards; this DB's list only when the source is unavailable
+        if (($tplHost = TemplateMeta::hostFor(null)) !== '' && ($remote = TemplateMeta::list($tplHost))) {
+            $data['templates'] = $remote;
+        }
         $flowAddress = strtolower(trim((string) $r->query('flow', '')));
         $solFlow = null;
         // (devnet rehearsal: this site's Flow data is testnet, the copies come from Flow mainnet: no "Still on Flow")

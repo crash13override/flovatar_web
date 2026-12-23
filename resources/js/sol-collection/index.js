@@ -190,7 +190,8 @@ export function collectionMixin(base) {
         isComponentUpgradableFlobit(component) { return solUpgradable(this, base, component); },
         getComponentMint(component) {
             const m = component.metadata ? component.metadata.mint : component.mint;
-            const max = this.getMaxMintable(component.metadata ? component.metadata.templateId : component.templateId);
+            const own = component.metadata ? component.metadata.maxMintable : component.maxMintable;
+            const max = own !== undefined && own !== null ? own : this.getMaxMintable(component.metadata ? component.metadata.templateId : component.templateId);
             return m ? '# ' + m + ' / ' + max : '#' + component.id;
         },
         packType(pack) { const i = this.solPackInfo[String(pack)]; return i ? i.type : 'standard'; },
