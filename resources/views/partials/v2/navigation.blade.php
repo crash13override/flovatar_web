@@ -98,12 +98,13 @@
 @if(\App\Support\PortalPage::enabled())
                 <li class="{{ request()->routeIs('portal.page') ? 'active ' : '' }}" id="nav-portal" data-portal-page="nav"><a href="{{ route('portal.page') }}">The Portal</a></li>
 @endif
-                {{-- "More" like the Solana host (Luca 16 Dec): Story · Explore · Brand Styleguide · DAO (Flow DAO = Toucans) --}}
+                {{-- "More" like the Solana host (Luca 16 Dec): Story · Flobit Upgrader (Luca 24 Dec: 2nd) · Explore · Brand Styleguide · DAO (Flow DAO = Toucans) --}}
                 <li class="{{request()->routeIs('story', 'explore', 'getstarted') ? 'active ' : ''}}" id="nav-explore" data-nav="more">
                     <a role="button" tabindex="0" aria-haspopup="true" class="v2-nav-more">More</a>
                     <div class="sub-menu menu-drop" id="sub-nav-explore">
                         <ul class="sub-nav">
                             <li><a href="{{ route('story') }}">Story</a></li>
+                            <li><a href="/upgrader" data-nav="more-upgrader">Flobit Upgrader</a></li>
                             <li><a href="{{ route('explore') }}">Explore</a></li>
 @if(config('flovatar.chatEnabled'))
                             <li><a href="/chat" data-nav="chat">FlovaChat</a></li>
