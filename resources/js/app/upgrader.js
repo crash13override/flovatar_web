@@ -179,6 +179,7 @@ Alpine.data('upgraderPage', (snapshot) => ({
         this.flow.state = 'revealing';
         this.loadWallet();
         if(typeof window.refreshProfile === 'function'){ window.refreshProfile(); }
+        this.afterReveal(); // the commit reserved one Flobit: the "left" counts drop by one
         // step 2 right away (a second wallet prompt): if it is refused, "Reveal my Flobit" or anyone's reveal finishes it
         window.revealFlobitUpgrades();
         this.poll(true);
