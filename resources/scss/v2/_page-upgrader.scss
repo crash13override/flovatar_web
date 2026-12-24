@@ -323,12 +323,13 @@
 }
 
 .site-v2 .upg-modal__btns {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     margin-top: 16px;
 
-    @include media('>=tablet') {
-        grid-template-columns: 1fr 1fr;
+    > * {
+        flex: 1 1 220px;
     }
 }
 
