@@ -114,6 +114,8 @@ Route::prefix('v2')
         Route::get('templates/{flowId}', [$p, 'template'])->whereNumber('flowId')->name('api.v2.template');
         Route::get('packs', [$p, 'packs'])->name('api.v2.packs');
         Route::get('rankings', [$p, 'rankings'])->name('api.v2.rankings');
+        // Flobit Upgrader pool (/upgrader page): on-chain ids per rarity mapped to designs, cached 60 s
+        Route::get('upgrader/pool', [\App\Http\Controllers\UpgraderController::class, 'pool'])->name('api.v2.upgrader.pool');
         // GEO Location editor: OSM geocoding proxy (cached; upstream limits enforced in App\Services\Geo\Geocoder)
         Route::get('geo/search', [\App\Http\Controllers\Api\V2\GeoController::class, 'search'])->name('api.v2.geo.search');
         Route::get('geo/reverse', [\App\Http\Controllers\Api\V2\GeoController::class, 'reverse'])->name('api.v2.geo.reverse');

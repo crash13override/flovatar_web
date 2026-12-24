@@ -61,5 +61,7 @@ return [
         // the 2022 FUB sale page (the Solana FUB pages, when served on this host, are host-bound routes and win) and the
         // Flow transaction history (prices in FLOW)
         'fub', 'transactions', 'transactions/*',
+        // Flobit Upgrader (Flow contract FlovatarComponentUpgrader; the Solana host has its own upgrade steps)
+        'upgrader',
     ]),
 ];

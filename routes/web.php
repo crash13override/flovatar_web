@@ -405,6 +405,8 @@ Route::view('builder-psyche', 'builder-psyche')->name('builder-psyche');
 Route::view('my-collection', 'my-collection')->name('my-collection');
 Route::view('explore', 'explore')->name('explore');
 Route::view('dust', 'dust')->name('dust');
+// Flobit Upgrader page: pool availability per rarity + 10 → 1 upgrade picker (App\Support\UpgraderPool)
+Route::get('upgrader', \App\Http\Controllers\UpgraderController::class)->name('upgrader');
 Route::view('story', 'story')->name('story');
 // Not-found page of the static headless site (stored as 404.html by headless:build).
 Route::view('__headless_404', 'headless.404')->name('headless.404');

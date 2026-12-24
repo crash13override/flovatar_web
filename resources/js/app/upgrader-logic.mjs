@@ -1,0 +1,234 @@
+// Flobit Upgrader page (/upgrader): pure helpers (no DOM, no FCL) shared by resources/js/app/upgrader.js and the node
+// tests (tests/js/upgrader.test.mjs). Rules = FlovatarComponentUpgrader v2: exactly 10 Flobits of ONE rarity and ONE
+// series, Flobit layers only (accessory, background, eyeglasses, hat), common -> rare -> epic -> legendary, 20 ĐUST,
+// at most 3 pending upgrades per wallet, and the pool must still have one of the next rarity for that series.
+
+export const CATEGORIES = ['accessory', 'background', 'eyeglasses', 'hat'];
+export const OUTPUTS = ['legendary', 'epic', 'rare'];
+export const INPUT_OF = {legendary: 'epic', epic: 'rare', rare: 'common'};
+export const NEEDED = 10;
+
+const LABEL = {common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary'};
+const SLOT = {accessory: 'Accessory', background: 'Background', eyeglasses: 'Eyeglasses', hat: 'Hat'};
+
+export function rarityLabel(r) {
+    return LABEL[r] || (r ? r.charAt(0).toUpperCase() + r.slice(1) : '');
+}
+
+export function slotLabel(c) {
+    return SLOT[c] || c || '';
+}
+
+/** One wallet Flobit (FlovatarComponent.ComponentData, or a collection-page row with .metadata) -> flat shape. */
+export function flat(c) {
+    const m = c && c.metadata ? c.metadata : (c || {});
+    return {id: String(c && c.id != null ? c.id : m.id), templateId: String(m.templateId), name: m.name || '', category: m.category || '',
+        rarity: m.rarity || '', mint: m.mint != null ? Number(m.mint) : null};
+}
+
+/** Pool entry of one output rarity (snapshot.rarities[]). */
+export function poolOf(pool, output) {
+    return pool && pool.rarities ? pool.rarities.find((r) => r.rarity === output) || null : null;
+}
+
+/** Can a commit of this series still get a Flobit of `output`? (pool minus pending reservations, per series) */
+export function seriesAvailable(pool, output, series) {
+    const p = poolOf(pool, output);
+    const s = p && p.series ? p.series[String(series)] : null;
+    return s ? Number(s.available) || 0 : 0;
+}
+
+/**
+ * The wallet's Flobits that can go into an upgrade to `output`, grouped by design (most copies first).
+ * Returns {groups: [{templateId, name, category, series, ids: [..]}], count, skipped: {unknownSeries, noPool}}.
+ * Listed Flobits sit in the marketplace and equipped ones inside their Flovatar, so neither is in the wallet read.
+ */
+export function eligible(components, pool, output) {
+    const input = INPUT_OF[output];
+    const seriesOf = (pool && pool.inputTemplates) || {};
+    const byTpl = new Map();
+    const skipped = {unknownSeries: 0, noPool: 0};
+    for (const raw of components || []) {
+        const c = flat(raw);
+        if (c.rarity !== input || !CATEGORIES.includes(c.category)) {
+            continue;
+        }
+        const series = seriesOf[c.templateId];
+        if (series === undefined || series === null) {
+            skipped.unknownSeries++;
+            continue;
+        }
+        if (seriesAvailable(pool, output, series) < 1) {
+            skipped.noPool++;
+            continue;
+        }
+        let g = byTpl.get(c.templateId);
+        if (!g) {
+            g = {templateId: c.templateId, name: c.name, category: c.category, series: Number(series), ids: []};
+            byTpl.set(c.templateId, g);
+        }
+        g.ids.push(c.id);
+    }
+    const groups = [...byTpl.values()];
+    groups.forEach((g) => g.ids.sort((a, b) => Number(a) - Number(b)));
+    groups.sort((a, b) => b.ids.length - a.ids.length || a.name.localeCompare(b.name) || Number(a.templateId) - Number(b.templateId));
+    return {groups, count: groups.reduce((n, g) => n + g.ids.length, 0), skipped};
+}
+
+/** Most Flobits of one series (the contract needs all 10 in one series). */
+export function bestSeriesCount(groups) {
+    const per = {};
+    for (const g of groups || []) {
+        per[g.series] = (per[g.series] || 0) + g.ids.length;
+    }
+    return Object.values(per).reduce((m, n) => Math.max(m, n), 0);
+}
+
+/** sel = {templateId: qty}. Total selected. */
+export function selectedCount(sel) {
+    return Object.values(sel || {}).reduce((n, q) => n + (Number(q) || 0), 0);
+}
+
+/** Series of the current selection (null = nothing picked). */
+export function selectedSeries(groups, sel) {
+    for (const g of groups || []) {
+        if ((sel[g.templateId] || 0) > 0) {
+            return g.series;
+        }
+    }
+    return null;
+}
+
+/** How many more of this design can be added now (copies owned, 10 in total, same series as the selection). */
+export function room(groups, sel, g) {
+    const series = selectedSeries(groups, sel);
+    if (series !== null && series !== g.series) {
+        return 0;
+    }
+    const have = sel[g.templateId] || 0;
+    return Math.max(0, Math.min(g.ids.length - have, NEEDED - selectedCount(sel)));
+}
+
+/** Pick 10 automatically: one series (the one with most Flobits), designs with the most copies first. */
+export function autoPick(groups) {
+    const per = {};
+    for (const g of groups || []) {
+        per[g.series] = (per[g.series] || 0) + g.ids.length;
+    }
+    const series = Object.keys(per).sort((a, b) => per[b] - per[a])[0];
+    const sel = {};
+    let left = NEEDED;
+    for (const g of groups || []) {
+        if (left <= 0) {
+            break;
+        }
+        if (String(g.series) !== String(series)) {
+            continue;
+        }
+        const n = Math.min(left, g.ids.length);
+        sel[g.templateId] = n;
+        left -= n;
+    }
+    return left > 0 ? {} : sel;
+}
+
+/** The ids the commit sends (lowest ids of each picked design). */
+export function selectionIds(groups, sel) {
+    const ids = [];
+    for (const g of groups || []) {
+        const q = Math.min(sel[g.templateId] || 0, g.ids.length);
+        ids.push(...g.ids.slice(0, q));
+    }
+    return ids;
+}
+
+/**
+ * Slot of the result: when all 10 share one slot and the pool still has that slot for this series, the draw stays in
+ * that slot (getCandidateIDs); otherwise any slot of the rarity. Returns the slot name or null (any slot).
+ */
+export function outcomeSlot(pool, output, groups, sel) {
+    const cats = new Set();
+    let series = null;
+    for (const g of groups || []) {
+        if ((sel[g.templateId] || 0) > 0) {
+            cats.add(g.category);
+            series = g.series;
+        }
+    }
+    if (cats.size !== 1 || series === null) {
+        return null;
+    }
+    const cat = [...cats][0];
+    const p = poolOf(pool, output);
+    const s = p && p.series ? p.series[String(series)] : null;
+    return s && s.categories && Number(s.categories[cat]) > 0 ? cat : null;
+}
+
+/**
+ * Why the "Upgrade to <rarity>" button is off (null = on). Order = what the visitor can act on last.
+ * st: {pool, output, loggedIn, walletLoaded, eligibleCount (best series), pending, dust}
+ */
+export function blockReason(st) {
+    const p = poolOf(st.pool, st.output);
+    const price = st.pool && st.pool.price ? Number(st.pool.price) : 20;
+    const max = st.pool && st.pool.maxPending ? Number(st.pool.maxPending) : 3;
+    if (!st.pool || !st.pool.enabled) {
+        return 'paused';
+    }
+    if (!p || p.available < 1) {
+        return 'soldout';
+    }
+    if (!st.loggedIn) {
+        return 'login';
+    }
+    if (!st.walletLoaded) {
+        return 'loading';
+    }
+    if ((st.pending || 0) >= max) {
+        return 'pending';
+    }
+    if ((st.eligibleCount || 0) < NEEDED) {
+        return 'few';
+    }
+    if ((Number(st.dust) || 0) < price) {
+        return 'dust';
+    }
+    return null;
+}
+
+export function reasonText(reason, output, st = {}) {
+    const input = rarityLabel(INPUT_OF[output]);
+    switch (reason) {
+        case 'paused': return 'Upgrades are paused right now.';
+        case 'soldout': return 'No ' + rarityLabel(output) + ' Flobits left in the Upgrader right now.';
+        case 'login': return 'Connect your wallet to upgrade.';
+        case 'loading': return 'Loading your Flobits…';
+        case 'pending': return 'You have ' + (st.maxPending || 3) + ' upgrades waiting: reveal them first.';
+        case 'few': return 'You need 10 ' + input + ' Flobits (you have ' + (st.eligibleCount || 0) + ').';
+        case 'dust': return 'You need 20 ĐUST (you have ' + fmtDust(st.dust) + ').';
+        default: return '';
+    }
+}
+
+export function fmtDust(v) {
+    const n = Number(v) || 0;
+    return n.toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+}
+
+/** After a reveal: take the new Flobit out of the local snapshot so the counts move at once (the API confirms later). */
+export function takeFromPool(pool, rarity, templateId) {
+    const p = poolOf(pool, rarity);
+    if (!p) {
+        return false;
+    }
+    const d = (p.designs || []).find((x) => String(x.templateId) === String(templateId));
+    if (!d || d.count < 1) {
+        return false;
+    }
+    d.count--;
+    p.inPool = Math.max(0, (p.inPool || 0) - 1);
+    if (d.count === 0) {
+        p.designs = p.designs.filter((x) => x !== d);
+    }
+    return true;
+}

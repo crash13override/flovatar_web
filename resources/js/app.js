@@ -21,6 +21,7 @@ require('./app/flovatar');
 require('./app/flobot');
 require('./app/component');
 require('./app/flobit-type');
+require('./app/upgrader');
 require('./app/chart');
 require('./app/getstarted');
 require('./app/treasurehunting');

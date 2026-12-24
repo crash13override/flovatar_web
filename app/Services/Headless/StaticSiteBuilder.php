@@ -37,6 +37,7 @@ class StaticSiteBuilder
         '/story' => ['story', 'story/index.html'],
         '/privacy' => ['privacy', 'privacy/index.html'],
         '/dust' => ['dust', 'dust/index.html'],
+        '/upgrader' => ['upgrader', 'upgrader/index.html'],
         '/builder' => ['builder', 'builder/index.html'],
         '/builder/flobot' => ['builder-flobot', 'builder/flobot/index.html'],
         '/builder/dust' => ['builder-dust', 'builder/dust/index.html'],

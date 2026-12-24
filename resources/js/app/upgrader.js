@@ -1,0 +1,274 @@
+import Alpine from 'alpinejs';
+import * as U from './upgrader-logic.mjs';
+
+/**
+ * Flobit Upgrader page (/upgrader, resources/views/upgrader.blade.php). Pool availability per rarity (snapshot from the
+ * page, refreshed from GET /api/v2/upgrader/pool) + a picker per rarity that commits 10 Flobits of the rarity below and
+ * 20 ĐUST, then reveals. The transactions and the status read are the collection page's (resources/js/actions.js:
+ * upgradeFlobits, revealFlobitUpgrades, upgraderStatus); their window events drive the steps here.
+ */
+const POOL_URL = '/api/v2/upgrader/pool';
+
+Alpine.data('upgraderPage', (snapshot) => ({
+    pool: snapshot || {rarities: [], enabled: false},
+    wallet: null,          // address whose Flobits are loaded
+    components: null,      // wallet Flobits (null = not loaded yet)
+    pending: [],           // this wallet's pending upgrades (on chain)
+    statusEnabled: null,   // enabled flag from the wallet's live status read (null = not read; wins over the cached pool)
+    modal: {open: false, output: null, groups: [], sel: {}, skipped: ''},
+    flow: {state: '', request: null, result: null, polls: 0, polling: false},
+
+    init(){
+        this.refreshPool();
+        window.addEventListener('user-loaded', (e) => this.onUser(e.detail && e.detail.user));
+        window.addEventListener('logged-out', () => { this.wallet = null; this.components = null; this.pending = []; });
+        window.addEventListener('collections-component-loaded', (e) => this.onComponents(e.detail && e.detail.collections));
+        window.addEventListener('flobits-upgrade-committed', (e) => this.onCommitted(e.detail || {}));
+        window.addEventListener('flobits-upgrade-revealed', (e) => this.onRevealed(e.detail || {}));
+        window.addEventListener('flobits-upgrade-reveal-failed', () => { if(this.flow.state == 'revealing'){ this.flow.state = 'ready'; } });
+        window.addEventListener('transaction-error', () => { if(this.flow.state == 'committing'){ this.flow.state = ''; } });
+        if(window.user && window.user.addr){
+            this.onUser(window.user);
+        }
+        setInterval(() => { if(!document.hidden && !this.modal.open){ this.refreshPool(); } }, 60000);
+    },
+
+    // ---------------------------------------------------------------- data
+    async refreshPool(minHeight){
+        try {
+            const res = await window.axios.get(POOL_URL + (minHeight ? '?minHeight=' + minHeight : ''));
+            if(res && res.data && res.data.rarities){
+                this.pool = res.data;
+            }
+        } catch(e){ /* keep the page snapshot */ }
+    },
+    onUser(user){
+        if(!user || !user.addr || user.addr == this.wallet){
+            return;
+        }
+        this.wallet = user.addr;
+        this.components = null;
+        this.loadWallet();
+        this.refreshStatus();
+    },
+    loadWallet(){
+        if(this.wallet && typeof window.getCollectionsComponent === 'function'){
+            window.getCollectionsComponent(this.wallet);
+        }
+    },
+    onComponents(data){
+        if(!data || (data.address && this.wallet && ('' + data.address).toLowerCase() != this.wallet.toLowerCase())){
+            return;
+        }
+        this.components = data.components || [];
+    },
+    async refreshStatus(){
+        if(!this.wallet || typeof window.upgraderStatus !== 'function'){
+            return null;
+        }
+        try {
+            const st = await window.upgraderStatus(this.wallet);
+            this.statusEnabled = !!st.enabled;
+            this.pending = st.pending || [];
+            const mine = this.flow.request ? '' + this.flow.request.requestId : null;
+            Object.keys(st.results || {}).forEach((id) => {
+                if(mine && id == mine){
+                    this.showResult(st.results[id], st.height);
+                } else {
+                    window.upgraderForget(this.wallet, id);
+                }
+            });
+            return st;
+        } catch(e){
+            // status unreadable (e.g. the contract on this network is not Upgrader v2): never offer a commit
+            this.statusEnabled = false;
+            return null;
+        }
+    },
+
+    // ---------------------------------------------------------------- view helpers
+    isOn(){
+        return this.statusEnabled !== null ? this.statusEnabled : !!this.pool.enabled;
+    },
+    rar(r){
+        return U.poolOf(this.pool, r) || {available: 0, designs: [], unknown: 0, inPool: 0};
+    },
+    label: U.rarityLabel,
+    slot: U.slotLabel,
+    inputOf(r){ return U.INPUT_OF[r]; },
+    fmt(n){ return U.fmtDust(n); },
+    eligibleFor(r){
+        return U.eligible(this.components || [], this.pool, r);
+    },
+    state(r){
+        const el = this.components ? this.eligibleFor(r) : {groups: []};
+        return {pool: Object.assign({}, this.pool, {enabled: this.isOn()}), output: r, loggedIn: this.loggedIn() && !!this.wallet, walletLoaded: this.components !== null,
+            eligibleCount: U.bestSeriesCount(el.groups), pending: this.pending.length, dust: this.dustBalance(),
+            maxPending: this.pool.maxPending || 3};
+    },
+    reason(r){
+        return U.blockReason(this.state(r));
+    },
+    reasonText(r){
+        return U.reasonText(this.reason(r), r, this.state(r));
+    },
+    walletLine(){
+        if(this.components === null){
+            return 'Loading your Flobits…';
+        }
+        const n = (r) => U.bestSeriesCount(this.eligibleFor(r).groups);
+        return 'You have ' + n('legendary') + ' Epic, ' + n('epic') + ' Rare and ' + n('rare') + ' Common Flobits to upgrade · ' + U.fmtDust(this.dustBalance()) + ' ĐUST';
+    },
+
+    // ---------------------------------------------------------------- picker
+    openPicker(r){
+        if(this.reason(r)){
+            return;
+        }
+        const el = this.eligibleFor(r);
+        this.modal.output = r;
+        this.modal.groups = el.groups;
+        this.modal.sel = {};
+        const skip = el.skipped.unknownSeries + el.skipped.noPool;
+        this.modal.skipped = skip ? skip + (skip == 1 ? ' Flobit can' : ' Flobits can') + '\'t be used right now (still being listed, or nothing of this rarity left for its series).' : '';
+        this.flow = {state: '', request: null, result: null, polls: 0, polling: false};
+        this.modal.open = true;
+    },
+    picked(){ return U.selectedCount(this.modal.sel); },
+    roomFor(g){ return U.room(this.modal.groups, this.modal.sel, g); },
+    inc(g){
+        if(this.roomFor(g) > 0){
+            this.modal.sel = Object.assign({}, this.modal.sel, {[g.templateId]: (this.modal.sel[g.templateId] || 0) + 1});
+        }
+    },
+    dec(g){
+        const q = (this.modal.sel[g.templateId] || 0) - 1;
+        const sel = Object.assign({}, this.modal.sel);
+        if(q > 0){ sel[g.templateId] = q; } else { delete sel[g.templateId]; }
+        this.modal.sel = sel;
+    },
+    autoPick(){ this.modal.sel = U.autoPick(this.modal.groups); },
+    outcomeText(){
+        const out = U.rarityLabel(this.modal.output);
+        const slot = U.outcomeSlot(this.pool, this.modal.output, this.modal.groups, this.modal.sel);
+        return slot ? '1 random ' + out + ' ' + U.slotLabel(slot) : '1 random ' + out + ' Flobit (any slot)';
+    },
+    canConfirm(){
+        return this.picked() == U.NEEDED && !this.reason(this.modal.output);
+    },
+    commit(){
+        if(!this.canConfirm()){
+            return;
+        }
+        const ids = U.selectionIds(this.modal.groups, this.modal.sel);
+        if(ids.length != U.NEEDED){
+            return;
+        }
+        this.flow.state = 'committing';
+        window.upgradeFlobits(ids);
+    },
+
+    // ---------------------------------------------------------------- commit / reveal (collection page flow)
+    onCommitted(detail){
+        if(!this.modal.open){
+            return;
+        }
+        this.modal.sel = {};
+        this.flow.request = detail.request;
+        this.flow.result = null;
+        this.flow.state = 'revealing';
+        this.loadWallet();
+        if(typeof window.refreshProfile === 'function'){ window.refreshProfile(); }
+        // step 2 right away (a second wallet prompt): if it is refused, "Reveal my Flobit" or anyone's reveal finishes it
+        window.revealFlobitUpgrades();
+        this.poll(true);
+    },
+    onRevealed(detail){
+        const mine = this.flow.request ? '' + this.flow.request.requestId : null;
+        const hit = (detail.revealed || []).find((r) => '' + r.requestId == mine);
+        const refund = (detail.refunded || []).find((r) => '' + r.requestId == mine);
+        if(hit){
+            this.showResult({newId: hit.newId, rarity: hit.rarity, refunded: false});
+        } else if(refund){
+            this.showResult({newId: null, refunded: true});
+        } else if(mine){
+            // earlier upgrades in the queue were revealed first: ours is next
+            this.flow.state = 'ready';
+            this.poll(true);
+        }
+        this.afterReveal();
+    },
+    async afterReveal(){
+        const st = await this.refreshStatus();
+        this.refreshPool(st && st.height ? st.height : null);
+    },
+    poll(reset){
+        if(reset){ this.flow.polls = 0; }
+        if(this.flow.polling){ return; }
+        this.flow.polling = true;
+        const tick = async () => {
+            this.flow.polls++;
+            await this.refreshStatus();
+            if(this.flow.state == 'done' || this.flow.state == 'refunded' || !this.flow.request || this.flow.polls > 60){
+                this.flow.polling = false;
+                return;
+            }
+            setTimeout(tick, 4000);
+        };
+        setTimeout(tick, 3000);
+    },
+    async showResult(r, height){
+        if(this.flow.state == 'done' || this.flow.state == 'refunded'){
+            return;
+        }
+        if(this.flow.request){ window.upgraderForget(this.wallet, '' + this.flow.request.requestId); }
+        if(r.refunded){
+            this.flow.state = 'refunded';
+            return;
+        }
+        const result = {id: '' + r.newId, rarity: r.rarity || '', templateId: null, name: ''};
+        try {
+            const res = await window.axios.get('/api/v2/components/' + r.newId + '/data');
+            const item = res && res.data ? (res.data.item || res.data) : null;
+            if(item){
+                result.templateId = item.templateId || null;
+                result.name = item.name || '';
+                result.rarity = item.rarity || result.rarity;
+            }
+        } catch(e){ /* not indexed yet: show the id and rarity */ }
+        if(result.templateId){ U.takeFromPool(this.pool, result.rarity, result.templateId); }
+        this.flow.result = result;
+        this.flow.state = 'done';
+        this.refreshPool(height || null);
+    },
+    reveal(){
+        this.flow.state = 'revealing';
+        window.revealFlobitUpgrades();
+        this.poll(true);
+    },
+    resume(){
+        const p = this.pending[0];
+        if(!p){ return; }
+        window.upgraderRemember(this.wallet, '' + p.requestId);
+        this.modal.output = p.outputRarity;
+        this.modal.open = true;
+        this.flow = {state: 'ready', request: p, result: null, polls: 0, polling: false};
+        this.poll(true);
+    },
+    stepTitle(){
+        switch(this.flow.state){
+            case 'committing': return 'Step 1 of 2: commit';
+            case 'done': return 'Flobit upgraded!';
+            case 'refunded': return 'Upgrade refunded';
+            default: return 'Step 2 of 2: reveal';
+        }
+    },
+    closeModal(){
+        if(this.flow.state == 'committing'){
+            return; // the wallet prompt is open: the commit may still go through
+        }
+        this.modal.open = false;
+        this.flow = {state: '', request: null, result: null, polls: 0, polling: false};
+        this.refreshStatus();
+    },
+}));

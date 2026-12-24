@@ -289,6 +289,7 @@
                     </p>
                     <p class="flow-upg-note" data-flow-upgrader="paused" x-show="!flowUpg.enabled">Flobit upgrades are paused right now.</p>
                 </div>
+                <p class="flow-upg-pool" data-flow-upgrader="pool-link" x-show="activeTab == 'flobit'" x-cloak><a href="/upgrader">See what&rsquo;s in the Upgrader &rarr;</a></p>
 @endunless
                 @endif
 
