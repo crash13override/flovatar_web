@@ -29,13 +29,14 @@
 @if(\App\Support\Chain::isSolana())
                 @include('partials.v2.navigation-solana')
 @else
-                <li class="{{request()->routeIs('builder', 'builder.*', 'flobot.builder') ? 'active ' : ''}}" id="nav-builder">
+                <li class="{{request()->routeIs('builder', 'builder.*', 'flobot.builder', 'upgrader') ? 'active ' : ''}}" id="nav-builder">
                     <a href="{{ route('builder') }}">Builder</a>
                     <div class="sub-menu menu-drop" id="sub-nav-builder">
                         <ul class="sub-nav">
                             <li><a href="{{ route('builder') }}">Flovatars</a></li>
                             <li><a href="{{ route('builder.flobot') }}">Flobots</a></li>
                             <li><a href="{{ route('builder.dust') }}">Psyche Likee</a></li>
+                            <li><a href="/upgrader" data-nav="upgrader">Flobit Upgrader</a></li>
 @if(\App\Support\Chain::isSolana())
                             <li><a href="{{ route('builder.asteroid') }}">Asteroid</a></li>
 @endif

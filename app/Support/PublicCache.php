@@ -56,7 +56,7 @@ class PublicCache
         'flovatars/*', 'flobots/*', 'collectibles/*', 'components/*', 'flobits/*', 'dust/accessories/*',
         'collection/*',
         'transactions', 'transactions/*',
-        'explore', 'story', 'terms', 'privacy', 'policy', 'dust',
+        'explore', 'story', 'terms', 'privacy', 'policy', 'dust', 'upgrader',
         'portal', // flovatar.com/portal (PORTAL_PAGE_MODE): same page for every visitor; 404 while off
         'api/image/*', 'templates/svg/*', 'templates/data/*',
         'accessories/json/*', 'evm/collections/*',
