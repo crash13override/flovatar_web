@@ -64,7 +64,7 @@
                     <template x-for="d in (all ? rar(r).designs : rar(r).designs.slice(0, 24))" :key="d.templateId">
                         <li class="upg-card" x-bind:class="r">
                             <a x-bind:href="'/flobits/' + d.templateId" x-bind:title="d.name">
-                                <span class="upg-card__img"><img x-bind:src="'/api/image/template/' + d.templateId" alt="" loading="lazy" width="160" height="160"></span>
+                                <span class="upg-card__img" x-bind:class="{ 'is-layer': d.category != 'background' }"><img x-bind:src="thumb(d.templateId, d.category)" alt="" loading="lazy" width="160" height="160"></span>
                                 <strong class="upg-card__name" x-text="d.name"></strong>
                                 <span class="upg-card__meta"><span x-text="slot(d.category)"></span><span class="upg-card__left" x-text="'×' + fmt(d.count) + ' left'"></span></span>
                             </a>
@@ -99,7 +99,7 @@
                     <ul class="upg-pick">
                         <template x-for="g in modal.groups" :key="g.templateId">
                             <li class="upg-pick__item" x-bind:class="{ 'is-on': (modal.sel[g.templateId] || 0) > 0, 'is-off': roomFor(g) == 0 && !(modal.sel[g.templateId] || 0) }">
-                                <span class="upg-pick__img"><img x-bind:src="'/api/image/template/' + g.templateId" alt="" loading="lazy" width="72" height="72"></span>
+                                <span class="upg-pick__img" x-bind:class="{ 'is-layer': g.category != 'background' }"><img x-bind:src="thumb(g.templateId, g.category)" alt="" width="72" height="72"></span>
                                 <span class="upg-pick__txt">
                                     <strong x-text="g.name"></strong>
                                     <span x-text="slot(g.category) + ' · you have ' + g.ids.length"></span>
@@ -134,7 +134,7 @@
                     <button type="button" class="v2-btn" data-upgrader="reveal" x-show="flow.state == 'ready'" @click.prevent.stop="reveal()">Reveal my Flobit</button>
                     <template x-if="flow.state == 'done' && flow.result">
                         <a class="upg-result" data-upgrader="result" x-bind:class="flow.result.rarity" x-bind:href="'/components/' + flow.result.id">
-                            <span class="upg-card__img" x-show="flow.result.templateId"><img x-bind:src="'/api/image/template/' + flow.result.templateId" alt=""></span>
+                            <span class="upg-card__img" x-bind:class="{ 'is-layer': flow.result.category != 'background' }" x-show="flow.result.templateId"><img x-bind:src="thumb(flow.result.templateId, flow.result.category)" alt=""></span>
                             <strong x-text="flow.result.name || ('Flobit #' + flow.result.id)"></strong>
                             <span x-text="label(flow.result.rarity) + ' · #' + flow.result.id"></span>
                         </a>
