@@ -262,6 +262,17 @@ class UpgraderPageTest extends TestCase
         $this->assertMatchesRegularExpression('#data-upgrader="open-legendary"[^>]*\sdisabled\s*>#s', $html);
     }
 
+    public function test_flobits_not_indexed_yet_are_not_shown_as_sold_out(): void
+    {
+        // staging (prod DB copy) or an indexer lag: the pool holds ids the DB doesn't know yet
+        $this->fakeChain(self::chain(true, 1000, [self::bucket(1, 'legendary', 2, ['all' => 2, 'hat' => 2], [7001, 7002])]));
+        $html = $this->get('/upgrader')->assertOk()->getContent();
+        preg_match('#data-upgrader-rarity="legendary".*?</section>#s', $html, $leg);
+        $this->assertMatchesRegularExpression('#class="upg-rarity__empty" x-show="!rar\(r\).inPool"\s+style="display: none"#', $leg[0]);
+        preg_match('#data-upgrader-rarity="epic".*?</section>#s', $html, $epic);
+        $this->assertDoesNotMatchRegularExpression('#class="upg-rarity__empty"[^>]*style="display: none"#', $epic[0], 'epic really is empty');
+    }
+
     public function test_page_is_linked_built_and_cached_like_the_dust_page(): void
     {
         $this->fakeChain(self::chain());

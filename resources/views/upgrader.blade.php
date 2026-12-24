@@ -71,10 +71,10 @@
                         </li>
                     </template>
                 </ul>
-                <p class="upg-rarity__empty" x-show="!rar(r).designs.length" @if(count($r['designs'])) style="display: none" @endif>None left right now.</p>
+                <p class="upg-rarity__empty" x-show="!rar(r).inPool" @if($r['inPool']) style="display: none" @endif>None left right now.</p>
                 <p class="upg-rarity__more" x-show="rar(r).designs.length > 24 || rar(r).unknown" x-cloak>
                     <button type="button" class="v2-lnk" x-show="rar(r).designs.length > 24" @click="all = !all" x-text="all ? 'Show fewer' : 'Show all ' + rar(r).designs.length + ' designs'"></button>
-                    <span x-show="rar(r).unknown" x-text="'+' + fmt(rar(r).unknown) + ' more still being listed'"></span>
+                    <span x-show="rar(r).unknown" x-text="'+' + fmt(rar(r).unknown) + (rar(r).designs.length ? ' more' : '') + ' still being listed'"></span>
                 </p>
             </section>
 @endforeach
