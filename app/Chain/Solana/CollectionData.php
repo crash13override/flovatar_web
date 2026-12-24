@@ -79,6 +79,17 @@ class CollectionData
             'url' => self::url($kind, (string) $a['flow_id'], (string) ($a['address'] ?? '')),
         ];
         if ($kind === 'flobit' && $tid !== null) {
+            // name / category / rarity from the template table of the item's ids = its art's source (TemplateMeta). Key
+            // present = the page's own template list (this site's DB) is another id space: the adapter never reads it for
+            // this card; null = unknown there. No key = this site's DB is the instance's table.
+            $host = TemplateMeta::hostFor($prog);
+            if ($host !== '') {
+                try {
+                    $c['template'] = TemplateMeta::of($host, $tid);
+                } catch (Throwable) {
+                    $c['template'] = null;
+                }
+            }
             try {
                 $p = $prog ?? Addresses::program();
                 $t = CategoryMap::load(null, $p)->template($tid);

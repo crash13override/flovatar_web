@@ -289,6 +289,7 @@
                     </p>
                     <p class="flow-upg-note" data-flow-upgrader="paused" x-show="!flowUpg.enabled">Flobit upgrades are paused right now.</p>
                 </div>
+                <p class="flow-upg-pool" data-flow-upgrader="pool-link" x-show="activeTab == 'flobit'" x-cloak><a href="/upgrader">See what&rsquo;s in the Upgrader &rarr;</a></p>
 @endunless
                 @endif
 
@@ -452,7 +453,7 @@
                             <div class="col" x-show="groupTerraKit[flobit.templateId]">
                                 <a href="#" @click.prevent.stop="groupTerraKit[flobit.templateId] = false" class="card stack" x-bind:class="flobit.rarity">
                                     <div class="img-hold">
-                                        <img x-bind:src="'/api/image/template/'+flobit.templateId" alt="flobit" />
+                                        <img x-bind:src="{!! \App\Support\CollectionCards::x('stack.img', "'/api/image/template/'+flobit.templateId", 'flobit') !!}" alt="flobit" />
                                     </div>
                                     <div class="wrap">
                                         <dl>

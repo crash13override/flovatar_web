@@ -109,6 +109,7 @@ import {collectibleCreateTx} from './flow/collectible-create.tx';
 import {upgradeFlobitsCommitTx} from './flow/upgrade-flobits-commit.tx';
 import {upgradeFlobitsRevealTx} from './flow/upgrade-flobits-reveal.tx';
 import {upgraderStatusScript} from './flow/upgrader-status.script';
+import {upgraderRestrictedScript} from './flow/upgrader-restricted.script';
 import {getFlovatarClaimablesScript} from './flow/get-flovatar-claimables.script';
 import {claimFlovatarDustTx} from './flow/claim-flovatar-dust.tx';
 import {claimFlovatarAirdropTx} from './flow/claim-flovatar-airdrop.tx';
@@ -2679,6 +2680,18 @@ window.upgraderEvent = function(transaction, name){
 
 window.upgraderStatus = async function(address, requestIds){
     return await upgraderStatusScript(address, requestIds || window.upgraderRemembered(address));
+}
+
+// /upgrader picker: restricted Flobit ids among `ids` (read in batches of 400) + whether the wallet is restricted
+window.upgraderRestricted = async function(address, ids){
+    const out = {ids: [], address: false};
+    const all = ids || [];
+    for(let i = 0; i < all.length || i === 0; i += 400){
+        const r = await upgraderRestrictedScript(address, all.slice(i, i + 400));
+        out.ids = out.ids.concat((r && r.ids) || []).map(id => '' + id);
+        out.address = out.address || !!(r && r.address);
+    }
+    return out;
 }
 
 window.upgradeFlobits = async function(idArr){

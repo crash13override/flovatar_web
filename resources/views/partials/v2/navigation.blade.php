@@ -29,13 +29,14 @@
 @if(\App\Support\Chain::isSolana())
                 @include('partials.v2.navigation-solana')
 @else
-                <li class="{{request()->routeIs('builder', 'builder.*', 'flobot.builder') ? 'active ' : ''}}" id="nav-builder">
+                <li class="{{request()->routeIs('builder', 'builder.*', 'flobot.builder', 'upgrader') ? 'active ' : ''}}" id="nav-builder">
                     <a href="{{ route('builder') }}">Builder</a>
                     <div class="sub-menu menu-drop" id="sub-nav-builder">
                         <ul class="sub-nav">
                             <li><a href="{{ route('builder') }}">Flovatars</a></li>
                             <li><a href="{{ route('builder.flobot') }}">Flobots</a></li>
                             <li><a href="{{ route('builder.dust') }}">Psyche Likee</a></li>
+                            <li><a href="/upgrader" data-nav="upgrader">Flobit Upgrader</a></li>
 @if(\App\Support\Chain::isSolana())
                             <li><a href="{{ route('builder.asteroid') }}">Asteroid</a></li>
 @endif
@@ -97,12 +98,13 @@
 @if(\App\Support\PortalPage::enabled())
                 <li class="{{ request()->routeIs('portal.page') ? 'active ' : '' }}" id="nav-portal" data-portal-page="nav"><a href="{{ route('portal.page') }}">The Portal</a></li>
 @endif
-                {{-- "More" like the Solana host (Luca 16 Dec): Story · Explore · Brand Styleguide · DAO (Flow DAO = Toucans) --}}
+                {{-- "More" like the Solana host (Luca 16 Dec): Story · Flobit Upgrader (Luca 24 Dec: 2nd) · Explore · Brand Styleguide · DAO (Flow DAO = Toucans) --}}
                 <li class="{{request()->routeIs('story', 'explore', 'getstarted') ? 'active ' : ''}}" id="nav-explore" data-nav="more">
                     <a role="button" tabindex="0" aria-haspopup="true" class="v2-nav-more">More</a>
                     <div class="sub-menu menu-drop" id="sub-nav-explore">
                         <ul class="sub-nav">
                             <li><a href="{{ route('story') }}">Story</a></li>
+                            <li><a href="/upgrader" data-nav="more-upgrader">Flobit Upgrader</a></li>
                             <li><a href="{{ route('explore') }}">Explore</a></li>
 @if(config('flovatar.chatEnabled'))
                             <li><a href="/chat" data-nav="chat">FlovaChat</a></li>

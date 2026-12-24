@@ -140,13 +140,13 @@ class SiteV2Test extends TestCase
         preg_match('#<footer id="footer".*?</footer>#s', $html, $foot);
         $this->assertNotEmpty($nav);
         $this->assertNotEmpty($foot);
-        // Builder · Marketplace · Showroom · ĐUST · (Islands when enabled) · More (Story, Explore, Brand Styleguide, DAO)
+        // Builder · Marketplace · Showroom · ĐUST · (Islands when enabled) · More (Story, Flobit Upgrader, Explore, Brand Styleguide, DAO)
         preg_match_all('#<li class="[^"]*"(?: id="nav-[a-z]+")?>\s*<a href="[^"]*">([^<]+)</a>#', $nav[0], $top);
         $this->assertSame(['Builder', 'Marketplace', 'Showroom', 'ĐUST'], $top[1]);
         $this->assertMatchesRegularExpression('#id="nav-explore" data-nav="more">\s*<a role="button"[^>]*class="v2-nav-more">More</a>#', $nav[0]);
         preg_match('#id="sub-nav-explore".*?</ul>#s', $nav[0], $more);
         preg_match_all('#<a href="[^"]*"[^>]*>([^<]+)</a>#', $more[0], $moreLinks);
-        $this->assertSame(['Story', 'Explore', 'Brand Styleguide', 'DAO'], $moreLinks[1]);
+        $this->assertSame(['Story', 'Flobit Upgrader', 'Explore', 'Brand Styleguide', 'DAO'], $moreLinks[1]);
         $this->assertStringContainsString('Connect wallet', $nav[0]);
         foreach (['fudnews.com', 'x.com/flovatar', 'instagram.com/flovatar_nft', 'youtube.com/@flovatar_live', 'Discord', 'Powered by', 'Flow Wallet', 'Dapper', 'Emerald City', '.find'] as $needle) {
             $this->assertStringContainsString($needle, $foot[0], "footer: $needle");
