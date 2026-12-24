@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {OUTPUTS, INPUT_OF, eligible, bestSeriesCount, selectedCount, room, autoPick, selectionIds, outcomeSlot, blockReason,
-    reasonText, takeFromPool, flat, rarityLabel} from '../../resources/js/app/upgrader-logic.mjs';
+    reasonText, takeFromPool, flat, rarityLabel, candidateIds} from '../../resources/js/app/upgrader-logic.mjs';
+import {cropViewBox} from '../../resources/js/app/flobit-thumb.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
@@ -47,10 +48,34 @@ test('eligible = Flobit layers of the rarity below with a known series and stock
     assert.equal(el.count, 12);
     assert.deepEqual(el.groups.map((g) => [g.templateId, g.ids.length, g.category, g.series]), [['600', 7, 'hat', 1], ['601', 5, 'eyeglasses', 1]]);
     assert.deepEqual(el.groups[1].ids, ['200', '201', '202', '203', '299'], 'ids sorted, collection rows with .metadata included');
-    assert.deepEqual(el.skipped, {unknownSeries: 1, noPool: 0});
+    assert.deepEqual(el.skipped, {unknownSeries: 1, noPool: 0, restricted: 0});
     // nothing of epic left in the pool (available 0): no Rare Flobit is eligible for it
     const rare = [fb(1, 500, 'rare', 'eyeglasses')];
-    assert.deepEqual(eligible(rare, pool(), 'epic'), {groups: [], count: 0, skipped: {unknownSeries: 0, noPool: 1}});
+    assert.deepEqual(eligible(rare, pool(), 'epic'), {groups: [], count: 0, skipped: {unknownSeries: 0, noPool: 1, restricted: 0}});
+});
+
+test('restricted Flobits never reach the picker (the commit would revert with "Restricted")', () => {
+    // the restriction check reads only Flobit layers of the input rarities
+    assert.deepEqual(candidateIds(wallet()), [...Array.from({length: 7}, (_, i) => String(100 + i)), '200', '201', '202', '203', '299', '301']);
+    const el = eligible(wallet(), pool(), 'legendary', ['101', '102', '299', 777]);
+    assert.equal(el.count, 9);
+    assert.deepEqual(el.skipped, {unknownSeries: 1, noPool: 0, restricted: 3});
+    assert.ok(!selectionIds(el.groups, autoPick(el.groups)).some((id) => ['101', '102', '299'].includes(id)));
+    assert.equal(bestSeriesCount(el.groups), 9, '12 owned, 3 restricted: below 10, so the button says why');
+    assert.deepEqual(autoPick(el.groups), {});
+});
+
+test('thumbnail crop: square box around the drawn art, padded, inside the canvas; full-canvas art is not cropped', () => {
+    // a small accessory near the bottom right (canvas 3000)
+    assert.deepEqual(cropViewBox({x: 2000, y: 2500, width: 200, height: 100}), [1890, 2340, 420, 420]);
+    const [x, y, s] = cropViewBox({x: 1000, y: 800, width: 1000, height: 400});
+    assert.deepEqual([x, y, s], [880, 380, 1240]);
+    // a box at the very edge stays inside the canvas
+    const e = cropViewBox({x: 2900, y: 0, width: 100, height: 100});
+    assert.ok(e[0] + e[2] <= 3000 && e[1] >= 0);
+    assert.equal(cropViewBox({x: 0, y: 0, width: 3000, height: 3000}), null);
+    assert.equal(cropViewBox({x: 10, y: 10, width: 0, height: 5}), null);
+    assert.equal(cropViewBox(null), null);
 });
 
 test('one series per upgrade: series 2 Flobits only when its own pool has stock', () => {
@@ -93,6 +118,9 @@ test('button reasons: paused, sold out, login, loading, 3 pending, fewer than 10
     assert.equal(blockReason(st({output: 'epic'})), 'soldout');
     assert.equal(blockReason(st({loggedIn: false})), 'login');
     assert.equal(blockReason(st({walletLoaded: false})), 'loading');
+    assert.equal(blockReason(st({checkFailed: true, walletLoaded: false})), 'check', 'restriction read failed: off');
+    assert.equal(blockReason(st({restrictedWallet: true})), 'restricted');
+    assert.equal(reasonText('restricted', 'rare'), 'This wallet is restricted and can\'t upgrade Flobits.');
     assert.equal(blockReason(st({pending: 3})), 'pending');
     assert.equal(blockReason(st({eligibleCount: 9})), 'few');
     assert.equal(blockReason(st({dust: 19.99})), 'dust');
@@ -115,7 +143,12 @@ test('the page reuses the collection page transactions (no new Cadence)', () => 
     assert.match(src, /window\.upgradeFlobits\(ids\)/);
     assert.match(src, /window\.revealFlobitUpgrades\(\)/);
     assert.match(src, /window\.upgraderStatus\(this\.wallet\)/);
+    assert.match(src, /window\.upgraderRestricted\(this\.wallet, ids\)/);
     assert.doesNotMatch(src, /cadence:|fcl\.mutate|fcl\.query/);
+    const restricted = fs.readFileSync(path.join(root, 'resources/js/flow/upgrader-restricted.script.js'), 'utf8');
+    assert.match(restricted, /FlovatarComponentTemplate\.isIDRestricted\(nftType: nftType, id: id\)/);
+    assert.match(restricted, /FlovatarComponentTemplate\.isAddressRestricted\(address\)/);
+    assert.doesNotMatch(restricted, /mutate/);
     const view = fs.readFileSync(path.join(root, 'resources/views/upgrader.blade.php'), 'utf8');
     assert.doesNotMatch(view, /migrat/i);
 });

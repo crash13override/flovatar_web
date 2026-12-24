@@ -38,19 +38,31 @@ export function seriesAvailable(pool, output, series) {
     return s ? Number(s.available) || 0 : 0;
 }
 
+/** Flobit-layer ids of the input rarities (common, rare, epic): the ones the restriction check has to read. */
+export function candidateIds(components) {
+    const inputs = Object.values(INPUT_OF);
+    return (components || []).map(flat).filter((c) => inputs.includes(c.rarity) && CATEGORIES.includes(c.category)).map((c) => c.id);
+}
+
 /**
  * The wallet's Flobits that can go into an upgrade to `output`, grouped by design (most copies first).
- * Returns {groups: [{templateId, name, category, series, ids: [..]}], count, skipped: {unknownSeries, noPool}}.
- * Listed Flobits sit in the marketplace and equipped ones inside their Flovatar, so neither is in the wallet read.
+ * Returns {groups: [{templateId, name, category, series, ids: [..]}], count, skipped: {unknownSeries, noPool, restricted}}.
+ * Listed Flobits sit in the marketplace and equipped ones inside their Flovatar, so neither is in the wallet read;
+ * restricted ids (FlovatarComponentTemplate.isIDRestricted, `restricted` = list of ids) would make the commit fail.
  */
-export function eligible(components, pool, output) {
+export function eligible(components, pool, output, restricted = null) {
     const input = INPUT_OF[output];
     const seriesOf = (pool && pool.inputTemplates) || {};
+    const blocked = new Set((restricted || []).map(String));
     const byTpl = new Map();
-    const skipped = {unknownSeries: 0, noPool: 0};
+    const skipped = {unknownSeries: 0, noPool: 0, restricted: 0};
     for (const raw of components || []) {
         const c = flat(raw);
         if (c.rarity !== input || !CATEGORIES.includes(c.category)) {
+            continue;
+        }
+        if (blocked.has(c.id)) {
+            skipped.restricted++;
             continue;
         }
         const series = seriesOf[c.templateId];
@@ -166,7 +178,7 @@ export function outcomeSlot(pool, output, groups, sel) {
 
 /**
  * Why the "Upgrade to <rarity>" button is off (null = on). Order = what the visitor can act on last.
- * st: {pool, output, loggedIn, walletLoaded, eligibleCount (best series), pending, dust}
+ * st: {pool, output, loggedIn, walletLoaded, checkFailed, restrictedWallet, eligibleCount (best series), pending, dust}
  */
 export function blockReason(st) {
     const p = poolOf(st.pool, st.output);
@@ -181,8 +193,14 @@ export function blockReason(st) {
     if (!st.loggedIn) {
         return 'login';
     }
+    if (st.checkFailed) {
+        return 'check';
+    }
     if (!st.walletLoaded) {
         return 'loading';
+    }
+    if (st.restrictedWallet) {
+        return 'restricted';
     }
     if ((st.pending || 0) >= max) {
         return 'pending';
@@ -203,6 +221,8 @@ export function reasonText(reason, output, st = {}) {
         case 'soldout': return 'No ' + rarityLabel(output) + ' Flobits left in the Upgrader right now.';
         case 'login': return 'Connect your wallet to upgrade.';
         case 'loading': return 'Loading your Flobits…';
+        case 'check': return 'Could not check your Flobits right now. Reload the page to try again.';
+        case 'restricted': return 'This wallet is restricted and can\'t upgrade Flobits.';
         case 'pending': return 'You have ' + (st.maxPending || 3) + ' upgrades waiting: reveal them first.';
         case 'few': return 'You need 10 ' + input + ' Flobits (you have ' + (st.eligibleCount || 0) + ').';
         case 'dust': return 'You need 20 ĐUST (you have ' + fmtDust(st.dust) + ').';

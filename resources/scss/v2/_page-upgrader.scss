@@ -191,6 +191,11 @@
     background: var(--v2-pit);
     overflow: hidden;
 
+    // layer art (black outlines) on a light well, like the builders' part tiles; backgrounds fill the square
+    &.is-layer {
+        background: radial-gradient(circle at 50% 45%, #efeafd 0, #cfc6f2 100%);
+    }
+
     img {
         display: block;
         width: 100%;
@@ -382,6 +387,10 @@
     width: 56px;
     height: 56px;
     background: var(--v2-pit);
+
+    &.is-layer {
+        background: radial-gradient(circle at 50% 45%, #efeafd 0, #cfc6f2 100%);
+    }
 
     img {
         display: block;

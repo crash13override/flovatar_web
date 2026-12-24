@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import * as U from './upgrader-logic.mjs';
+import {croppedThumb} from './flobit-thumb.mjs';
 
 /**
  * Flobit Upgrader page (/upgrader, resources/views/upgrader.blade.php). Pool availability per rarity (snapshot from the
@@ -8,11 +9,17 @@ import * as U from './upgrader-logic.mjs';
  * upgradeFlobits, revealFlobitUpgrades, upgraderStatus); their window events drive the steps here.
  */
 const POOL_URL = '/api/v2/upgrader/pool';
+const REQUESTED = new Set(); // template ids whose cropped thumbnail was asked for (not reactive: written outside renders)
 
 Alpine.data('upgraderPage', (snapshot) => ({
     pool: snapshot || {rarities: [], enabled: false},
     wallet: null,          // address whose Flobits are loaded
     components: null,      // wallet Flobits (null = not loaded yet)
+    restricted: null,      // restricted ids among them (null = not checked yet), FlovatarComponentTemplate.isIDRestricted
+    restrictedWallet: false,
+    checkFailed: false,
+    checkSeq: 0,
+    thumbs: {},            // templateId -> cropped image URL (flobit-thumb.mjs)
     pending: [],           // this wallet's pending upgrades (on chain)
     statusEnabled: null,   // enabled flag from the wallet's live status read (null = not read; wins over the cached pool)
     modal: {open: false, output: null, groups: [], sel: {}, skipped: ''},
@@ -21,7 +28,7 @@ Alpine.data('upgraderPage', (snapshot) => ({
     init(){
         this.refreshPool();
         window.addEventListener('user-loaded', (e) => this.onUser(e.detail && e.detail.user));
-        window.addEventListener('logged-out', () => { this.wallet = null; this.components = null; this.pending = []; });
+        window.addEventListener('logged-out', () => { this.wallet = null; this.components = null; this.restricted = null; this.pending = []; });
         window.addEventListener('collections-component-loaded', (e) => this.onComponents(e.detail && e.detail.collections));
         window.addEventListener('flobits-upgrade-committed', (e) => this.onCommitted(e.detail || {}));
         window.addEventListener('flobits-upgrade-revealed', (e) => this.onRevealed(e.detail || {}));
@@ -48,6 +55,7 @@ Alpine.data('upgraderPage', (snapshot) => ({
         }
         this.wallet = user.addr;
         this.components = null;
+        this.restricted = null;
         this.loadWallet();
         this.refreshStatus();
     },
@@ -61,6 +69,28 @@ Alpine.data('upgraderPage', (snapshot) => ({
             return;
         }
         this.components = data.components || [];
+        this.checkRestricted();
+    },
+    // restricted Flobits can't be committed (the contract reverts with "Restricted"): read them before the picker opens;
+    // if the read fails twice the buttons stay off (fail closed)
+    async checkRestricted(){
+        const seq = ++this.checkSeq;
+        const ids = U.candidateIds(this.components);
+        this.checkFailed = false;
+        for(let attempt = 0; attempt < 2; attempt++){
+            try {
+                const r = await window.upgraderRestricted(this.wallet, ids);
+                if(seq != this.checkSeq){ return; }
+                this.restricted = (r.ids || []).map(String);
+                this.restrictedWallet = !!r.address;
+                return;
+            } catch(e){
+                await new Promise((res) => setTimeout(res, 2500));
+            }
+        }
+        if(seq == this.checkSeq){
+            this.checkFailed = true;
+        }
     },
     async refreshStatus(){
         if(!this.wallet || typeof window.upgraderStatus !== 'function'){
@@ -97,12 +127,29 @@ Alpine.data('upgraderPage', (snapshot) => ({
     slot: U.slotLabel,
     inputOf(r){ return U.INPUT_OF[r]; },
     fmt(n){ return U.fmtDust(n); },
+    // card/row image: the art cropped to its drawn bounds for layer Flobits (backgrounds fill the canvas: original)
+    thumb(templateId, category){
+        const id = String(templateId);
+        const src = '/api/image/template/' + id;
+        if(category == 'background'){
+            return src;
+        }
+        if(!REQUESTED.has(id)){
+            REQUESTED.add(id);
+            croppedThumb(id).then((url) => { if(url){ this.thumbs[id] = url; } });
+        }
+        return this.thumbs[id] || src;
+    },
+    walletReady(){
+        return this.components !== null && this.restricted !== null;
+    },
     eligibleFor(r){
-        return U.eligible(this.components || [], this.pool, r);
+        return U.eligible(this.components || [], this.pool, r, this.restricted);
     },
     state(r){
-        const el = this.components ? this.eligibleFor(r) : {groups: []};
-        return {pool: Object.assign({}, this.pool, {enabled: this.isOn()}), output: r, loggedIn: this.loggedIn() && !!this.wallet, walletLoaded: this.components !== null,
+        const el = this.walletReady() ? this.eligibleFor(r) : {groups: []};
+        return {pool: Object.assign({}, this.pool, {enabled: this.isOn()}), output: r, loggedIn: this.loggedIn() && !!this.wallet, walletLoaded: this.walletReady(),
+            checkFailed: this.checkFailed, restrictedWallet: this.restrictedWallet,
             eligibleCount: U.bestSeriesCount(el.groups), pending: this.pending.length, dust: this.dustBalance(),
             maxPending: this.pool.maxPending || 3};
     },
@@ -113,7 +160,7 @@ Alpine.data('upgraderPage', (snapshot) => ({
         return U.reasonText(this.reason(r), r, this.state(r));
     },
     walletLine(){
-        if(this.components === null){
+        if(!this.walletReady()){
             return 'Loading your Flobits…';
         }
         const n = (r) => U.bestSeriesCount(this.eligibleFor(r).groups);
@@ -130,7 +177,14 @@ Alpine.data('upgraderPage', (snapshot) => ({
         this.modal.groups = el.groups;
         this.modal.sel = {};
         const skip = el.skipped.unknownSeries + el.skipped.noPool;
-        this.modal.skipped = skip ? skip + (skip == 1 ? ' Flobit can' : ' Flobits can') + '\'t be used right now (still being listed, or nothing of this rarity left for its series).' : '';
+        const notes = [];
+        if(el.skipped.restricted){
+            notes.push(el.skipped.restricted + (el.skipped.restricted == 1 ? ' restricted Flobit is' : ' restricted Flobits are') + ' not shown.');
+        }
+        if(skip){
+            notes.push(skip + (skip == 1 ? ' Flobit can' : ' Flobits can') + '\'t be used right now (still being listed, or nothing of this rarity left for its series).');
+        }
+        this.modal.skipped = notes.join(' ');
         this.flow = {state: '', request: null, result: null, polls: 0, polling: false};
         this.modal.open = true;
     },
@@ -227,13 +281,14 @@ Alpine.data('upgraderPage', (snapshot) => ({
             this.flow.state = 'refunded';
             return;
         }
-        const result = {id: '' + r.newId, rarity: r.rarity || '', templateId: null, name: ''};
+        const result = {id: '' + r.newId, rarity: r.rarity || '', templateId: null, name: '', category: ''};
         try {
             const res = await window.axios.get('/api/v2/components/' + r.newId + '/data');
             const item = res && res.data ? (res.data.item || res.data) : null;
             if(item){
                 result.templateId = item.templateId || null;
                 result.name = item.name || '';
+                result.category = item.category || '';
                 result.rarity = item.rarity || result.rarity;
             }
         } catch(e){ /* not indexed yet: show the id and rarity */ }
