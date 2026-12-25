@@ -33,6 +33,13 @@
                             <option value="dapper">Dapper</option>
                         </select>
                         @endif
+@if(\App\Support\SiteV2::active())
+                        {{-- cart + sweep (Flow Wallet; partials/v2/market-cart): hidden for Dapper wallets --}}
+                        <div class="mc-tools" x-show="!$store.cart.dapper" x-cloak data-cart="tools">
+                            <button type="button" class="v2-btn v2-btn--ghost" data-cart="open-sweep" @click.prevent="$store.cart.show('sweep')">Sweep</button>
+                            <button type="button" class="v2-btn" data-cart="open-cart" @click.prevent="$store.cart.show('cart')">Cart <span x-text="'(' + $store.cart.count() + ')'">(0)</span></button>
+                        </div>
+@endif
                     </div>
                 </div>
 
@@ -64,6 +71,10 @@
 
         </div>
     </div>
+
+@if(\App\Support\SiteV2::active())
+    @include('partials.v2.market-cart')
+@endif
 
     @include('partials/powered-by')
 

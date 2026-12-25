@@ -110,6 +110,9 @@ import {upgradeFlobitsCommitTx} from './flow/upgrade-flobits-commit.tx';
 import {upgradeFlobitsRevealTx} from './flow/upgrade-flobits-reveal.tx';
 import {upgraderStatusScript} from './flow/upgrader-status.script';
 import {upgraderRestrictedScript} from './flow/upgrader-restricted.script';
+import {marketplaceBulkBuyTx} from './flow/marketplace-bulk-buy.tx';
+import {marketplaceCartCheckScript} from './flow/marketplace-cart-check.script';
+import * as MarketCart from './app/market-cart-logic.mjs';
 import {getFlovatarClaimablesScript} from './flow/get-flovatar-claimables.script';
 import {claimFlovatarDustTx} from './flow/claim-flovatar-dust.tx';
 import {claimFlovatarAirdropTx} from './flow/claim-flovatar-airdrop.tx';
@@ -2692,6 +2695,36 @@ window.upgraderRestricted = async function(address, ids){
         out.address = out.address || !!(r && r.address);
     }
     return out;
+}
+
+// Marketplace cart / sweep (resources/js/app/market-cart.js): fresh on-chain state of the listings (batches of 100) and
+// the buyer's FLOW (available = balance minus the storage reserve).
+window.marketCartCheck = async function(buyer, items){
+    const out = {items: [], balance: null, available: null, restricted: false};
+    const all = items || [];
+    for(let i = 0; i < all.length; i += 100){
+        const part = all.slice(i, i + 100);
+        const r = await marketplaceCartCheckScript(buyer, part.map(x => x.seller), part.map(x => x.id), part.map(x => MarketCart.KIND_CODE[x.kind]));
+        out.items = out.items.concat((r && r.items) || []);
+        if(r && r.available != null){
+            out.balance = Number(r.balance);
+            out.available = Number(r.available);
+            out.restricted = !!r.restricted;
+        }
+    }
+    return out;
+}
+
+// One bulk-buy transaction (Flow Wallet). Resolves once sealed: {txId, events, error}; throws when the wallet declines
+// (nothing sent). onSent() is called with the tx id while it waits for the seal.
+window.marketBulkBuy = async function(items, onSent){
+    const a = MarketCart.txArgs(items);
+    const txId = await marketplaceBulkBuyTx(a.sellers, a.ids, a.kinds, a.maxPrices, MarketCart.limitFor(items));
+    if(typeof onSent === 'function'){
+        onSent(txId);
+    }
+    const sealed = await fcl.tx(txId).onceSealed({suppress: true}); // sealed with an error resolves too (errorMessage)
+    return {txId, events: (sealed && sealed.events) || [], error: window.transError(sealed || {}) || null};
 }
 
 window.upgradeFlobits = async function(idArr){

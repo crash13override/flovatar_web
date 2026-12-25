@@ -60,6 +60,12 @@ class PublicController extends FilteredController
         return $this->remember($request, 'marketplace', 10, fn () => $this->trimRows($this->withThumbs($this->getFilteredSales($request, true), true), 'sale'));
     }
 
+    /** Marketplace sweep: cheapest matching FLOW listings (App\Support\MarketSweep; the browser re-checks them on chain). */
+    public function marketplaceSweep(Request $request)
+    {
+        return $this->remember($request, 'marketplace-sweep', 10, fn () => \App\Support\MarketSweep::find($request->query()));
+    }
+
     public function stats()
     {
         return $this->getStats();

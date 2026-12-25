@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import * as U from './upgrader-logic.mjs';
 import {croppedThumb} from './flobit-thumb.mjs';
+import {sweepHash, fmtFlow} from './market-cart-logic.mjs';
 
 /**
  * Flobit Upgrader page (/upgrader, resources/views/upgrader.blade.php). Pool availability per rarity (snapshot from the
@@ -10,6 +11,7 @@ import {croppedThumb} from './flobit-thumb.mjs';
  */
 const POOL_URL = '/api/v2/upgrader/pool';
 const REQUESTED = new Set(); // template ids whose cropped thumbnail was asked for (not reactive: written outside renders)
+const ESTIMATES = new Set(); // sweep estimates already asked for (key = rarity|series|count)
 
 Alpine.data('upgraderPage', (snapshot) => ({
     pool: snapshot || {rarities: [], enabled: false},
@@ -24,6 +26,7 @@ Alpine.data('upgraderPage', (snapshot) => ({
     statusEnabled: null,   // enabled flag from the wallet's live status read (null = not read; wins over the cached pool)
     modal: {open: false, output: null, groups: [], sel: {}, skipped: ''},
     flow: {state: '', request: null, result: null, polls: 0, polling: false},
+    buyEst: {},            // "Buy the missing N": key -> {total, found} from GET /api/v2/marketplace/sweep
 
     init(){
         this.refreshPool();
@@ -165,6 +168,57 @@ Alpine.data('upgraderPage', (snapshot) => ({
         }
         const n = (r) => U.bestSeriesCount(this.eligibleFor(r).groups);
         return 'You have ' + n('legendary') + ' Epic, ' + n('epic') + ' Rare and ' + n('rare') + ' Common Flobits to upgrade · ' + U.fmtDust(this.dustBalance()) + ' ĐUST';
+    },
+
+    // ---------------------------------------------------------------- "Buy the missing N" (marketplace sweep)
+    // Fewer than 10 eligible Flobits: a link to the marketplace sweep pre-filled with the missing count, the input
+    // rarity, Flobit layers and the series to complete (resources/js/app/market-cart.js). Flow Wallet only.
+    missing(r){
+        if(this.reason(r) != 'few' || !this.walletReady() || (this.$store.cart && this.$store.cart.dapper)){
+            return null;
+        }
+        return U.missingPlan(this.eligibleFor(r).groups, this.pool, r);
+    },
+    missingKey(m){ return m.input + '|' + m.series + '|' + m.need; },
+    buyMissingUrl(r){
+        const m = this.missing(r);
+        if(!m){
+            return '/marketplace';
+        }
+        return sweepHash({kind: 'flobit', rarity: m.input, layers: true, series: m.series, count: m.need,
+            label: U.rarityLabel(m.input) + ' Flobit layers of series ' + m.series + ' (for the Upgrader)'});
+    },
+    buyMissingText(r){
+        const m = this.missing(r);
+        if(!m){
+            return '';
+        }
+        const key = this.missingKey(m);
+        if(!ESTIMATES.has(key)){
+            ESTIMATES.add(key);
+            this.loadEstimate(m, key);
+        }
+        const est = this.buyEst[key];
+        const base = 'Buy the missing ' + m.need;
+        if(est && est.found >= m.need){
+            return base + ' (cheapest ~' + fmtFlow(est.total) + ' FLOW)';
+        }
+        if(est && est.found < m.need){
+            return est.found ? base + ' (' + est.found + ' listed now)' : '';
+        }
+        return base;
+    },
+    async loadEstimate(m, key){
+        try {
+            const q = new URLSearchParams({kind: 'flobit', rarity: m.input, layers: '1', series: String(m.series), count: String(m.need)});
+            const res = await fetch('/api/v2/marketplace/sweep?' + q.toString(), {headers: {Accept: 'application/json'}});
+            const data = await res.json();
+            const me = this.wallet ? String(this.wallet).toLowerCase() : '';
+            const items = (data.items || []).filter((it) => it.seller !== me).slice(0, m.need);
+            this.buyEst = Object.assign({}, this.buyEst, {[key]: {total: items.reduce((s, it) => s + Number(it.price || 0), 0), found: items.length}});
+        } catch (e) {
+            ESTIMATES.delete(key);
+        }
     },
 
     // ---------------------------------------------------------------- picker
