@@ -50,6 +50,10 @@ Alpine.data('marketplaceData', (templates, stats) => ({
 
 
         this.searchResults();
+        // marketplace cart (market-cart.js): refresh the list once the indexer has seen the purchases
+        window.addEventListener('market-cart-bought', () => {
+            setTimeout(() => self.searchResults(), 8000);
+        });
 
     },
     resetFilters(){
