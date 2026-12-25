@@ -37,7 +37,8 @@
                             <div class="mc-row__txt">
                                 <a x-bind:href="c.url(it)" class="mc-row__name" x-text="it.name || (it.kind == 'flovatar' ? 'Flovatar' : 'Flobit')"></a>
                                 <span class="mc-row__meta" x-text="c.kindLabel(it) + ' · #' + it.id"></span>
-                                <span class="mc-row__status" x-show="c.statusText(it)" x-text="c.statusText(it)"></span>
+                                <span class="mc-row__status" x-show="c.statusText(it)"><span x-text="c.statusText(it)"></span>
+                                    <button type="button" class="v2-lnk mc-row__accept" data-cart="accept" x-show="it.status == 'pricier' && c.phase == 'review'" @click.prevent="c.acceptPrice(it)" x-text="'Buy at ' + c.fmt(it.now)"></button></span>
                             </div>
                             <div class="mc-row__price">
                                 <s x-show="it.status == 'cheaper' || it.status == 'pricier'" x-text="c.fmt(it.price)"></s>

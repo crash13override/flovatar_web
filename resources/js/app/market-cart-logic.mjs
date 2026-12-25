@@ -7,11 +7,12 @@ export const STORAGE_KEY = 'flovatar.cart.v1';
 export const KIND_CODE = {flobit: 0, flovatar: 1};
 
 // Computation per transaction, measured on a mainnet fork (25 Dec 2026, real listings + a buyer with a big collection):
-// Flobits 1 → 428, 5 → 984–1,137, 10 → 2,046, 20 → 4,149, 30 → 6,006, 40 → 7,460; Flovatars 2 → 988; 3 Flobits +
-// 1 Flovatar → 1,198. Planned cost = base + per item (rounded up from the worst runs) stays under BUDGET (~72 % of the
-// 9,999 limit) and a transaction holds at most MAX_PER_TX items (30 Flobits ≈ 6,000 measured); bigger carts and
-// sweeps are split into several signatures, sent one after the other. The Cadence itself refuses more than 40.
-export const COST = {base: 150, flobit: 230, flovatar: 450};
+// Flobits 1 → 428, 5 → 984–1,137, 10 → 2,046, 20 → 4,149, 30 → 6,006 (30 different sellers: 6,537), 40 → 7,460;
+// Flovatars 2 → 988, 10 → 4,788, 15 → 7,632; 3 Flobits + 1 Flovatar → 1,198; 29 skipped + 1 bought → 1,056.
+// Planned cost = base + per item (rounded up from the worst runs) stays under BUDGET (~72 % of the 9,999 limit) and a
+// transaction holds at most MAX_PER_TX items: 30 Flobits or 13 Flovatars; bigger carts and sweeps are split into
+// several signatures, sent one after the other. The Cadence itself refuses more than 40.
+export const COST = {base: 150, flobit: 230, flovatar: 520};
 export const BUDGET = 7200;
 export const MAX_PER_TX = 30;
 export const TX_LIMIT = 9999;

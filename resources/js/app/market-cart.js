@@ -166,7 +166,7 @@ Alpine.store('cart', {
     },
     sigLine(list) {
         const n = C.chunk(list).length;
-        return n > 1 ? n + ' signatures (up to ' + C.MAX_PER_TX + ' items each, one after the other)' : '1 signature';
+        return n > 1 ? n + ' signatures, one after the other' : '1 signature';
     },
 
     // ------------------------------------------------------------ check + buy
@@ -193,6 +193,16 @@ Alpine.store('cart', {
             this.phase = 'error';
             this.error = 'Could not read the listings on chain right now. Please try again.';
         }
+    },
+    // the seller raised the price since it went into the cart: take the new price (the transaction max = the new price)
+    acceptPrice(it) {
+        if (it.status !== 'pricier' || it.now == null) {
+            return;
+        }
+        const k = C.key(it);
+        this.items = this.items.map((x) => (C.key(x) === k ? Object.assign({}, x, {price: it.now}) : x));
+        this.checked = this.checked.map((x) => (C.key(x) === k ? Object.assign({}, x, {price: it.now, status: 'ok'}) : x));
+        this.save();
     },
     // drop sold/delisted/blocked items from the cart after a review (the visitor asked for it)
     dropUnavailable() {
