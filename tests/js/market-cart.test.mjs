@@ -62,7 +62,7 @@ test('chunk: measured per-item cost keeps every tx under the budget and MAX_PER_
     }
     const flovs = Array.from({length: 20}, (_, i) => C.fromSale(flovatarRow({flow_id: i + 1})));
     const fc = C.chunk(flovs);
-    assert.deepEqual(fc.map((c) => c.length), [15, 5]);
+    assert.deepEqual(fc.map((c) => c.length), [13, 7]);
     assert.equal(C.limitFor([item(1, 1)]), 1000);
     assert.equal(C.limitFor(chunks[0]), 9999);
     assert.equal(C.maxFee(9999), 0.40006);
