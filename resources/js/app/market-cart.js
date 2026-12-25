@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import party from 'party-js';
 import * as C from './market-cart-logic.mjs';
+import {croppedThumb} from './flobit-thumb.mjs';
 
 /**
  * Marketplace cart + sweep (Flow Wallet). Alpine store `cart`, markup in resources/views/partials/v2/market-cart.blade.php
@@ -16,6 +17,7 @@ const EXPLORER = NET === 'mainnet' ? 'https://www.flowscan.io/tx/' : 'https://te
 const SWEEP_URL = '/api/v2/marketplace/sweep';
 // the marketplace page rewrites its hash on load: keep the sweep pre-fill (Upgrader shortcut) from the first URL
 const FIRST_HASH = typeof window !== 'undefined' ? window.location.hash : '';
+const CROPS = new Set(); // template ids whose cropped thumbnail was asked for (flobit-thumb.mjs, as on /upgrader)
 
 function load() {
     try {
@@ -46,6 +48,8 @@ Alpine.store('cart', {
     sweepFound: null,            // {items, short, matching}
     sweepError: '',
     source: 'cart',              // what the review/buy works on: cart | sweep
+    thumbs: {},                  // templateId -> Flobit layer art cropped to its drawn bounds
+    bought: {},                  // kind:id bought in this page view (the list refreshes after the indexer catches up)
 
     init() {
         this.items = load();
@@ -72,7 +76,8 @@ Alpine.store('cart', {
 
     // ------------------------------------------------------------ cart
     canAdd(sale) {
-        return C.cartable(sale, {addr: this.addr, dapper: this.dapper});
+        const it = C.fromSale(sale);
+        return C.cartable(sale, {addr: this.addr, dapper: this.dapper}) && !(it && this.bought[C.key(it)]);
     },
     has(sale) {
         const it = C.fromSale(sale);
@@ -134,7 +139,19 @@ Alpine.store('cart', {
     statusText(it) { return C.STATUS_TEXT[it.status] || ''; },
     kindLabel(it) { return it.kind === 'flovatar' ? 'Flovatar' : (C.rarityLabel(it.rarity) + ' Flobit').trim(); },
     url(it) { return it.kind === 'flovatar' ? '/flovatars/' + it.id : '/components/' + it.id + '/' + it.seller; },
-    img(it) { return it.thumb || (it.kind === 'flovatar' ? '/api/image/' + it.id : (it.templateId ? '/api/image/template/' + it.templateId : '')); },
+    img(it) {
+        if (it.kind === 'flobit' && it.templateId && it.category !== 'background') {
+            const id = String(it.templateId);
+            if (!CROPS.has(id)) {
+                CROPS.add(id);
+                croppedThumb(id).then((url) => { if (url) { this.thumbs = Object.assign({}, this.thumbs, {[id]: url}); } });
+            }
+            if (this.thumbs[id]) {
+                return this.thumbs[id];
+            }
+        }
+        return it.thumb || (it.kind === 'flovatar' ? '/api/image/' + it.id : (it.templateId ? '/api/image/template/' + it.templateId : ''));
+    },
     explorer(txId) { return EXPLORER + txId; },
     rows() { return this.phase === 'idle' ? this.items : this.checked; },
     buyList() { return C.buyable(this.checked); },
@@ -231,6 +248,9 @@ Alpine.store('cart', {
             this.result.bought = this.result.bought.concat(s.bought);
             this.result.skipped = this.result.skipped.concat(s.skipped);
             this.result.spent = C.round8(this.result.spent + s.spent);
+        }
+        for (const it of this.result.bought) {
+            this.bought = Object.assign({}, this.bought, {[C.key(it)]: true});
         }
         // the cart keeps only what was neither bought nor found gone
         const done = this.result.bought.concat(this.result.skipped);
