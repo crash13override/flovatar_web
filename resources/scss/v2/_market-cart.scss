@@ -1,0 +1,605 @@
+// Site v2 marketplace cart + sweep (resources/views/partials/v2/market-cart.blade.php, resources/js/app/market-cart.js).
+// Floating cart pill + one panel (bottom sheet on phones, right-hand drawer from tablet) with Cart / Sweep tabs, the
+// buying progress and the result. "+ Cart" toggles on the marketplace cards and item pages. Mobile first (390 px).
+
+.site-v2 {
+    .mc[x-cloak],
+    .mc [x-cloak] {
+        display: none !important;
+    }
+
+    // ---- floating pill (bottom right, above the env banner)
+    .mc-pill {
+        position: fixed;
+        right: 14px;
+        bottom: 46px;
+        z-index: 55;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 50px;
+        padding: 6px 16px 4px 12px;
+        font: 700 20px/1 var(--v2-f-head);
+        text-transform: uppercase;
+        cursor: pointer;
+        @include v2-btn-face;
+
+        &:hover {
+            @include v2-btn-hover;
+        }
+
+        &:focus-visible {
+            @include v2-focus;
+        }
+
+        @include media('>=tablet') {
+            right: 28px;
+            bottom: 56px;
+        }
+    }
+
+    .mc-pill__n {
+        display: inline-grid;
+        place-items: center;
+        min-width: 26px;
+        height: 26px;
+        padding: 2px 6px 0;
+        color: var(--v2-paper);
+        background: var(--v2-ink);
+        border-radius: 13px;
+        font-size: 17px;
+    }
+
+    .mc-pill__total {
+        font: 700 16px/1 var(--v2-f-body);
+        text-transform: none;
+    }
+
+    // ---- panel
+    .mc-panel {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+
+        @include media('>=tablet') {
+            align-items: stretch;
+            justify-content: flex-end;
+        }
+    }
+
+    .mc-panel__bg {
+        position: absolute;
+        inset: 0;
+        background: rgba(14, 4, 31, .82);
+    }
+
+    .mc-panel__box {
+        position: relative;
+        width: 100%;
+        max-height: 92vh;
+        max-height: 92dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 20px 16px 22px;
+        background: var(--v2-night);
+        color: var(--v2-paper);
+        border: 1.5px solid var(--v2-paper);
+        border-bottom: 0;
+
+        @include media('>=tablet') {
+            max-width: 520px;
+            max-height: none;
+            padding: 26px 26px 30px;
+            border-bottom: 0;
+            border-right: 0;
+            box-shadow: -8px 0 0 0 var(--v2-indigo);
+        }
+    }
+
+    .mc-close {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 42px;
+        height: 42px;
+        color: var(--v2-paper);
+        font: 400 34px/1 var(--v2-f-body);
+        background: none;
+        border: 0;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--v2-yellow);
+        }
+    }
+
+    .mc-tabs {
+        display: flex;
+        gap: 6px;
+        margin: 0 46px 16px 0;
+    }
+
+    .mc-tab {
+        flex: 1 1 0;
+        min-height: 44px;
+        padding: 6px 12px 3px;
+        color: var(--v2-muted);
+        background: var(--v2-pit);
+        border: var(--v2-key);
+        @include v2-head(20px, 1);
+        cursor: pointer;
+
+        &.is-on {
+            color: var(--v2-ink);
+            background: var(--v2-yellow);
+            border-color: var(--v2-ink);
+        }
+    }
+
+    .mc-h {
+        @include v2-head(clamp(28px, 5vw, 36px), .95);
+        margin: 0 46px 8px 0;
+        color: var(--v2-yellow);
+    }
+
+    .mc-big {
+        margin: 0 0 12px;
+        font: 700 20px/1.25 var(--v2-f-head);
+    }
+
+    .mc-muted {
+        margin: 8px 0;
+        color: var(--v2-muted);
+        font: 400 15px/1.4 var(--v2-f-body);
+    }
+
+    .mc-small {
+        font-size: 13px;
+    }
+
+    .mc-center {
+        text-align: center;
+    }
+
+    .mc-note {
+        margin: 12px 0;
+        padding: 10px 12px;
+        @include v2-surface;
+        font: 400 15px/1.4 var(--v2-f-body);
+
+        p {
+            margin: 0 0 6px;
+        }
+
+        &--warn {
+            border-color: var(--v2-yellow);
+            color: var(--v2-yellow);
+        }
+    }
+
+    .mc-empty {
+        padding: 18px 0 8px;
+        font: 700 20px/1.3 var(--v2-f-head);
+
+        p {
+            margin: 0 0 6px;
+        }
+    }
+
+    // ---- cart rows
+    .mc-list {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .mc-row {
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr) auto 32px;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        @include v2-surface;
+
+        &.is-gone,
+        &.is-blocked,
+        &.is-own,
+        &.is-pricier {
+            opacity: .62;
+
+            .mc-row__status {
+                color: var(--v2-red);
+            }
+        }
+
+        &.is-cheaper .mc-row__status {
+            color: var(--v2-green);
+        }
+    }
+
+    .mc-row__img {
+        display: block;
+        width: 56px;
+        height: 56px;
+        overflow: hidden;
+        background: var(--v2-pit);
+
+        &.is-flobit {
+            background: #E9E6F5;
+        }
+
+        img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+    }
+
+    .mc-row__txt {
+        display: grid;
+        min-width: 0;
+        gap: 2px;
+    }
+
+    .mc-row__name {
+        overflow: hidden;
+        color: var(--v2-paper);
+        font: 700 17px/1.15 var(--v2-f-head);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-decoration: none;
+    }
+
+    .mc-row__meta,
+    .mc-row__status {
+        color: var(--v2-muted);
+        font: 400 13px/1.2 var(--v2-f-body);
+    }
+
+    .mc-row__status {
+        font-weight: 700;
+    }
+
+    .mc-row__price {
+        display: grid;
+        justify-items: end;
+        font: 400 12px/1.1 var(--v2-f-body);
+        color: var(--v2-muted);
+
+        strong {
+            color: var(--v2-paper);
+            font: 700 18px/1 var(--v2-f-head);
+        }
+
+        s {
+            font-size: 13px;
+        }
+    }
+
+    .mc-row__x {
+        width: 32px;
+        height: 32px;
+        color: var(--v2-muted);
+        font: 400 26px/1 var(--v2-f-body);
+        background: none;
+        border: 0;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--v2-red);
+        }
+    }
+
+    .mc-foot {
+        margin-top: 14px;
+    }
+
+    .mc-sum {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 10px;
+        padding: 10px 0 6px;
+        border-top: var(--v2-key);
+        font: 700 18px/1.2 var(--v2-f-head);
+        text-transform: uppercase;
+
+        strong {
+            color: var(--v2-yellow);
+            font-size: 24px;
+        }
+    }
+
+    .mc-cta {
+        width: 100%;
+
+        &[disabled] {
+            opacity: .45;
+            cursor: not-allowed;
+            transform: none;
+        }
+    }
+
+    .mc-btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 14px;
+
+        > * {
+            flex: 1 1 200px;
+        }
+    }
+
+    .mc-wait {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 12px 0;
+        font: 700 18px/1.3 var(--v2-f-head);
+    }
+
+    .mc-spin {
+        width: 20px;
+        height: 20px;
+        border: 3px solid var(--v2-line);
+        border-top-color: var(--v2-yellow);
+        border-radius: 50%;
+        animation: mc-spin .8s linear infinite;
+    }
+
+    // ---- sweep form
+    .mc-form {
+        display: grid;
+        gap: 12px;
+        margin: 12px 0 6px;
+    }
+
+    .mc-seg {
+        display: flex;
+        gap: 6px;
+    }
+
+    .mc-seg__opt {
+        flex: 1 1 0;
+        display: grid;
+        place-items: center;
+        min-height: 44px;
+        padding: 6px 8px 3px;
+        color: var(--v2-paper);
+        background: var(--v2-pit);
+        border: var(--v2-key);
+        @include v2-head(19px, 1);
+        cursor: pointer;
+
+        input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        &.is-on {
+            color: var(--v2-ink);
+            background: var(--v2-sky);
+            border-color: var(--v2-ink);
+        }
+
+        &:focus-within {
+            @include v2-focus;
+        }
+    }
+
+    .mc-field {
+        display: grid;
+        gap: 4px;
+
+        > span {
+            @include v2-label(14px);
+            color: var(--v2-muted);
+        }
+
+        select,
+        input {
+            width: 100%;
+            min-height: 46px;
+            padding: 8px 12px;
+            color: var(--v2-paper);
+            font: 400 17px/1.2 var(--v2-f-body);
+            text-transform: capitalize;
+            @include v2-well;
+
+            &:focus {
+                @include v2-focus;
+            }
+        }
+
+        input::placeholder {
+            color: var(--v2-muted);
+        }
+    }
+
+    .mc-row2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .mc-chip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 12px;
+        margin: 0;
+        padding: 8px 12px;
+        color: var(--v2-sky);
+        border: 1.5px dashed var(--v2-sky);
+        font: 700 16px/1.2 var(--v2-f-head);
+        text-transform: uppercase;
+    }
+
+    // ---- tiles (sweep preview, result)
+    .mc-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 8px;
+        margin: 10px 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .mc-tile a {
+        display: grid;
+        gap: 3px;
+        padding: 6px;
+        color: var(--v2-paper);
+        text-decoration: none;
+        @include v2-surface;
+
+        &:hover {
+            border-color: var(--v2-yellow);
+        }
+    }
+
+    .mc-tile__img {
+        display: block;
+        aspect-ratio: 1;
+        overflow: hidden;
+        background: var(--v2-pit);
+
+        &.is-flobit {
+            background: #E9E6F5;
+        }
+
+        img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+    }
+
+    .mc-tile__name {
+        overflow: hidden;
+        font: 400 13px/1.2 var(--v2-f-body);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mc-tile__price {
+        font: 700 15px/1 var(--v2-f-head);
+        color: var(--v2-yellow);
+    }
+
+    .mc-row.rare .mc-row__img,
+    .mc-tile.rare .mc-tile__img {
+        box-shadow: inset 0 -3px 0 var(--v2-rare);
+    }
+
+    .mc-row.epic .mc-row__img,
+    .mc-tile.epic .mc-tile__img {
+        box-shadow: inset 0 -3px 0 var(--v2-epic);
+    }
+
+    .mc-row.legendary .mc-row__img,
+    .mc-tile.legendary .mc-tile__img {
+        box-shadow: inset 0 -3px 0 var(--v2-legendary);
+    }
+
+    .mc-skips {
+        margin: 4px 0 0;
+        padding-left: 18px;
+        color: var(--v2-muted);
+        font-size: 14px;
+    }
+
+    .mc-txs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        margin: 10px 0;
+    }
+
+    .mc-bar {
+        height: 10px;
+        margin: 10px 0;
+        background: var(--v2-pit);
+        border: var(--v2-key);
+
+        span {
+            display: block;
+            height: 100%;
+            background: var(--v2-yellow);
+            transition: width .4s var(--v2-snap);
+        }
+    }
+
+    // ---- "+ Cart" on marketplace cards and item pages; Sweep / Cart buttons in the marketplace title row
+    .flovatar-card-list .col {
+        position: relative;
+    }
+
+    .mc-add {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 3;
+        min-height: 34px;
+        padding: 4px 10px 1px;
+        font: 700 16px/1 var(--v2-f-head);
+        text-transform: uppercase;
+        cursor: pointer;
+        @include v2-btn-face(var(--v2-night), var(--v2-paper), var(--v2-paper), var(--v2-indigo), 3px);
+
+        &:hover {
+            @include v2-btn-hover(var(--v2-indigo), 3px);
+        }
+
+        &.is-in {
+            @include v2-btn-face(var(--v2-green), var(--v2-ink), var(--v2-ink), var(--v2-indigo), 3px);
+        }
+
+        &:focus-visible {
+            @include v2-focus;
+        }
+    }
+
+    .mc-type-sweep {
+        min-height: 40px;
+        margin-left: auto;
+        padding: 5px 14px 2px;
+        font-size: 18px;
+    }
+
+    // /upgrader: "Buy the missing N (cheapest ~X FLOW)" under the reason line
+    .upg-buy-missing {
+        margin-top: 8px;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .mc-tools {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-left: auto;
+
+        .v2-btn {
+            min-height: 40px;
+            padding: 5px 14px 2px;
+            font-size: 18px;
+        }
+    }
+}
+
+@keyframes mc-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

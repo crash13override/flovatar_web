@@ -144,6 +144,18 @@ Alpine.data('componentData', (address, templates, componentSaleOffer) => ({
             window.cancelComponentSale(this.isDapperSale() ? this.component.id : this.sale.id, this.isDapperSale() ? this.componentSaleOffer.listing_id : this.sale.id);
         }
     },
+    // marketplace cart (resources/js/app/market-cart.js): this FLOW listing as a marketplace row (Dapper listings: none)
+    cartSale(){
+        if(this.isDapperSale() || !this.sale || !this.isSale() || !this.address){
+            return null;
+        }
+        return {item_type: 'App\\Models\\FlovatarComponent', flow_id: this.sale.id, flow_address: this.address, price: this.sale.price, is_dapper: false};
+    },
+    cartExtra(){
+        const t = this.template();
+        return {name: this.name(), rarity: this.rarity(), category: this.category(), templateId: t ? String(t.flow_id) : '',
+            thumb: t ? '/api/image/template/' + t.flow_id : ''};
+    },
     buySale(){
         if(this.isSale() && !this.isOwned()) {
             console.log('buy sale');

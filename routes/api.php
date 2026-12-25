@@ -106,6 +106,8 @@ Route::prefix('v2')
         Route::get('meta', [$p, 'meta'])->name('api.v2.meta');
         Route::get('marketplace', [$p, 'marketplace'])->name('api.v2.marketplace');
         Route::get('marketplace/stats', [$p, 'stats'])->name('api.v2.stats');
+        // cart / sweep: cheapest matching FLOW listings (re-checked on chain in the browser before the bulk buy)
+        Route::get('marketplace/sweep', [$p, 'marketplaceSweep'])->name('api.v2.marketplace.sweep');
         Route::get('transactions', [$p, 'transactions'])->name('api.v2.transactions');
         Route::get('showroom/flovatars', [$p, 'showroomFlovatars'])->name('api.v2.showroom.flovatars');
         Route::get('showroom/flobots', [$p, 'showroomFlobots'])->name('api.v2.showroom.flobots');
