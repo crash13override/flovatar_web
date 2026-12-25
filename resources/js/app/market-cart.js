@@ -194,6 +194,16 @@ Alpine.store('cart', {
             this.error = 'Could not read the listings on chain right now. Please try again.';
         }
     },
+    // the seller raised the price since it went into the cart: take the new price (the transaction max = the new price)
+    acceptPrice(it) {
+        if (it.status !== 'pricier' || it.now == null) {
+            return;
+        }
+        const k = C.key(it);
+        this.items = this.items.map((x) => (C.key(x) === k ? Object.assign({}, x, {price: it.now}) : x));
+        this.checked = this.checked.map((x) => (C.key(x) === k ? Object.assign({}, x, {price: it.now, status: 'ok'}) : x));
+        this.save();
+    },
     // drop sold/delisted/blocked items from the cart after a review (the visitor asked for it)
     dropUnavailable() {
         const bad = this.checked.filter((it) => !['ok', 'cheaper'].includes(it.status));
