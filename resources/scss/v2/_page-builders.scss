@@ -46,3 +46,82 @@
         }
     }
 }
+
+// "How this builder works" (partials/builder-info, resources/js/app/builder-info.js): the /upgrader "How the draw
+// works" look (yellow keyline + hard yellow shadow, yellow caps title, yellow square bullets) in the builders' dialog.
+.site-v2 .bld-info-modal {
+    &[x-cloak],
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+.site-v2 .modal-wrapper .msg-box.bld-info {
+    max-width: 640px;
+    padding: 20px 18px 18px;
+    text-align: left;
+    border: 2px solid var(--v2-yellow);
+    box-shadow: 6px 6px 0 0 var(--v2-yellow);
+
+    @include media('>=tablet') {
+        padding: 26px 32px 22px;
+        box-shadow: 8px 8px 0 0 var(--v2-yellow);
+    }
+
+    .bld-info__title {
+        @include v2-head(clamp(26px, 3.4vw, 34px), 1);
+        margin: 0 40px 14px 0;
+        color: var(--v2-yellow);
+    }
+
+    .btn-hold {
+        margin-top: 14px;
+        text-align: right;
+    }
+}
+
+.site-v2 .bld-info__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        position: relative;
+        margin: 0 0 9px;
+        padding-left: 22px;
+        color: var(--v2-paper);
+        font: 400 16px/1.4 var(--v2-f-body);
+
+        @include media('>=tablet') {
+            font-size: 17px;
+        }
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: .55em;
+            left: 4px;
+            width: 8px;
+            height: 8px;
+            background: var(--v2-yellow);
+        }
+    }
+
+    strong {
+        color: var(--v2-yellow);
+        font-weight: 700;
+    }
+
+    .link {
+        color: var(--v2-sky);
+        text-decoration: underline;
+    }
+}
+
+// the "?" next to the machine buttons: same square as the camera / 3D buttons (42 x 40), a big glyph
+.site-v2 .btns-list .bld-info-btn .inner {
+    min-width: 42px;
+    justify-content: center;
+    text-align: center;
+    font: 700 26px/1 var(--v2-f-head);
+}

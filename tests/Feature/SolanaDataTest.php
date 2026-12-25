@@ -467,6 +467,7 @@ class SolanaDataTest extends TestCase
             $this->assertStringContainsString('x-data="'.$component, $html, $path);           // the Flow builder view, reused
             $this->assertStringContainsString('<div hidden data-sol-page="builder"', $html, $path); // a hidden marker, no extra UI
             $this->assertStringNotContainsString('sol-builder-bar', $html, $path);
+            $this->assertStringNotContainsString('data-builder-info', $html, $path.': the Flow "How this builder works" box states Flow contract rules');
             $this->assertStringContainsString('"templatesOrigin":""', $html, $path);           // template data + art from this site
             $this->assertStringContainsString('"builders":{"program":"'.self::BUILDERS.'"', $html, $path);
             $this->assertLessThan(strpos($html, '<body'), (int) strpos($html, 'js/sol-site.js'), $path); // in <head>: mixins before app.js starts Alpine

@@ -164,6 +164,7 @@
                         </li>
                         <li><button @click.prevent.stop="savePng()" class="btn btn-lilac btn-icon"><span class="inner"><i class="icon-camera"></i></span></button></li>
                         <li><button x-bind:class="mode3dEnabled ? 'active' : ''" @click.prevent.stop="mode3dEnabled = !mode3dEnabled" class="btn btn-lilac btn-pressable btn-icon"><span class="inner">3D</span></button></li>
+                        @include('partials.builder-info-button')
                     </ul>
                     <div class="rarity-score alt">
                         <div class="widget-frame">
@@ -349,6 +350,9 @@
             </div>
         </div>
 
+
+
+        @include('partials.builder-info', ['kind' => 'flovatar'])
 
     </div>
 

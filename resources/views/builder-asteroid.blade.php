@@ -166,6 +166,7 @@
                                         Zoom In</span>
                                 </button>
                             </li>
+                            @include('partials.builder-info-button')
                         </ul>
                         <span class="divider-line"></span>
                         <ul class="info-list">
@@ -196,6 +197,9 @@
                 </div>
             </div>
         </div>
+
+
+        @include('partials.builder-info', ['kind' => 'asteroid'])
 
     </div>
 
