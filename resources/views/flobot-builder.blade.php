@@ -149,6 +149,7 @@
                             <button @click.prevent.stop="createFlobotClick()" x-show="showMintBtn && hasAllComponents()" class="btn btn-green btn-tall"><span class="inner">Create Flobot</span></button>
                         </li>
                         <li><button @click.prevent.stop="savePng()" class="btn btn-lilac btn-icon"><span class="inner"><i class="icon-camera"></i></span></button></li>
+                        @include('partials.builder-info-button')
                     </ul>
                     <div class="booster-panel">
                         <div class="widget-frame">
@@ -319,6 +320,9 @@
             </div>
         </div>
 
+
+
+        @include('partials.builder-info', ['kind' => 'flobot'])
 
     </div>
 

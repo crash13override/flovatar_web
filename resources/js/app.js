@@ -22,6 +22,7 @@ require('./app/flobot');
 require('./app/component');
 require('./app/flobit-type');
 require('./app/upgrader');
+require('./app/builder-info');
 require('./app/market-cart');
 require('./app/combos');
 require('./app/chart');
