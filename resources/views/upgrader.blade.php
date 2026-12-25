@@ -22,7 +22,15 @@
                         <p>Two steps. <span class="text-blue">Commit</span>: your 10 Flobits and 20 ĐUST go in and the draw is locked. <span class="text-blue">Reveal</span>: a moment later you open it and the new Flobit lands in your Inbox.</p>
                     </div>
                 </div>
-                <p class="upg-tip">Tip: pick 10 Flobits of the same slot (say, 10 hats) and you get that slot back, while the Upgrader still has one.</p>
+                {{-- the same-slot rule (FlovatarComponentUpgrader v2 commitUpgrade + getCandidateIDs): category bucket of the output rarity while it has one, else the whole pool --}}
+                <div class="upg-rule" data-upgrader="rule">
+                    <h2 class="upg-rule__title">How the draw works</h2>
+                    <ul class="upg-rule__list">
+                        <li><strong>All 10 from the same slot</strong> (e.g. 10 hats) &rarr; you get a Flobit of that slot.</li>
+                        <li><strong>Mixed slots</strong> &rarr; a random Flobit from any slot.</li>
+                        <li>If the Upgrader has none left of your slot at that rarity, it draws from any slot.</li>
+                    </ul>
+                </div>
             </div>
         </section>
 
@@ -49,6 +57,7 @@
                     <div class="upg-rarity__title">
                         <h2>{{ ucfirst($r['rarity']) }}</h2>
                         <p class="upg-rarity__count"><strong x-text="fmt(rar(r).available)">{{ number_format($r['available']) }}</strong> <span x-text="rar(r).available == 1 ? 'Flobit left' : 'Flobits left'">{{ $r['available'] == 1 ? 'Flobit left' : 'Flobits left' }}</span><span class="upg-rarity__designs" x-text="' · ' + rar(r).designs.length + (rar(r).designs.length == 1 ? ' design' : ' designs')"> · {{ count($r['designs']) }} {{ count($r['designs']) == 1 ? 'design' : 'designs' }}</span></p>
+                        <p class="upg-rarity__slots" data-upgrader="slots-{{ $r['rarity'] }}">@foreach(['hat', 'accessory', 'eyeglasses', 'background'] as $cat)@if(! $loop->first)<span class="upg-slot__sep" aria-hidden="true"> · </span>@endif<span data-slot="{{ $cat }}" x-bind:class="{ 'is-zero': !slotN(r, '{{ $cat }}') }" @class(['upg-slot', 'is-zero' => ! ($r['categories'][$cat] ?? 0)])>{{ ucfirst($cat) }} <strong x-text="fmt(slotN(r, '{{ $cat }}'))">{{ number_format($r['categories'][$cat] ?? 0) }}</strong></span>@endforeach</p>
                     </div>
                     <div class="upg-rarity__action">
                         <button type="button" class="v2-btn upg-up-btn" data-upgrader="open-{{ $r['rarity'] }}"
@@ -99,6 +108,7 @@
                         <button type="button" class="v2-lnk" @click.prevent="autoPick()">Pick 10 for me</button>
                         <button type="button" class="v2-lnk" x-show="picked()" @click.prevent="modal.sel = {}">Clear</button>
                     </div>
+                    <p class="upg-get" data-upgrader="can-get" x-bind:class="'is-' + canGet().kind"><span class="upg-get__label">What you can get</span> <span x-text="canGet().text"></span></p>
                     <ul class="upg-pick">
                         <template x-for="g in modal.groups" :key="g.templateId">
                             <li class="upg-pick__item" x-bind:class="{ 'is-on': (modal.sel[g.templateId] || 0) > 0, 'is-off': roomFor(g) == 0 && !(modal.sel[g.templateId] || 0) }">

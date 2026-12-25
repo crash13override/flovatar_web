@@ -212,6 +212,109 @@ export function outcomeSlot(pool, output, groups, sel) {
     return s && s.categories && Number(s.categories[cat]) > 0 ? cat : null;
 }
 
+// ---------------------------------------------------------------- same-slot rule, in words
+// Contract (commitUpgrade + Collection.getCandidateIDs): all 10 inputs of ONE category -> the draw is from that
+// category's bucket of the output rarity (same series) while it holds at least one Flobit; mixed categories, or an
+// empty bucket -> uniform over the whole series + rarity pool. Every Flobit in a bucket is equally likely, so a design's
+// copies left = its share of the draw.
+
+/** Slot order of the per-slot count lines (top of the head down, background last). */
+export const SLOT_ORDER = ['hat', 'accessory', 'eyeglasses', 'background'];
+const PLURAL = {hat: 'hats', accessory: 'accessories', eyeglasses: 'eyeglasses', background: 'backgrounds'};
+const MAX_LISTED = 6; // designs named in the 'What you can get' line before "+N more designs"
+
+/** Flobits of `output` in the pool per slot (all series): {hat: n, accessory: n, eyeglasses: n, background: n}. */
+export function slotCounts(pool, output) {
+    const p = poolOf(pool, output);
+    const c = (p && p.categories) || {};
+    const out = {};
+    SLOT_ORDER.forEach((k) => { out[k] = Number(c[k]) || 0; });
+    return out;
+}
+
+/** "Hat 13 · Accessory 3 · Eyeglasses 0 · Background 0" */
+export function slotLine(pool, output) {
+    const c = slotCounts(pool, output);
+    return SLOT_ORDER.map((k) => slotLabel(k) + ' ' + fmtDust(c[k])).join(' · ');
+}
+
+/** "a Legendary hat" / "an Epic accessory" / "Legendary eyeglasses" (plural noun: no article). */
+function aSlot(output, cat) {
+    const r = rarityLabel(output);
+    const noun = cat === 'eyeglasses' ? 'eyeglasses' : String(slotLabel(cat)).toLowerCase();
+    if (cat === 'eyeglasses') {
+        return r + ' ' + noun;
+    }
+    return (/^[AEIOU]/.test(r) ? 'an ' : 'a ') + r + ' ' + noun;
+}
+
+/** "Kraken Captain 8, Spine Crest Helmet 5 +2 more designs" (designs = [{name, count}], most copies first). */
+function designList(designs, extra) {
+    const shown = designs.slice(0, MAX_LISTED).map((d) => d.name + ' ' + fmtDust(d.count));
+    const rest = designs.length - shown.length;
+    let s = shown.join(', ');
+    if (rest > 0) {
+        s += ' +' + rest + (rest === 1 ? ' more design' : ' more designs');
+    }
+    if (extra > 0) {
+        s += (s ? ' +' : '') + fmtDust(extra) + ' still being listed';
+    }
+    return s;
+}
+
+/**
+ * What the current selection can turn into ("What you can get" line in the picker), per the same-slot rule.
+ * Returns {kind, slot, series, total, designs: [{templateId, name, category, count}], extra, text}:
+ *   kind 'none'     nothing picked yet (text = the rule)
+ *        'slot'     every pick is of one slot and the pool has that slot for the series: the draw stays in it
+ *        'fallback' one slot, but none of it left at this rarity: random from any slot
+ *        'mixed'    more than one slot: random from any slot
+ * total = Flobits the draw picks from, extra = those of them whose design the site doesn't know yet.
+ */
+export function outcome(pool, output, groups, sel) {
+    const cats = new Set();
+    let series = null;
+    for (const g of groups || []) {
+        if (((sel || {})[g.templateId] || 0) > 0) {
+            cats.add(g.category);
+            series = g.series;
+        }
+    }
+    const out = rarityLabel(output);
+    if (series === null) {
+        return {kind: 'none', slot: null, series: null, total: 0, designs: [], extra: 0,
+            text: 'All 10 from one slot → ' + (/^[AEIOU]/.test(out) ? 'an ' : 'a ') + out + ' Flobit of that slot. Mixed slots → a random ' + out + ' Flobit from any slot.'};
+    }
+    const p = poolOf(pool, output);
+    const bucket = (p && p.series && p.series[String(series)]) || {};
+    const counts = bucket.categories || {};
+    const inSeries = ((p && p.designs) || []).filter((d) => d.series === undefined || d.series === null || Number(d.series) === Number(series));
+    const known = (list) => list.reduce((n, d) => n + (Number(d.count) || 0), 0);
+    const cat = cats.size === 1 ? [...cats][0] : null;
+    if (cat && Number(counts[cat]) > 0) {
+        const designs = inSeries.filter((d) => d.category === cat);
+        const total = Number(counts[cat]);
+        const extra = Math.max(0, total - known(designs));
+        const head = 'All ' + PLURAL[cat] + ' → you\'ll get ' + aSlot(output, cat);
+        let text;
+        if (designs.length === 1 && !extra) {
+            text = head + ': ' + designs[0].name + ' (' + fmtDust(designs[0].count) + ' left, the only ' + out + ' ' + (cat === 'eyeglasses' ? 'eyeglasses' : String(slotLabel(cat)).toLowerCase()) + ')';
+        } else {
+            text = head + ', one of ' + fmtDust(total) + ': ' + designList(designs, extra);
+        }
+        return {kind: 'slot', slot: cat, series, total, designs, extra, text};
+    }
+    const total = Number(bucket.inPool) || Object.entries(counts).reduce((n, [k, v]) => n + (CATEGORIES.includes(k) ? Number(v) || 0 : 0), 0);
+    const extra = Math.max(0, total - known(inSeries));
+    const list = designList(inSeries, extra);
+    const any = 'random from all ' + fmtDust(total) + (list ? ': ' + list : '');
+    if (cat) {
+        return {kind: 'fallback', slot: cat, series, total, designs: inSeries, extra,
+            text: 'All ' + PLURAL[cat] + ', but no ' + out + ' ' + PLURAL[cat] + ' left → any slot instead, ' + any};
+    }
+    return {kind: 'mixed', slot: null, series, total, designs: inSeries, extra, text: 'Mixed slots → ' + any};
+}
+
 /**
  * Why the "Upgrade to <rarity>" button is off (null = on). Order = what the visitor can act on last.
  * st: {pool, output, loggedIn, walletLoaded, checkFailed, restrictedWallet, eligibleCount (best series), pending, dust}

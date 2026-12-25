@@ -256,6 +256,9 @@ Alpine.data('upgraderPage', (snapshot) => ({
         this.modal.sel = sel;
     },
     autoPick(){ this.modal.sel = U.autoPick(this.modal.groups); },
+    // same-slot rule: per-slot counts of a rarity section + the picker's live 'What you can get' line
+    slotN(r, cat){ return U.slotCounts(this.pool, r)[cat] || 0; },
+    canGet(){ return U.outcome(this.pool, this.modal.output, this.modal.groups, this.modal.sel); },
     outcomeText(){
         const out = U.rarityLabel(this.modal.output);
         const slot = U.outcomeSlot(this.pool, this.modal.output, this.modal.groups, this.modal.sel);
