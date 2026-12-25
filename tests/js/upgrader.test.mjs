@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {OUTPUTS, INPUT_OF, eligible, bestSeriesCount, selectedCount, room, autoPick, selectionIds, outcomeSlot, blockReason,
-    reasonText, takeFromPool, flat, rarityLabel, candidateIds} from '../../resources/js/app/upgrader-logic.mjs';
+    reasonText, takeFromPool, flat, rarityLabel, candidateIds, outcome, slotCounts, slotLine, SLOT_ORDER} from '../../resources/js/app/upgrader-logic.mjs';
 import {cropViewBox} from '../../resources/js/app/flobit-thumb.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -109,6 +109,103 @@ test('result slot: same slot for all 10 keeps the slot while the pool has it, el
     const noHat = pool();
     noHat.rarities[0].series[1].categories.hat = 0;
     assert.equal(outcomeSlot(noHat, 'legendary', groups, {600: 10}), null);
+});
+
+// the mainnet legendary pool of 25 Dec 2026 (GET /api/v2/upgrader/pool): 13 hats in 2 designs, 1 accessory design, no
+// eyeglasses/background
+const mainnetLegendary = () => ({
+    enabled: true, price: 20, maxPending: 3,
+    rarities: [{rarity: 'legendary', input: 'epic', available: 16, inPool: 16, unknown: 0,
+        categories: {accessory: 3, background: 0, eyeglasses: 0, hat: 13},
+        series: {1: {available: 16, inPool: 16, categories: {accessory: 3, hat: 13, background: 0}}},
+        designs: [{templateId: 941, name: 'Kraken Captain', category: 'hat', series: 1, count: 8},
+            {templateId: 942, name: 'Spine Crest Helmet', category: 'hat', series: 1, count: 5},
+            {templateId: 943, name: 'Dragon Companion', category: 'accessory', series: 1, count: 3}]}],
+});
+const epicGroups = [
+    {templateId: '700', name: 'Bow', category: 'accessory', series: 1, ids: Array.from({length: 10}, (_, i) => String(i))},
+    {templateId: '701', name: 'Cap', category: 'hat', series: 1, ids: ['50', '51']},
+    {templateId: '702', name: 'Specs', category: 'eyeglasses', series: 1, ids: Array.from({length: 10}, (_, i) => String(100 + i))},
+];
+
+test('per-slot counts of a rarity: fixed slot order, missing slots are 0', () => {
+    assert.deepEqual(SLOT_ORDER, ['hat', 'accessory', 'eyeglasses', 'background']);
+    assert.deepEqual(slotCounts(mainnetLegendary(), 'legendary'), {hat: 13, accessory: 3, eyeglasses: 0, background: 0});
+    assert.equal(slotLine(mainnetLegendary(), 'legendary'), 'Hat 13 · Accessory 3 · Eyeglasses 0 · Background 0');
+    assert.equal(slotLine({rarities: [{rarity: 'rare', categories: {hat: 2232, accessory: 4011}}]}, 'rare'), 'Hat 2,232 · Accessory 4,011 · Eyeglasses 0 · Background 0');
+    assert.equal(slotLine(null, 'epic'), 'Hat 0 · Accessory 0 · Eyeglasses 0 · Background 0');
+});
+
+test('what you can get: same slot, one design (MisterZenzi: 10 epic accessories -> Dragon Companion)', () => {
+    const o = outcome(mainnetLegendary(), 'legendary', epicGroups, {700: 10});
+    assert.equal(o.kind, 'slot');
+    assert.equal(o.slot, 'accessory');
+    assert.equal(o.total, 3);
+    assert.equal(o.text, 'All accessories → you\'ll get a Legendary accessory: Dragon Companion (3 left, the only Legendary accessory)');
+    // the rule holds while picking too (3 of 10 so far, all accessories)
+    assert.equal(outcome(mainnetLegendary(), 'legendary', epicGroups, {700: 3}).kind, 'slot');
+});
+
+test('what you can get: same slot, several designs = the bucket with copies left', () => {
+    const groups = [{templateId: '701', name: 'Cap', category: 'hat', series: 1, ids: Array.from({length: 10}, (_, i) => String(i))}];
+    const o = outcome(mainnetLegendary(), 'legendary', groups, {701: 10});
+    assert.equal(o.kind, 'slot');
+    assert.deepEqual(o.designs.map((d) => d.name), ['Kraken Captain', 'Spine Crest Helmet']);
+    assert.equal(o.text, 'All hats → you\'ll get a Legendary hat, one of 13: Kraken Captain 8, Spine Crest Helmet 5');
+    // "an Epic", and copies the site can't name yet are counted
+    const epic = {rarities: [{rarity: 'epic', series: {1: {inPool: 9, categories: {background: 9}}},
+        designs: [{templateId: 1, name: 'Waves', category: 'background', series: 1, count: 5}]}]};
+    const bg = [{templateId: '9', name: 'Sky', category: 'background', series: 1, ids: Array.from({length: 10}, (_, i) => String(i))}];
+    assert.equal(outcome(epic, 'epic', bg, {9: 10}).text, 'All backgrounds → you\'ll get an Epic background, one of 9: Waves 5 +4 still being listed');
+});
+
+test('what you can get: mixed slots = random over the whole series + rarity pool', () => {
+    const o = outcome(mainnetLegendary(), 'legendary', epicGroups, {700: 8, 701: 2});
+    assert.equal(o.kind, 'mixed');
+    assert.equal(o.slot, null);
+    assert.equal(o.total, 16);
+    assert.equal(o.text, 'Mixed slots → random from all 16: Kraken Captain 8, Spine Crest Helmet 5, Dragon Companion 3');
+});
+
+test('what you can get: a slot with none left at that rarity falls back to any slot', () => {
+    const o = outcome(mainnetLegendary(), 'legendary', epicGroups, {702: 10});
+    assert.equal(o.kind, 'fallback');
+    assert.equal(o.slot, 'eyeglasses');
+    assert.equal(o.text, 'All eyeglasses, but no Legendary eyeglasses left → any slot instead, random from all 16: Kraken Captain 8, Spine Crest Helmet 5, Dragon Companion 3');
+    // a slot key present with 0 is the same as a missing one (contract: bucket length 0 -> whole pool)
+    const p = mainnetLegendary();
+    p.rarities[0].series[1].categories.accessory = 0;
+    assert.equal(outcome(p, 'legendary', epicGroups, {700: 10}).kind, 'fallback');
+    // agrees with the "You get" row
+    assert.equal(outcomeSlot(mainnetLegendary(), 'legendary', epicGroups, {702: 10}), null);
+    assert.equal(outcomeSlot(mainnetLegendary(), 'legendary', epicGroups, {700: 10}), 'accessory');
+});
+
+test('what you can get: nothing picked = the rule; long buckets are cut after 6 designs', () => {
+    const o = outcome(mainnetLegendary(), 'legendary', epicGroups, {});
+    assert.equal(o.kind, 'none');
+    assert.equal(o.text, 'All 10 from one slot → a Legendary Flobit of that slot. Mixed slots → a random Legendary Flobit from any slot.');
+    const designs = Array.from({length: 9}, (_, i) => ({templateId: 10 + i, name: 'D' + i, category: 'hat', series: 1, count: 9 - i}));
+    const big = {rarities: [{rarity: 'rare', series: {1: {inPool: 45, categories: {hat: 45}}}, designs}]};
+    const hats = [{templateId: '5', name: 'Cap', category: 'hat', series: 1, ids: Array.from({length: 10}, (_, i) => String(i))}];
+    assert.equal(outcome(big, 'rare', hats, {5: 10}).text, 'All hats → you\'ll get a Rare hat, one of 45: D0 9, D1 8, D2 7, D3 6, D4 5, D5 4 +3 more designs');
+    // only the selection's series counts
+    const two = {rarities: [{rarity: 'rare', series: {1: {inPool: 2, categories: {hat: 2}}, 2: {inPool: 7, categories: {hat: 7}}},
+        designs: [{templateId: 1, name: 'A', category: 'hat', series: 1, count: 2}, {templateId: 2, name: 'B', category: 'hat', series: 2, count: 7}]}]};
+    assert.equal(outcome(two, 'rare', [{templateId: '5', category: 'hat', series: 2, ids: ['1']}], {5: 1}).text, 'All hats → you\'ll get a Rare hat: B (7 left, the only Rare hat)');
+});
+
+test('the page states the same-slot rule in the header, per rarity and in the picker; the collection bar too', () => {
+    const view = fs.readFileSync(path.join(root, 'resources/views/upgrader.blade.php'), 'utf8');
+    assert.match(view, /How the draw works/);
+    assert.match(view, /All 10 from the same slot<\/strong> \(e\.g\. 10 hats\) &rarr; you get a Flobit of that slot\./);
+    assert.match(view, /Mixed slots<\/strong> &rarr; a random Flobit from any slot\./);
+    assert.match(view, /If the Upgrader has none left of your slot at that rarity, it draws from any slot\./);
+    assert.doesNotMatch(view, /upg-tip/);
+    assert.match(view, /data-upgrader="can-get"[^>]*>.*What you can get.*x-text="canGet\(\)\.text"/);
+    assert.match(view, /x-text="fmt\(slotN\(r, '\{\{ \$cat \}\}'\)\)"/);
+    const coll = fs.readFileSync(path.join(root, 'resources/views/collection.blade.php'), 'utf8');
+    assert.match(coll, /data-flow-upgrader="rule">All 10 from the same slot \(e\.g\. 10 hats\) &rarr; you get that slot\.</);
 });
 
 test('button reasons: paused, sold out, login, loading, 3 pending, fewer than 10, not enough ĐUST', () => {

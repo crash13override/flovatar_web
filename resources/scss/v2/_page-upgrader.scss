@@ -12,13 +12,54 @@
 
 .site-v2 .upg-hero {
     padding-bottom: clamp(24px, 4vw, 48px);
+}
 
-    .upg-tip {
-        max-width: 60ch;
-        margin: clamp(20px, 3vw, 36px) auto 0;
-        color: var(--v2-muted);
+// "How the draw works": the same-slot rule, a visible box under the intro (was a small grey tip people missed)
+.site-v2 .upg-rule {
+    max-width: 900px;
+    margin: clamp(20px, 3vw, 36px) auto 0;
+    padding: 14px 18px 12px;
+    @include v2-surface;
+    border-color: var(--v2-yellow);
+    box-shadow: 6px 6px 0 0 var(--v2-yellow);
+    text-align: left;
+
+    @include media('>=tablet') {
+        padding: 18px 24px 14px;
+    }
+}
+
+.site-v2 .upg-rule__title {
+    @include v2-head(clamp(24px, 3.4vw, 32px), 1);
+    margin: 0 0 10px;
+    color: var(--v2-yellow);
+}
+
+.site-v2 .upg-rule__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        position: relative;
+        margin: 0 0 6px;
+        padding-left: 22px;
+        color: var(--v2-paper);
         font: 400 17px/1.4 var(--v2-f-body);
-        text-align: center;
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: .55em;
+            left: 4px;
+            width: 8px;
+            height: 8px;
+            background: var(--v2-yellow);
+        }
+    }
+
+    strong {
+        color: var(--v2-yellow);
     }
 }
 
@@ -109,6 +150,29 @@
 
 .site-v2 .upg-rarity__designs {
     color: var(--v2-muted);
+}
+
+// per-slot counts under the title: which slot a same-slot upgrade can target
+.site-v2 .upg-rarity__slots {
+    margin: 6px 0 0;
+    color: var(--v2-paper);
+    font: 400 16px/1.35 var(--v2-f-body);
+
+    .upg-slot strong {
+        color: var(--upg-accent);
+    }
+
+    .upg-slot.is-zero {
+        color: var(--v2-muted);
+
+        strong {
+            color: var(--v2-muted);
+        }
+    }
+
+    .upg-slot__sep {
+        color: var(--v2-muted);
+    }
 }
 
 .site-v2 .upg-rarity__action {
@@ -354,6 +418,28 @@
     &.is-full {
         color: var(--v2-green);
     }
+}
+
+.site-v2 .upg-get {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    @include v2-well;
+    border-left: 4px solid var(--upg-accent);
+    color: var(--v2-paper);
+    font: 400 15px/1.4 var(--v2-f-body);
+
+    &.is-fallback {
+        border-left-color: var(--v2-yellow);
+    }
+}
+
+.site-v2 .upg-get__label {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--upg-accent);
+    font: 700 15px/1.1 var(--v2-f-head);
+    letter-spacing: .02em;
+    text-transform: uppercase;
 }
 
 .site-v2 .upg-pick {

@@ -253,6 +253,32 @@ class UpgraderPageTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('#data-upgrader="open-legendary"[^>]*\sdisabled\s*>#', $html);
     }
 
+    public function test_page_states_the_same_slot_rule_and_the_per_slot_counts_of_each_rarity(): void
+    {
+        $this->fakeChain(self::chain());
+        $html = $this->get('/upgrader')->assertOk()->getContent();
+        // a visible rule in the header (not the old tip)
+        preg_match('#<div class="upg-rule" data-upgrader="rule">.*?</div>#s', $html, $rule);
+        $this->assertNotEmpty($rule);
+        $text = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($rule[0]))));
+        $this->assertSame('How the draw works All 10 from the same slot (e.g. 10 hats) → you get a Flobit of that slot. Mixed slots → a random Flobit from any slot. '
+            .'If the Upgrader has none left of your slot at that rarity, it draws from any slot.', $text);
+        $this->assertStringNotContainsString('upg-tip', $html);
+        // per-slot counts per rarity, server-rendered from the pool (the static shell shows them before any JS)
+        $slots = function (string $rarity) use ($html) {
+            preg_match('#data-upgrader="slots-'.$rarity.'">(.*?)</p>#s', $html, $m);
+
+            return trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($m[1] ?? ''))));
+        };
+        $this->assertSame('Hat 2 · Accessory 0 · Eyeglasses 0 · Background 1', $slots('legendary'));
+        $this->assertSame('Hat 5 · Accessory 0 · Eyeglasses 0 · Background 0', $slots('epic'));
+        $this->assertSame('Hat 0 · Accessory 1 · Eyeglasses 0 · Background 0', $slots('rare'));
+        $this->assertMatchesRegularExpression('#<span data-slot="accessory" x-bind:class="\{ \'is-zero\': !slotN\(r, \'accessory\'\) \}" class="upg-slot is-zero">#', $html);
+        // the picker's live line
+        $this->assertStringContainsString('data-upgrader="can-get"', $html);
+        $this->assertStringContainsString('What you can get', $html);
+    }
+
     public function test_page_when_paused_shows_the_note_and_disabled_buttons(): void
     {
         $this->fakeChain(self::chain(false));
