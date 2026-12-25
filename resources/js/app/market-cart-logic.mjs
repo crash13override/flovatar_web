@@ -17,6 +17,8 @@ export const BUDGET = 7200;
 export const MAX_PER_TX = 30;
 export const TX_LIMIT = 9999;
 export const SWEEP_MAX = 100;
+/** Sweep "Slot" choices: the Flobit layers only (= App\\Support\\MarketSweep::LAYERS). */
+export const FLOBIT_SLOTS = Object.freeze(['accessory', 'background', 'eyeglasses', 'hat']);
 
 const RARITY = {common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary'};
 

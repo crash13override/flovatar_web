@@ -157,3 +157,7 @@ test('bulk-buy Cadence: same purchase calls as the single buy, skip checks, no o
     assert.match(pins, /'marketplace-bulk-buy' =>/);
     assert.doesNotMatch(pins, /bulk-buy-dapper/);
 });
+
+test('sweep slots are the Flobit layers only (no Flovatar/Flobot traits)', () => {
+    assert.deepEqual([...C.FLOBIT_SLOTS], ['accessory', 'background', 'eyeglasses', 'hat']);
+});
