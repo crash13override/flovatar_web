@@ -166,7 +166,7 @@ Alpine.store('cart', {
     },
     sigLine(list) {
         const n = C.chunk(list).length;
-        return n > 1 ? n + ' signatures (up to ' + C.MAX_PER_TX + ' items each, one after the other)' : '1 signature';
+        return n > 1 ? n + ' signatures, one after the other' : '1 signature';
     },
 
     // ------------------------------------------------------------ check + buy
