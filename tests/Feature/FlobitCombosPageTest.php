@@ -179,7 +179,7 @@ class FlobitCombosPageTest extends TestCase
         $this->assertSame('flobit-combos', StaticSiteBuilder::FLAGGED_SHELLS['/flobits/combos'][0]);
         $this->assertSame('flobits/combos/index.html', StaticSiteBuilder::shells()['/flobits/combos'][1]);
         $this->assertTrue(PublicCache::isPublicPage(Request::create('/flobits/combos')));
-        $this->assertContains('flobits/combos', config('solana_site.flow_only'));
+        $this->assertNotContains('flobits/combos', config('solana_site.flow_only'), 'internal: no Flow-only note pointing at flovatar.com');
 
         $out = sys_get_temp_dir().'/combos-test-'.uniqid();
         $this->artisan('headless:build', ['--shells' => true, '--page' => ['flobit-combos'], '--out' => $out, '--quiet-puts' => true])->assertExitCode(0);
