@@ -173,9 +173,11 @@ class FlobitCombosPageTest extends TestCase
         $this->artisan('flovatar:combos', ['--from' => 900, '--to' => 999])->expectsOutputToContain('DIFF: in the templates but not on the page: 950<-909')->assertExitCode(1);
     }
 
-    public function test_page_is_linked_built_and_cached_like_the_upgrader(): void
+    public function test_page_is_built_and_cached_on_testnet_but_never_linked(): void
     {
-        $this->assertSame(['flobit-combos', 'flobits/combos/index.html'], StaticSiteBuilder::SHELLS['/flobits/combos']);
+        $this->assertArrayNotHasKey('/flobits/combos', StaticSiteBuilder::SHELLS, 'flagged shell: never in the sitemap');
+        $this->assertSame('flobit-combos', StaticSiteBuilder::FLAGGED_SHELLS['/flobits/combos'][0]);
+        $this->assertSame('flobits/combos/index.html', StaticSiteBuilder::shells()['/flobits/combos'][1]);
         $this->assertTrue(PublicCache::isPublicPage(Request::create('/flobits/combos')));
         $this->assertContains('flobits/combos', config('solana_site.flow_only'));
 
@@ -183,12 +185,27 @@ class FlobitCombosPageTest extends TestCase
         $this->artisan('headless:build', ['--shells' => true, '--page' => ['flobit-combos'], '--out' => $out, '--quiet-puts' => true])->assertExitCode(0);
         $html = file_get_contents($out.'/'.Headless::prefix().'flobits/combos/index.html');
         $this->assertStringContainsString('data-combo-stage="tinfoil-radio:with"', $html);
-        // sitemap.xml lists every non-flagged SHELLS path (StaticSiteBuilder::buildSitemap), so /flobits/combos is in it
 
-        // More menu: right after the Flobit Upgrader
+        // internal page (Luca 25 Dec): no link in the More menu
         $page = $this->get('/privacy')->assertOk()->getContent();
-        preg_match('#id="sub-nav-explore".*?</ul>#s', $page, $more);
-        $this->assertMatchesRegularExpression('#data-nav="more-upgrader">Flobit Upgrader</a></li>\s*<li><a href="/flobits/combos" data-nav="more-combos">Flobit Combos</a>#', $more[0]);
+        $this->assertStringNotContainsString('/flobits/combos', $page);
+    }
+
+    public function test_page_is_testnet_only(): void
+    {
+        foreach (['mainnet', 'emulator'] as $network) {
+            config(['services.flow.network' => $network]);
+            $this->assertFalse(FlobitCombos::pageEnabled());
+            $this->get('/flobits/combos')->assertNotFound();
+            $this->assertArrayNotHasKey('/flobits/combos', StaticSiteBuilder::shells());
+            $type = ['template' => ['name' => 'Anonymous Hood', 'rarity' => 'epic', 'category' => 'hat', 'series' => '1', 'max_mintable' => 50, 'burned' => 0],
+                'minted' => 50, 'listings' => [], 'listed' => [], 'sales' => ['count' => 0, 'avg' => 0, 'max' => 0]];
+            $html = view('flobit-type', ['templateId' => 910, 'flobitType' => $type])->render();
+            $this->assertStringNotContainsString('data-combo-link', $html, $network);
+        }
+        config(['services.flow.network' => 'testnet']);
+        $this->assertTrue(FlobitCombos::pageEnabled());
+        $this->get('/flobits/combos')->assertOk();
     }
 
     public function test_flobit_type_pages_of_the_pieces_link_to_their_combo(): void

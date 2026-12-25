@@ -80,6 +80,15 @@ class FlobitCombos
 
     protected static int $memoAt = 0;
 
+    /**
+     * The /flobits/combos page is internal and lives on testnet only (Luca 25 Dec: "La pagina combo resta su testnet ed è
+     * per uso interno"): route 404, no static shell and no "Part of a combo" row on any other network; no nav link anywhere.
+     */
+    public static function pageEnabled(): bool
+    {
+        return (string) config('services.flow.network') === 'testnet' && ! Chain::isSolana();
+    }
+
     public static function flush(): void
     {
         static::$memo = null;

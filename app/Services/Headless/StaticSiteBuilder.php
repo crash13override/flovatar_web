@@ -38,7 +38,6 @@ class StaticSiteBuilder
         '/privacy' => ['privacy', 'privacy/index.html'],
         '/dust' => ['dust', 'dust/index.html'],
         '/upgrader' => ['upgrader', 'upgrader/index.html'],
-        '/flobits/combos' => ['flobit-combos', 'flobits/combos/index.html'],
         '/builder' => ['builder', 'builder/index.html'],
         '/builder/flobot' => ['builder-flobot', 'builder/flobot/index.html'],
         '/builder/dust' => ['builder-dust', 'builder/dust/index.html'],
@@ -52,6 +51,8 @@ class StaticSiteBuilder
      * path => [page id, object key, shell?, enabled() callable]
      */
     public const FLAGGED_SHELLS = [
+        // Flobit combos: internal page, testnet only (Luca 25 Dec)
+        '/flobits/combos' => ['flobit-combos', 'flobits/combos/index.html', false, [\App\Support\FlobitCombos::class, 'pageEnabled']],
     ];
 
     /** SHELLS + the FLAGGED_SHELLS whose flag is on in this environment (prod: flags off → not built). */
