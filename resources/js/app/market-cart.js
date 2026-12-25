@@ -316,16 +316,8 @@ Alpine.store('cart', {
 
     // ------------------------------------------------------------ sweep
     sweepKinds() { return [{v: 'flobit', t: 'Flobits'}, {v: 'flovatar', t: 'Flovatars'}]; },
-    sweepCategories() {
-        const cats = new Set();
-        for (const t of window.templates || []) {
-            if (t && t.category && !['boost', 'spark', 'land', 'flobotkit', 'fub'].includes(t.category)) {
-                cats.add(t.category);
-            }
-        }
-        const list = cats.size ? [...cats] : ['accessory', 'background', 'body', 'eyeglasses', 'eyes', 'hair', 'hat', 'mouth', 'nose'];
-        return list.sort();
-    },
+    // only the Flobit slots (MarketSweep::LAYERS): window.templates also carries Flovatar/Flobot traits that are never sold (Luca 25 Dec)
+    sweepCategories() { return C.FLOBIT_SLOTS.slice(); },
     sweepDesigns() {
         const f = this.sweep;
         if (f.kind !== 'flobit' || f.category === 'all') {
