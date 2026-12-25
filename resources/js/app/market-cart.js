@@ -222,6 +222,11 @@ Alpine.store('cart', {
         this.progress = {i: 0, n: chunks.length, step: 'sign'};
         for (let i = 0; i < chunks.length; i++) {
             this.progress = {i: i + 1, n: chunks.length, step: 'sign'};
+            // the v2 transaction loader shows which signature this is (fcl-tx.js keeps a started 'sign' state)
+            try {
+                const label = chunks.length > 1 ? 'Cart · transaction ' + (i + 1) + ' of ' + chunks.length : 'Cart · ' + chunks[i].length + (chunks[i].length === 1 ? ' item' : ' items');
+                window.dispatchEvent(new CustomEvent('loading-start', {detail: {label}}));
+            } catch (e) { /* loader is optional */ }
             let out;
             try {
                 out = await window.marketBulkBuy(chunks[i], () => { this.progress = {i: i + 1, n: chunks.length, step: 'seal'}; });
