@@ -13,6 +13,8 @@ class FlobitCombosController extends Controller
 {
     public function __invoke()
     {
+        abort_unless(FlobitCombos::pageEnabled(), 404);
+
         return view('flobit-combos', [
             'combos' => FlobitCombos::combos(),
             'pieces' => FlobitCombos::pieces(),
