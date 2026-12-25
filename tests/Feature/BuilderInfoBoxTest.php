@@ -108,7 +108,7 @@ class BuilderInfoBoxTest extends TestCase
     private function box(string $html, string $kind): string
     {
         $this->assertSame(1, substr_count($html, 'data-builder-info="'.$kind.'"'), $kind.': one box');
-        $this->assertSame(1, preg_match('#<div class="msg-box bld-info">(.*?)</ul>\s*<div class="btn-hold">(.*?)</div>#s', $html, $m), $kind);
+        $this->assertSame(1, preg_match('#<div class="msg-box bld-info" x-ref="box" tabindex="-1">(.*?)</ul>\s*<div class="btn-hold">(.*?)</div>#s', $html, $m), $kind);
 
         return trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($m[1].' '.$m[2]))));
     }
