@@ -121,6 +121,13 @@
                             <p class="mc-sum"><span x-text="c.sweepFound.items.length + ' of ' + c.sweep.count + ' found'"></span><strong x-text="c.fmt(c.summary(c.sweepFound.items).total) + ' FLOW'"></strong></p>
                             <p class="mc-muted" x-show="c.sweepFound.items.length" x-text="c.fmt(c.summary(c.sweepFound.items).min) + '–' + c.fmt(c.summary(c.sweepFound.items).max) + ' FLOW each · ' + c.sigLine(c.sweepFound.items)"></p>
                             <p class="mc-note" x-show="c.sweepFound.short" x-text="'Only ' + c.sweepFound.items.length + ' listings match right now' + (c.sweep.maxPrice ? ' at ' + c.sweep.maxPrice + ' FLOW or less' : '') + '.'"></p>
+                            <p class="mc-muted" x-show="c.wallet && c.sweepFound.items.length" x-text="'Your wallet: ' + c.fmt(c.wallet ? c.wallet.available : 0) + ' FLOW available'"></p>
+                            <p class="mc-note mc-note--warn" x-show="c.sweepFound.items.length && c.addr && !c.canPay(c.sweepFound.items)" x-text="c.needLine(c.sweepFound.items)"></p>
+                            <div class="mc-btns" x-show="c.sweepFound.items.length">
+                                <button type="button" class="v2-btn mc-cta" data-cart="sweep-buy" x-show="c.addr" x-bind:disabled="!c.canPay(c.sweepFound.items)" @click.prevent="c.buySweep()" x-text="'Buy ' + c.sweepFound.items.length + ' for ' + c.fmt(c.summary(c.sweepFound.items).total) + ' FLOW'"></button>
+                                <button type="button" class="v2-btn mc-cta" x-show="!c.addr" @click.prevent="fcl.authenticate()">Connect wallet</button>
+                                <button type="button" class="v2-btn v2-btn--ghost mc-cta" @click.prevent="c.sweepToCart()">Add to cart</button>
+                            </div>
                             <ul class="mc-grid">
                                 <template x-for="it in c.sweepFound.items" :key="it.kind + ':' + it.id">
                                     <li class="mc-tile" x-bind:class="[it.kind, it.rarity]">
@@ -129,13 +136,6 @@
                                     </li>
                                 </template>
                             </ul>
-                            <p class="mc-muted" x-show="c.wallet && c.sweepFound.items.length" x-text="'Your wallet: ' + c.fmt(c.wallet ? c.wallet.available : 0) + ' FLOW available'"></p>
-                            <p class="mc-note mc-note--warn" x-show="c.sweepFound.items.length && c.addr && !c.canPay(c.sweepFound.items)" x-text="c.needLine(c.sweepFound.items)"></p>
-                            <div class="mc-btns" x-show="c.sweepFound.items.length">
-                                <button type="button" class="v2-btn mc-cta" data-cart="sweep-buy" x-show="c.addr" x-bind:disabled="!c.canPay(c.sweepFound.items)" @click.prevent="c.buySweep()" x-text="'Buy ' + c.sweepFound.items.length + ' for ' + c.fmt(c.summary(c.sweepFound.items).total) + ' FLOW'"></button>
-                                <button type="button" class="v2-btn mc-cta" x-show="!c.addr" @click.prevent="fcl.authenticate()">Connect wallet</button>
-                                <button type="button" class="v2-btn v2-btn--ghost mc-cta" @click.prevent="c.sweepToCart()">Add to cart</button>
-                            </div>
                         </div>
                     </template>
                 </div>

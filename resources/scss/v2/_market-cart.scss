@@ -297,7 +297,19 @@
     }
 
     .mc-foot {
-        margin-top: 14px;
+        position: sticky;
+        bottom: -22px;
+        z-index: 2;
+        margin: 14px -16px 0;
+        padding: 0 16px 6px;
+        background: var(--v2-night);
+        box-shadow: 0 -10px 16px -8px rgba(14, 4, 31, .9);
+
+        @include media('>=tablet') {
+            bottom: -30px;
+            margin: 14px -26px 0;
+            padding: 0 26px 10px;
+        }
     }
 
     .mc-sum {
