@@ -96,6 +96,42 @@ export function bestSeriesCount(groups) {
     return Object.values(per).reduce((m, n) => Math.max(m, n), 0);
 }
 
+/**
+ * "Buy the missing N" (marketplace sweep shortcut, < 10 eligible): how many Flobits of the input rarity are missing and
+ * in which series to buy them — the series where the wallet already has the most, else the one with the most of the
+ * output rarity left in the pool. null when nothing is missing or no series can be upgraded.
+ */
+export function missingPlan(groups, pool, output) {
+    const per = {};
+    for (const g of groups || []) {
+        per[g.series] = (per[g.series] || 0) + g.ids.length;
+    }
+    let series = null;
+    let have = 0;
+    for (const [s, n] of Object.entries(per)) {
+        if (n > have && seriesAvailable(pool, output, s) > 0) {
+            series = s;
+            have = n;
+        }
+    }
+    if (series === null) {
+        const p = poolOf(pool, output);
+        const all = p && p.series ? Object.entries(p.series) : [];
+        let best = 0;
+        for (const [s, v] of all) {
+            const a = Number(v && v.available) || 0;
+            if (a > best) {
+                best = a;
+                series = s;
+            }
+        }
+    }
+    if (series === null || have >= NEEDED) {
+        return null;
+    }
+    return {need: NEEDED - have, series: Number(series), input: INPUT_OF[output]};
+}
+
 /** sel = {templateId: qty}. Total selected. */
 export function selectedCount(sel) {
     return Object.values(sel || {}).reduce((n, q) => n + (Number(q) || 0), 0);

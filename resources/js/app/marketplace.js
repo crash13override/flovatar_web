@@ -421,6 +421,16 @@ Alpine.data('marketplaceData', (templates, stats) => ({
         }
         return sale.item ? this.getRarityClassById(sale.item.flovatar_template_id) : '';
     },
+    // marketplace cart (resources/js/app/market-cart.js): what the cart shows for this row (name, art, rarity, design)
+    cartExtra(sale){
+        if(this.isFlovatar(sale)){
+            return {name: this.getName(sale) || ('Flovatar #' + sale.flow_id), thumb: '/api/image/' + sale.flow_id, rarity: this.getRarityText(sale)};
+        }
+        const item = sale.item || {};
+        const t = _.find(this.templates, (el) => el.id == parseInt(item.flovatar_template_id, 10));
+        return {name: t ? t.name : '', rarity: t ? t.rarity : '', category: t ? t.category : '', templateId: t ? String(t.flow_id) : '',
+            thumb: t ? '/api/image/template/' + t.flow_id : '', mint: item.mint != null ? item.mint : null};
+    },
     getFlovatarRarityImages(sale){
         let item = this.getItem(sale);
         return (this.isFlovatar(sale) && item && item.flow_metadata && item.flow_metadata.metadata) ? window.getFlovatarRarityImagesFromMeta(item.flow_metadata.metadata) : '';

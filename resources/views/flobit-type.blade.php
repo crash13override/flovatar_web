@@ -108,6 +108,11 @@
                     <div class="content-box" x-show="data.listed.length" @if(! $flobitType['listed']) style="display: none" @endif>
                         <div class="title-row">
                             <h2>Cheapest listings</h2>
+@if(\App\Support\SiteV2::active() && ! in_array($t['category'], \App\Support\MarketSweep::NOT_FLOBITS, true))
+                            {{-- marketplace sweep of this design (partials/v2/market-cart), Flow Wallet only --}}
+                            <button type="button" class="v2-btn v2-btn--ghost mc-type-sweep" data-cart="type-sweep" x-show="!$store.cart.dapper" x-cloak
+                                    @click.prevent="$store.cart.sweepWith({kind: 'flobit', templateid: '{{ (int) $templateId }}', count: 5, label: @js('Only '.$t['name'])})">Sweep this design</button>
+@endif
                         </div>
                         <div class="box">
                             <ul class="stat-list">
@@ -142,4 +147,7 @@
         </div>
     </section>
     @include('partials.powered-by')
+@if(\App\Support\SiteV2::active())
+    @include('partials.v2.market-cart')
+@endif
 </x-guest-layout>

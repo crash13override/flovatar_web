@@ -306,6 +306,16 @@ Alpine.data('flovatarData', (address, flovatarId, templates, flovatarSales, flov
         }
         return '';
     },
+    // marketplace cart (resources/js/app/market-cart.js): this FLOW listing as a marketplace row (Dapper listings: none)
+    cartSale(){
+        if(this.isDapperSale() || !this.sale || !this.isSale() || !this.address){
+            return null;
+        }
+        return {item_type: 'App\\Models\\Flovatar', flow_id: this.sale.id, flow_address: this.address, price: this.sale.price, is_dapper: false};
+    },
+    cartExtra(){
+        return {name: this.name() || ('Flovatar #' + this.sale.id), rarity: this.getRarityClass(), thumb: '/api/image/' + this.sale.id};
+    },
     getRarityClass(){
         if(this.getRarityCountText('legendary') > 0){
             return 'legendary';

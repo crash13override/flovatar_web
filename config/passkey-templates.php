@@ -68,6 +68,7 @@ return [
     'init-account' => ['sha256' => '34999fee0803c671fc90fbf3e2638bd69766dcb4d4078138e4d489b643ca2849', 'label' => 'Set up your Flovatar collections'],
     'init-account-dust' => ['sha256' => 'f17116e0f3d072dcb33fc603e11ea7aaf6ec06b94fabf6a07768942b3e678fa0', 'label' => 'Set up your Flovatar collections'],
     'init-metadata-views' => ['sha256' => '9caad143098ae260dcce63205f7f68c26962847827113e9e462ca1d0b89651cd', 'label' => 'Update your collection views'],
+    'marketplace-bulk-buy' => ['sha256' => '20a7b4cd927cfcedc5c133c6d0c1a20fb7b56462c0892c2e3debb3b796371c07', 'label' => 'Buy the marketplace cart (FLOW)'],
     'pack-buy' => ['sha256' => 'f3f28952a61c630655f339f9e65e8d5a168ce2cd6c98772588bc4331c3a86537', 'label' => 'Buy a pack'],
     'pack-buy-v2' => ['sha256' => 'b0699ee81be3c43873ddfc7e88319563fa16ec7b4a08e10f4c8cb8091d9dab65', 'label' => 'Buy a pack'],
     'pack-open' => ['sha256' => 'a7c7e3706eb0f745d259e9e45f36e4ab90c83863e276e12d47a088fd660e456e', 'label' => 'Open a pack'],

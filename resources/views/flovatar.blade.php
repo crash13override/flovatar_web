@@ -150,6 +150,11 @@
                                     <li x-show="showSaleBtn()">
                                         <button @click.prevent.stop="buySale" x-bind:disabled="!loggedIn()" class="btn btn-sm btn-green"><span class="inner">Buy Now</span></button>
                                     </li>
+@if(\App\Support\SiteV2::active())
+                                    <li x-show="cartSale() && ($store.cart.canAdd(cartSale()) || $store.cart.has(cartSale()))" x-cloak>
+                                        <button type="button" data-cart="item-add" @click.prevent.stop="$store.cart.toggle(cartSale(), cartExtra())" class="btn btn-sm btn-lilac"><span class="inner" x-text="$store.cart.has(cartSale()) ? 'In cart ✓' : 'Add to cart'">Add to cart</span></button>
+                                    </li>
+@endif
                                     <li x-show="isSale() && isOwned() && !showSale">
                                         <button @click.prevent.stop="cancelSale" x-bind:disabled="!loggedIn()" class="btn btn-sm btn-green"><span class="inner">Cancel Sale</span></button>
                                     </li>
@@ -606,5 +611,8 @@
 
     @include('partials.powered-by')
 
+@if(\App\Support\SiteV2::active())
+    @include('partials.v2.market-cart')
+@endif
 </x-guest-layout>
 

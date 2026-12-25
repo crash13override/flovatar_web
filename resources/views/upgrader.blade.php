@@ -57,6 +57,9 @@
                             <span class="icon-upgrade" aria-hidden="true"></span> Upgrade to {{ ucfirst($r['rarity']) }}
                         </button>
                         <p class="upg-rarity__why" x-show="reason(r)" x-text="reasonText(r)">10 {{ ucfirst($r['input']) }} Flobits + 20 ĐUST</p>
+                        {{-- fewer than 10: buy the missing ones with the marketplace sweep (partials/v2/market-cart) --}}
+                        <a class="v2-btn v2-btn--ghost upg-btn-sm upg-buy-missing" data-upgrader="buy-missing-{{ $r['rarity'] }}" x-show="missing(r) && buyMissingText(r)" x-cloak
+                           x-bind:href="buyMissingUrl(r)" x-text="buyMissingText(r)">Buy the missing Flobits</a>
                         <p class="upg-rarity__why" x-show="!reason(r)" x-cloak>10 {{ ucfirst($r['input']) }} Flobits + 20 ĐUST</p>
                     </div>
                 </header>
@@ -149,4 +152,7 @@
             </div>
         </div>
     </div>
+@if(\App\Support\SiteV2::active())
+    @include('partials.v2.market-cart')
+@endif
 </x-guest-layout>
