@@ -66,9 +66,10 @@
                             <button type="button" class="v2-lnk" @click.prevent="c.dropUnavailable()">Remove from cart</button>
                         </p>
                         <p class="mc-sum"><span x-text="'Buy ' + c.buyList().length + (c.buyList().length == 1 ? ' item' : ' items')"></span><strong x-text="c.fmt(c.summary(c.buyList()).total) + ' FLOW'"></strong></p>
-                        <p class="mc-muted" x-show="c.wallet" x-text="'Your wallet: ' + c.fmt(c.wallet ? c.wallet.available : 0) + ' FLOW available · ' + c.sigLine(c.buyList())"></p>
+                        <p class="mc-muted" x-show="c.wallet && c.buyList().length" x-text="'Your wallet: ' + c.fmt(c.wallet ? c.wallet.available : 0) + ' FLOW available · ' + c.sigLine(c.buyList())"></p>
                         <p class="mc-note mc-note--warn" x-show="c.buyList().length && !c.canPay(c.buyList())" x-text="c.needLine(c.buyList())"></p>
-                        <button type="button" class="v2-btn mc-cta" data-cart="buy" x-bind:disabled="!c.buyList().length || !c.canPay(c.buyList())" @click.prevent="c.buy(c.buyList())" x-text="'Buy ' + c.buyList().length + ' for ' + c.fmt(c.summary(c.buyList()).total) + ' FLOW'"></button>
+                        <p class="mc-note mc-note--warn" x-show="!c.buyList().length" data-cart="nothing">Nothing in your cart can be bought right now.</p>
+                        <button type="button" class="v2-btn mc-cta" data-cart="buy" x-show="c.buyList().length" x-bind:disabled="!c.canPay(c.buyList())" @click.prevent="c.buy(c.buyList())" x-text="'Buy ' + c.buyList().length + ' for ' + c.fmt(c.summary(c.buyList()).total) + ' FLOW'"></button>
                         <p class="mc-muted mc-small">Each price is checked again inside the transaction: anything sold or more expensive by then is skipped and you are not charged for it. Royalties and the marketplace fee are the same as buying one by one.</p>
                     </div>
                     <div x-show="c.phase == 'error' && !c.result">
@@ -161,7 +162,7 @@
                             <ul class="mc-skips"><template x-for="it in c.result.skipped" :key="'s' + it.kind + ':' + it.id"><li x-text="(it.name || c.kindLabel(it)) + ' #' + it.id + ' · ' + c.fmt(it.now != null ? it.now : it.price) + ' FLOW'"></li></template></ul>
                         </div>
                         <p class="mc-note mc-note--warn" x-show="c.error" x-text="c.error"></p>
-                        <p class="mc-muted mc-small" x-show="c.result.notSent && c.result.notSent.length" x-text="c.result.notSent.length + (c.result.notSent.length == 1 ? ' item is' : ' items are') + ' still in your cart.'"></p>
+                        <p class="mc-muted mc-small" x-show="c.source == 'cart' && c.result.notSent && c.result.notSent.length" x-text="c.result.notSent.length + (c.result.notSent.length == 1 ? ' item is' : ' items are') + ' still in your cart.'"></p>
                         <p class="mc-txs" x-show="c.result.txIds.length">
                             <template x-for="(id, i) in c.result.txIds" :key="id"><a x-bind:href="c.explorer(id)" target="_blank" rel="noopener" class="v2-lnk" x-text="c.result.txIds.length > 1 ? 'Transaction ' + (i + 1) : 'See the transaction'"></a></template>
                         </p>
