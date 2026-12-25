@@ -155,14 +155,6 @@
                     <div>
                         <h2 class="mc-h" x-text="c.result.bought.length ? 'You got them!' : 'Nothing bought'"></h2>
                         <p class="mc-big" x-show="c.result.bought.length" x-text="'You bought ' + c.result.bought.length + (c.result.bought.length == 1 ? ' item' : ' items') + ' for ' + c.fmt(c.result.spent) + ' FLOW.'"></p>
-                        <ul class="mc-grid" x-show="c.result.bought.length">
-                            <template x-for="it in c.result.bought" :key="'b' + it.kind + ':' + it.id">
-                                <li class="mc-tile" x-bind:class="[it.kind, it.rarity]">
-                                    <a x-bind:href="it.kind == 'flovatar' ? '/flovatars/' + it.id + '?owner=' + c.addr : '/components/' + it.id + '/' + c.addr"><span class="mc-tile__img" x-bind:class="{ 'is-flobit': it.kind == 'flobit' }"><img x-bind:src="c.img(it)" alt="" width="80" height="80"></span>
-                                    <span class="mc-tile__name" x-text="it.name"></span><strong class="mc-tile__price" x-text="c.fmt(it.paid) + ' FLOW'"></strong></a>
-                                </li>
-                            </template>
-                        </ul>
                         <div class="mc-note" x-show="c.result.skipped.length" data-cart="skipped">
                             <p x-text="c.result.skipped.length + (c.result.skipped.length == 1 ? ' item was' : ' items were') + ' sold or changed price while you were signing. You were not charged for ' + (c.result.skipped.length == 1 ? 'it' : 'them') + ':'"></p>
                             <ul class="mc-skips"><template x-for="it in c.result.skipped" :key="'s' + it.kind + ':' + it.id"><li x-text="(it.name || c.kindLabel(it)) + ' #' + it.id + ' · ' + c.fmt(it.now != null ? it.now : it.price) + ' FLOW'"></li></template></ul>
@@ -176,6 +168,14 @@
                             <a class="v2-btn mc-cta" x-show="c.result.bought.length && c.addr" x-bind:href="'/collection/' + c.addr">My collection</a>
                             <button type="button" class="v2-btn v2-btn--ghost mc-cta" @click.prevent="c.hide()">Keep shopping</button>
                         </div>
+                        <ul class="mc-grid" x-show="c.result.bought.length">
+                            <template x-for="it in c.result.bought" :key="'b' + it.kind + ':' + it.id">
+                                <li class="mc-tile" x-bind:class="[it.kind, it.rarity]">
+                                    <a x-bind:href="it.kind == 'flovatar' ? '/flovatars/' + it.id + '?owner=' + c.addr : '/components/' + it.id + '/' + c.addr"><span class="mc-tile__img" x-bind:class="{ 'is-flobit': it.kind == 'flobit' }"><img x-bind:src="c.img(it)" alt="" width="80" height="80"></span>
+                                    <span class="mc-tile__name" x-text="it.name"></span><strong class="mc-tile__price" x-text="c.fmt(it.paid) + ' FLOW'"></strong></a>
+                                </li>
+                            </template>
+                        </ul>
                     </div>
                 </template>
             </section>
