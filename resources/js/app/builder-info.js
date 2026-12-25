@@ -30,9 +30,10 @@ Alpine.data('builderInfo', (kind) => ({
     },
     show() {
         this.open = true;
+        // focus the dialog itself (Tab then reaches the close / Got it buttons) without painting a focus ring on load
         this.$nextTick(() => {
-            if (this.$refs.close) {
-                this.$refs.close.focus();
+            if (this.$refs.box) {
+                this.$refs.box.focus({preventScroll: true});
             }
         });
     },

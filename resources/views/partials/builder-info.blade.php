@@ -18,7 +18,7 @@
      data-builder-info="{{ $kind }}" role="dialog" aria-modal="true" aria-labelledby="bld-info-title-{{ $kind }}">
     <div class="modal-content">
         <div class="modal-inner">
-            <div class="msg-box bld-info">
+            <div class="msg-box bld-info" x-ref="box" tabindex="-1">
                 <button type="button" class="close" x-ref="close" @click.prevent.stop="close()" aria-label="Close"></button>
                 <h2 class="bld-info__title" id="bld-info-title-{{ $kind }}">How this builder works</h2>
                 <ul class="bld-info__list">
