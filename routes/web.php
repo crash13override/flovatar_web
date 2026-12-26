@@ -148,7 +148,9 @@ if (! config('portal.enabled')) {
 }
 Route::post('portal/notify', [\App\Http\Controllers\PortalPageController::class, 'notify'])->name('portal.notify');
 Route::get('builder', BuilderController::class)->name('builder');
-Route::get('flobot/builder', FlobotBuilderController::class)->name('flobot.builder');
+// one Flobot builder URL (Luca 25 Dec 2026): the old alias 301s here; the static site has a redirect page for it
+// (StaticSiteBuilder::REDIRECTS). The Solana host's own flobot/builder route (routes/solana-site.php) is matched first.
+Route::permanentRedirect('flobot/builder', '/builder/flobot')->name('flobot.builder');
 Route::get('builder/flobot', FlobotBuilderController::class)->name('builder.flobot');
 Route::get('builder/dust', DustBuilderController::class)->name('builder.dust');
 Route::get('builder/asteroid', AsteroidBuilderController::class)->name('builder.asteroid');

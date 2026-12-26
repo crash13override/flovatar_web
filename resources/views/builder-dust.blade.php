@@ -161,7 +161,7 @@
                                 <button @click.prevent.stop="createCollectibleClick()" x-show="showMintBtn && hasEnoughDust()" class="btn btn-green btn-tall"><span class="inner">Create Collectible</span></button>
                             </li>
                             @endif
-                            @include('partials.builder-info-button')
+                            @includeWhen(collect($series ?? [])->isNotEmpty(), 'partials.builder-info-button')
                         </ul>
                         <span class="divider-line"></span>
                         <ul class="info-list">
@@ -231,7 +231,7 @@
         </div>
 
 
-        @include('partials.builder-info', ['kind' => collect($series ?? [])->isNotEmpty() ? 'likee' : 'likee-none', 'series' => collect($series ?? [])->first()])
+        @includeWhen(collect($series ?? [])->isNotEmpty(), 'partials.builder-info', ['kind' => 'likee', 'series' => collect($series ?? [])->first()])
 
     </div>
 

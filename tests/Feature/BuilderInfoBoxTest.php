@@ -7,6 +7,8 @@ use App\Http\Controllers\DustBuilderController;
 use App\Http\Controllers\DustSeriesBuilderController;
 use App\Http\Middleware\ThrottleRequestsPerRoute;
 use App\Models\DustSeries;
+use App\Services\Headless\StaticSiteBuilder;
+use App\Support\Headless;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -21,8 +23,9 @@ class BuilderInfoBoxTest extends TestCase
         .'1 Spark per Flovatar, burned when you mint. All 9,999 Sparks already exist, so get one on the Marketplace. '
         .'Common traits are free. Each Rare, Epic or Legendary trait needs one Booster of that rarity, burned too. No FLOW or ĐUST price. '
         .'One of a kind: each mix of body, hair, facial hair, eyes, nose, mouth and clothing can be minted only once. Traits have no use limit. '
-        .'Flobits stay yours: hat, eyeglasses, accessory and background come from your wallet. Add, swap or remove them any time; a removed Flobit goes back to your wallet. '
-        ."The face is for good: body, hair, eyes, nose, mouth and clothing can't change after minting. You can name it once, later, for 100 ĐUST (names are unique). "
+        ."Body traits are for good: body, hair, facial hair, eyes, nose, mouth and clothing can't change after minting. "
+        ."Hat, eyeglasses, accessory and background can change: they're Flobits from your wallet. Add, swap or remove them any time; a removed one goes back to your wallet. "
+        .'Name it once, later, for 100 ĐUST (names are unique). '
         .'Got it';
 
     private const FLOBOT = 'How this builder works '
@@ -45,11 +48,6 @@ class BuilderInfoBoxTest extends TestCase
         ."Preview only: this page doesn't mint anything. There is no Asteroid contract on Flow. "
         .'Mix the parts, zoom in and save the picture with the camera button. '
         .'Signed in, you can place your own Flovatars, Flobots and Psyche Likees on the island for the picture. Nothing is moved, burned or changed. '
-        .'Got it';
-
-    private const LIKEE_NONE = 'How this builder works '
-        ."Nothing to mint here yet: this ĐUST collection isn't on chain. "
-        .'The Likee you can build today is Psyche Likee, paid in ĐUST: open its builder. '
         .'Got it';
 
     protected function setUp(): void
@@ -78,6 +76,13 @@ class BuilderInfoBoxTest extends TestCase
             $b->integer('max_mintable')->default(0);
             $b->timestamps();
         });
+        // DustSeriesBuilderController's "is that series on chain?" read (Controller::getDustSeries)
+        Schema::create('dust_series', function ($b) {
+            $b->increments('id');
+            $b->unsignedBigInteger('flow_id')->nullable();
+            $b->string('name')->nullable();
+            $b->timestamps();
+        });
         // the Likee / Asteroid builders read MySQL-only data (template-script version, dust series); the box is what is checked
         $psyche = new DustSeries(['flow_id' => 1, 'name' => 'Psyche Likee', 'max_mintable' => 50000, 'minted' => 836, 'price_increase' => 0.05]);
         $this->app->bind(DustBuilderController::class, fn () => new class($psyche)
@@ -87,13 +92,6 @@ class BuilderInfoBoxTest extends TestCase
             public function __invoke()
             {
                 return view('builder-dust')->with(['templatesScript' => '/templates/data/dust.js', 'series' => collect([$this->series])]);
-            }
-        });
-        $this->app->bind(DustSeriesBuilderController::class, fn () => new class
-        {
-            public function __invoke()
-            {
-                return view('builder-dust')->with(['templatesScript' => '/templates/data/dust2.js', 'series' => collect()]);
             }
         });
         $this->app->bind(AsteroidBuilderController::class, fn () => new class
@@ -126,14 +124,13 @@ class BuilderInfoBoxTest extends TestCase
         $pages = [
             '/builder' => ['flovatar', self::FLOVATAR],
             '/builder/flobot' => ['flobot', self::FLOBOT],
-            '/flobot/builder' => ['flobot', self::FLOBOT],
             '/builder/dust' => ['likee', self::LIKEE],
-            '/builder/dust/2' => ['likee-none', self::LIKEE_NONE],
             '/builder/asteroid' => ['asteroid', self::ASTEROID],
         ];
         foreach ($pages as $path => [$kind, $text]) {
             $html = $this->get($path)->assertOk()->getContent();
             $this->assertSame($text, $this->box($html, $kind), $path);
+            $this->assertStringNotContainsString('face is for good', $html, $path.': body traits, not just the face (Luca 25 Dec)');
             $this->button($html, $path);
             // a dialog wired to the component, hidden until it opens (first visit or "?")
             $this->assertStringContainsString('<div class="modal-wrapper jshidden bld-info-modal" x-data="builderInfo(\''.$kind.'\')" x-show="open" x-cloak', $html, $path);
@@ -150,6 +147,34 @@ class BuilderInfoBoxTest extends TestCase
         $this->assertStringContainsString('<strong x-text="likee ? fmt(likee.left) : \'\'"></strong> more', $html);
         $this->assertStringContainsString('<span x-text="likee ? likee.layer : \'\'"></span> traits run out first', $html);
         $this->assertStringContainsString('<span x-text="likee ? fmt(likee.pct) : \'5\'">5</span>%', $html);
-        $this->assertStringContainsString('<a class="link" href="/builder/dust">open its builder</a>', $this->get('/builder/dust/2')->getContent());
+    }
+
+    public function test_empty_likee_series_page_and_old_flobot_alias_301(): void
+    {
+        // series 2 (the page's series) isn't on chain: the empty builder 301s to the live Likee builder
+        $this->assertSame(0, DustSeries::count());
+        foreach (['/builder/dust/2', '/builder/dust/1', '/builder/dust/7'] as $path) {
+            $this->get($path)->assertStatus(301)->assertRedirect('/builder/dust');
+        }
+        $this->get('/flobot/builder')->assertStatus(301)->assertRedirect('/builder/flobot');
+        $this->assertSame(url('/flobot/builder'), route('flobot.builder'), 'the route name still resolves (nav "active" checks)');
+        // once that series exists the page is a builder again (redirect check only; the view needs MySQL)
+        $this->assertSame(2, DustSeriesBuilderController::SERIES);
+    }
+
+    public function test_static_site_has_a_redirect_page_for_the_old_flobot_alias(): void
+    {
+        config(['headless.frontend_url' => 'https://flovatar.com']);
+        $this->assertSame(['redirect-flobot-builder', 'flobot/builder/index.html', '/builder/flobot'], StaticSiteBuilder::REDIRECTS['/flobot/builder']);
+        $html = StaticSiteBuilder::redirectPage('/builder/flobot');
+        $this->assertStringContainsString('<link rel="canonical" href="https://flovatar.com/builder/flobot">', $html);
+        $this->assertStringContainsString('<meta http-equiv="refresh" content="0; url=/builder/flobot">', $html);
+        $this->assertStringContainsString('<script>location.replace("/builder/flobot" + location.search + location.hash);</script>', $html);
+        $this->assertStringContainsString('<meta name="robots" content="noindex">', $html);
+        // written by the shells build, under the site prefix
+        $out = sys_get_temp_dir().'/builder-info-redirect-'.uniqid();
+        $this->artisan('headless:build', ['--shells' => true, '--page' => ['redirect-flobot-builder'], '--out' => $out, '--quiet-puts' => true])->assertExitCode(0);
+        $this->assertSame($html, file_get_contents($out.'/'.Headless::prefix().'flobot/builder/index.html'));
+        $this->assertArrayNotHasKey('/flobot/builder', StaticSiteBuilder::SHELLS, 'not a shell: never in the sitemap');
     }
 }

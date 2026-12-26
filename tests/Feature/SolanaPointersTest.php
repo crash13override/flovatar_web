@@ -128,7 +128,8 @@ class SolanaPointersTest extends TestCase
 
     public function test_builder_notice_bar_on_every_builder_only_with_the_flag(): void
     {
-        $paths = ['/builder', '/builder/flobot', '/flobot/builder', '/builder-psyche'];
+        $paths = ['/builder', '/builder/flobot', '/builder-psyche'];
+        $this->get('/flobot/builder')->assertStatus(301)->assertRedirect('/builder/flobot'); // old alias (Luca 25 Dec 2026)
         foreach ($paths as $p) {
             $html = $this->get($p)->assertOk()->getContent();
             $this->assertStringNotContainsString('data-solana-pointer="builder"', $html, "$p flag off");
