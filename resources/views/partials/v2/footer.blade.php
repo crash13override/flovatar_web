@@ -43,8 +43,10 @@
 @endif
                     <li><a href="{{ route('showroom') }}">Showroom</a></li>
                     <li><a href="{{ route('dust') }}">ĐUST</a></li>
-@if(! \App\Support\Chain::isSolana())
+@if(! \App\Support\Chain::isSolana() || \App\Chain\Solana\SolSite::upgraderPageEnabled())
                     <li><a href="/upgrader" data-nav="footer-upgrader">Flobit Upgrader</a></li>
+@endif
+@if(! \App\Support\Chain::isSolana())
                     <li><a href="/flobits/combos" data-nav="footer-combos">Flobit Combos</a></li>
 @endif
 @if(\App\Support\SolanaData::enabled())

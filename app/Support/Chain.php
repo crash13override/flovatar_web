@@ -127,7 +127,13 @@ class Chain
      */
     public static function servedOnSolana(?Request $request = null): array
     {
-        return CrossChain::islandsHere($request) ? ['builder/asteroid'] : [];
+        $paths = CrossChain::islandsHere($request) ? ['builder/asteroid'] : [];
+        // the Solana Flobit Upgrader page (routes/solana-site.php, SOLANA_UPGRADER)
+        if (\App\Chain\Solana\SolSite::upgraderPageEnabled()) {
+            $paths[] = 'upgrader';
+        }
+
+        return $paths;
     }
 
     // ------------------------------------------------------------------ cross-chain links

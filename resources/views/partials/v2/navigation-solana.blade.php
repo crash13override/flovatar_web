@@ -1,7 +1,8 @@
 {{--
     Main entries of the v2 navigation on the Solana host (Luca, 8 Dec 2026):
-    Builder · Marketplace · Islands (Asteroid belt, FUB) · Showroom · ĐUST (one page) · More (Story, Explore, Brand
-    styleguide, DAO = the Squads multisig). Included by partials/v2/navigation; the Flow host keeps its own entries.
+    Builder · Marketplace · Islands (Asteroid belt, FUB) · Showroom · ĐUST (one page) · More (Story, Flobit Upgrader
+    (SOLANA_UPGRADER), Explore, Brand styleguide, DAO = the Squads multisig). Included by partials/v2/navigation; the Flow
+    host keeps its own entries.
 --}}
                 <li class="{{request()->routeIs('builder', 'builder.*', 'flobot.builder', 'sol-islands.builder') || request()->is('builder/fub') ? 'active ' : ''}}" id="nav-builder">
                     <a href="{{ route('builder') }}">Builder</a>
@@ -50,11 +51,15 @@
                     </div>
                 </li>
                 <li class="{{request()->routeIs('dust') ? 'active ' : ''}}" id="nav-dust"><a href="{{ route('dust') }}">ĐUST</a></li>
-                <li class="{{request()->routeIs('story', 'explore') ? 'active ' : ''}}" id="nav-more" data-sol-nav="more">
+                <li class="{{request()->routeIs('story', 'explore') || request()->is('upgrader') ? 'active ' : ''}}" id="nav-more" data-sol-nav="more">
                     <a role="button" tabindex="0" aria-haspopup="true" class="v2-nav-more">More</a>
                     <div class="sub-menu menu-drop" id="sub-nav-more">
                         <ul class="sub-nav">
                             <li><a href="{{ route('story') }}">Story</a></li>
+@if(\App\Chain\Solana\SolSite::upgraderPageEnabled())
+                            {{-- 2nd like the Flow host's More (Luca 26 Dec: the Upgrader on Solana too) --}}
+                            <li><a href="/upgrader" data-sol-nav="more-upgrader">Flobit Upgrader</a></li>
+@endif
                             <li><a href="{{ route('explore') }}">Explore</a></li>
                             <li><a href="{{ config('solana_nav.brand_url') }}" target="_blank" rel="noopener">Brand Styleguide</a></li>
                             <li><a href="{{ config('solana_nav.dao_url') }}" target="_blank" rel="noopener" data-sol-nav="dao">DAO</a></li>

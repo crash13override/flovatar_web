@@ -767,3 +767,32 @@ Program side: flovatar-solana `programs/upgrader`, `docs/UPGRADER-SOLANA.md` (de
 - Tests: `tests/js/sol-upgrader.test.mjs` (program vectors from flovatar-solana `docs/upgrader-vectors.json`, live
   devnet account bytes, plan rules, tx shape, pending lookup), `SolanaCollectionTest::test_flobit_upgrader_flag`.
   Live devnet check with the page's own builders: `bin/sol-upgrader-e2e.mjs` (test wallet keypair by path).
+
+### Flobit Upgrader page (`/upgrader` on the Solana host)
+
+Luca 26 Dec 2026: "the upgrader also on Solana with the same functionality and UI like the production one". The Flow
+page (`resources/views/upgrader.blade.php`, Alpine `upgraderPage` of `resources/js/app/upgrader.js` + the rules in
+`upgrader-logic.mjs`) on the Solana program:
+
+- Route `sol.upgrader` (routes/solana-site.php, on while `SOLANA_UPGRADER` + the data pages are on) wins over the
+  Flow-only list; `Chain::servedOnSolana()` lists `upgrader` then, so the Flow-only note and the sitemap filter skip it.
+  Flag off = the Flow-only note as before. Flow host: untouched (the Flow route, view and data).
+- Data: `App\Chain\Solana\UpgraderPool` = the Flow `UpgraderPool` snapshot shape, from ONE getMultipleAccounts of the
+  config + pools `["upool", series, output rarity]` (series 1 and 2) through the server RPC; available = len − reserved;
+  per-slot counts from the entries' category byte; designs = each pool Flobit's Core `template_id` (cached forever per
+  id) named by `TemplateMeta` (the instance's art source); input templates (series + rarity) from the flovatar
+  catmap + raritymap. Cached 60 s (+5 min stale), `?minHeight=<slot>` after a commit/reveal, last good copy on RPC
+  errors, nothing read = all 0 and upgrades off. API `GET /sol/api/upgrader/pool` (no-store).
+- Proof: `php artisan sol:upgrader-pool --verify [--fresh]` compares the served snapshot with a fresh uncached read
+  (pools, every pool asset: owner = pool authority, template in the pool's series/rarity/slot). Exit 1 on any diff.
+- View `resources/views/sol-site/upgrader.blade.php`: the Flow markup (same classes and `data-upgrader` hooks; a node
+  test keeps the two in step) with the Solana copy: site wallet connect, "small Solana network fee", the reveal sends
+  the Flobit to the wallet (no Inbox, no refund state), no marketplace sweep.
+- JS: `resources/js/sol-upgrader/page.js` = the chain mixin of `upgraderPage` (installed from js/sol-site.js before
+  app.js, `chainData`): wallet Flobits from `/sol/api/collection/{addr}` mapped by `page-logic.mjs` (program maps
+  decide rarity/series/slot), ĐUST of the config's mint via the RPC proxy, pending = `findPendingUpgrades`, commit →
+  wait for ORAO → reveal (earlier tickets of the pool first; a refused reveal leaves "Reveal my Flobit"). Thumbnails:
+  art host image; layers cropped from the same-origin copy `GET /sol/image/template/{id}.svg` (art source has no CORS).
+- Links: More menu (2nd, after Story), footer, the collection Flobit tab's rule line + "See what's in the Upgrader".
+- Tests: `SolanaUpgraderPageTest` (fixture `tests/Fixtures/sol-upgrader-devnet.json`), `SolanaNavTest` (More order),
+  `tests/js/sol-upgrader-page.test.mjs`.
