@@ -31,7 +31,7 @@ transaction(
             // publish a capability to the Collection in storage
             account.capabilities.unpublish(FlovatarMarketplace.CollectionPublicPath)
             account.capabilities.publish(
-                account.capabilities.storage.issue<&FlovatarMarketplace.SaleCollection>(FlovatarComponent.CollectionStoragePath),
+                account.capabilities.storage.issue<&FlovatarMarketplace.SaleCollection>(FlovatarMarketplace.CollectionStoragePath),
                 at: FlovatarMarketplace.CollectionPublicPath
             )
         }

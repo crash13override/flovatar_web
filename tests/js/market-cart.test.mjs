@@ -161,3 +161,15 @@ test('bulk-buy Cadence: same purchase calls as the single buy, skip checks, no o
 test('sweep slots are the Flobit layers only (no Flovatar/Flobot traits)', () => {
     assert.deepEqual([...C.FLOBIT_SLOTS], ['accessory', 'background', 'eyeglasses', 'hat']);
 });
+
+test('sweep default count is 10 everywhere (Luca 26 Dec)', () => {
+    assert.equal(C.SWEEP_DEFAULT, 10);
+    const js = fs.readFileSync(path.join(root, 'resources/js/app/market-cart.js'), 'utf8');
+    assert.match(js, /function blankSweep\(\) \{\s*return \{[^}]*count: C\.SWEEP_DEFAULT,/);
+    // "Sweep this design" (Flobit type page) takes the default too: no count of its own
+    const blade = fs.readFileSync(path.join(root, 'resources/views/flobit-type.blade.php'), 'utf8');
+    const call = blade.split('\n').find((l) => l.includes('$store.cart.sweepWith('));
+    assert.ok(call);
+    assert.doesNotMatch(call, /count:/);
+    assert.equal(C.sweepQuery({kind: 'flobit', count: C.SWEEP_DEFAULT}).count, 10);
+});

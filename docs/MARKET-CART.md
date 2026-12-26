@@ -49,10 +49,20 @@ limit, so the review requires `available ≥ total + 0.0001 + 0.00004 × limit +
    cheapest `count × 2 + 20` candidates from the indexer (same hiding rules as the list); the browser drops its own and
    cart items, re-checks them on chain, picks the cheapest `count` at ≤ max price and shows the total before signing.
    `/marketplace#sweep=1&...` opens the panel pre-filled (Upgrader shortcut, `sweepHash()` / `sweepFromHash()`).
+   Default "How many" = 10 (`SWEEP_DEFAULT`), also for "Sweep this design" on Flobit type pages.
+
+## Listing txs (Flow Wallet)
+
+`component-sale-create/update/cancel.tx.js` create the seller's `FlovatarMarketplace.SaleCollection` when it is missing and
+publish the capability issued for `FlovatarMarketplace.CollectionStoragePath` (the path they save it to, like the Flovatar
+sale txs). Until 26 Dec 2026 they issued it for `FlovatarComponent.CollectionStoragePath`: a first-time seller's first
+Flobit listing could not be bought and every further listing failed (mainnet fork `fork_sale_create_check.py`; 0 of 411
+sellers affected). Guarded by `tests/js/sale-collection-path.test.mjs`; passkey pins updated.
 
 ## Tests / tools (outside the repo)
 
 `~/work/bulkbuy/tools/`: `fork_test.py` (23 checks: all bought, delisted/sold/raised/own/restricted skipped and not charged,
 lowered price bought at the new price, insufficient FLOW, nothing buyable, royalty + cut == single purchases, mixed cart,
-sizes), `fork_measure.py` (worst cases), `fork_replay.py` (replays a tx captured on staging on the fork), `tn_seed.py`
+sizes), `fork_sale_create_check.py` (first-time seller lists, someone buys, second listing, reprice, cancel;
+`EXPECT_FIXED=1 BULKBUY_WEB=<worktree>`), `fork_measure.py` (worst cases), `fork_replay.py` (replays a tx captured on staging on the fork), `tn_seed.py`
 (testnet listings), `tn_verify.py` (testnet tx summary). Notes: `~/flovatar-kb/notes/bulk-buy/STATUS.md`.
