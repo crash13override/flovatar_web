@@ -64,6 +64,11 @@ class CollectibleResync extends BaseJob
             $row = DustCollectible::whereFlowId($id)->first();
             $before = $row ? $this->summary($row->svg, $row->mint, $row->name, $row->flow_address, $row->dust_series_id) : null;
             $after = $this->summary($meta['svg'], $meta['mint'], $meta['name'] ?? null, $candidate['address'], $meta['series']);
+            if (array_key_exists('background', $meta)) {
+                // Psyche background (only when the connected contract has the feature): equipped Flobit id or null
+                $before = $before === null ? null : $before + ['background' => $row->background['componentId'] ?? null];
+                $after += ['background' => $meta['background']['componentId'] ?? null];
+            }
             $result = ['id' => $id, 'ok' => true, 'address' => $candidate['address'], 'address_source' => $candidate['source'],
                 'path' => $this->collectibleMetaSource ?? 'unknown', 'before' => $before, 'after' => $after, 'written' => false,
                 'message' => $before === $after ? 'up to date' : ($row ? 'differs from dust_collectibles' : 'missing from dust_collectibles')];
