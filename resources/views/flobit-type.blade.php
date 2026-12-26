@@ -77,7 +77,7 @@
                                     <strong>Burned</strong>
                                     <span x-text="data.template.burned">{{ $t['burned'] }}</span>
                                 </li>
-@if(\App\Support\FlobitCombos::pageEnabled() && ($flobitCombo = \App\Support\FlobitCombos::forTemplate((int) $templateId)))
+@if(! \App\Support\Chain::isSolana() && ($flobitCombo = \App\Support\FlobitCombos::forTemplate((int) $templateId)))
                                 <li data-combo-link="{{ $flobitCombo['key'] }}">
                                     <strong>Combo</strong>
                                     <span><a href="/flobits/combos#{{ $flobitCombo['key'] }}">Part of a combo &rarr;</a></span>
@@ -117,7 +117,7 @@
 @if(\App\Support\SiteV2::active() && ! in_array($t['category'], \App\Support\MarketSweep::NOT_FLOBITS, true))
                             {{-- marketplace sweep of this design (partials/v2/market-cart), Flow Wallet only --}}
                             <button type="button" class="v2-btn v2-btn--ghost mc-type-sweep" data-cart="type-sweep" x-show="!$store.cart.dapper" x-cloak
-                                    @click.prevent="$store.cart.sweepWith({kind: 'flobit', templateid: '{{ (int) $templateId }}', count: 5, label: @js('Only '.$t['name'])})">Sweep this design</button>
+                                    @click.prevent="$store.cart.sweepWith({kind: 'flobit', templateid: '{{ (int) $templateId }}', label: @js('Only '.$t['name'])})">Sweep this design</button>
 @endif
                         </div>
                         <div class="box">

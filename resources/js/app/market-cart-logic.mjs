@@ -17,6 +17,8 @@ export const BUDGET = 7200;
 export const MAX_PER_TX = 30;
 export const TX_LIMIT = 9999;
 export const SWEEP_MAX = 100;
+/** Default "How many" of every sweep form (marketplace Sweep, Flobit type page "Sweep this design"; Luca 26 Dec: 10). */
+export const SWEEP_DEFAULT = 10;
 /** Sweep "Slot" choices: the Flobit layers only (= App\\Support\\MarketSweep::LAYERS). */
 export const FLOBIT_SLOTS = Object.freeze(['accessory', 'background', 'eyeglasses', 'hat']);
 
