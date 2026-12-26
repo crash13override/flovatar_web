@@ -28,7 +28,7 @@ function load() {
 }
 
 function blankSweep() {
-    return {kind: 'flobit', rarity: 'all', category: 'all', templateid: 'all', series: '', layers: false, count: 10, maxPrice: '', label: ''};
+    return {kind: 'flobit', rarity: 'all', category: 'all', templateid: 'all', series: '', layers: false, count: C.SWEEP_DEFAULT, maxPrice: '', label: ''};
 }
 
 Alpine.store('cart', {

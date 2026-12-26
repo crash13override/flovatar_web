@@ -24,6 +24,7 @@ require('./app/flobit-type');
 require('./app/upgrader');
 require('./app/builder-info');
 require('./app/market-cart');
+require('./app/combos');
 require('./app/chart');
 require('./app/getstarted');
 require('./app/treasurehunting');
