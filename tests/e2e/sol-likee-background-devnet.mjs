@@ -75,6 +75,15 @@ async function main() {
     out.a = a.publicKey.toBase58();
     out.b = b.publicKey.toBase58();
     if (process.argv[2] === 'wallets') { console.log(JSON.stringify({a: out.a, b: out.b})); return; }
+    if (process.argv[2] === 'give') {
+        // node … give <likeeId> <toPubkey>: b gifts the Likee (with its worn background) to a page QA wallet + 0.05 SOL
+        const id = BigInt(process.argv[3]);
+        const to = new PublicKey(process.argv[4]);
+        await fund(deployer, to, 0.05);
+        await send('gift Likee b -> page QA wallet', b, [b], [transferIx({asset: assetPda(PROGRAM, 4, id), collection: collectionPda(PROGRAM, 4), owner: b.publicKey, newOwner: to})], CU.transfer);
+        console.log(JSON.stringify(out));
+        return;
+    }
     await fund(deployer, a.publicKey, 0.2);
     await fund(deployer, b.publicKey, 0.2);
     const eq = (who, flobit, equip, prev = null) => equipHostIx({program: PROGRAM, owner: who.publicKey, hostKind: 'collectible', hostId: likee, flobitId: flobit, equip, prevFlobitId: prev});
