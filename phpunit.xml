@@ -22,6 +22,9 @@
     <server name="SOLANA_ISLANDS" value="false"/>
         <!-- the Portal (PORTAL_ENABLED) owns /portal where it is on: off for the suite, tests that need it reload the routes -->
         <server name="PORTAL_ENABLED" value="false"/>
+        <!-- Psyche background: the indexer's extra chain read (get_collectible_background.cdc) is off for the suite;
+             tests/Feature/PsycheBackgroundTest.php turns it on with stubbed reads -->
+        <server name="PSYCHE_BACKGROUND_INDEX" value="false"/>
         <server name="APP_URL" value="http://localhost"/>
   </php>
   <source>

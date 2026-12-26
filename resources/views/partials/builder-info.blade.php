@@ -44,6 +44,9 @@
                     <li><strong>One of a kind:</strong> each mix of legs, body, arms, head and face can be minted only once (Check Availability tells you).</li>
                     <li data-builder-info-fact="limit"><strong>The traits are the real limit</strong>, not the <span x-text="likee ? fmt(likee.cap) : '{{ $cap }}'">{{ $cap }}</span> series cap<span x-show="likee" x-cloak>: <strong x-text="likee ? fmt(likee.minted) : ''"></strong> made so far, room for at most <strong x-text="likee ? fmt(likee.left) : ''"></strong> more<span x-show="likee && likee.layer"> (the <span x-text="likee ? likee.layer : ''"></span> traits run out first)</span></span>.</li>
                     <li><strong>Traits are for good</strong> after minting. You can name it once, later, for 100 ĐUST (names are unique).</li>
+@if(\App\Support\PsycheBackground::enabled())
+                    <li data-builder-info-fact="background"><strong>Backgrounds can change:</strong> later, on your Psyche Likee's page, you can add, swap or remove a Flovatar background Flobit. It stays with the Likee, also when you sell or gift it.</li>
+@endif
 @break
 @case('asteroid')
                     <li><strong>Preview only:</strong> this page doesn't mint anything. There is no Asteroid contract on Flow.</li>

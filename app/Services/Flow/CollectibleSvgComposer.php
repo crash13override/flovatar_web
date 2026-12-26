@@ -40,7 +40,7 @@ class CollectibleSvgComposer
      * @param  array<int|string, mixed>  $layers  layer number => template id (int|string), JSON-Cadence {type, value}
      *                                            (object or array) or null for an empty layer
      */
-    public function compose(int $seriesFlowId, iterable $layers): string
+    public function compose(int $seriesFlowId, iterable $layers, ?string $backgroundSvg = null): string
     {
         $series = $this->series($seriesFlowId);
         $parts = array_fill(0, $series['layerCount'], '');
@@ -55,6 +55,12 @@ class CollectibleSvgComposer
                 throw new RuntimeException("Collectible layer $layer is outside series $seriesFlowId ({$series['layerCount']} layers)");
             }
             $parts[$index] = $this->templateSvg($templateId);
+        }
+        // Psyche background (contract update 2026-12): an equipped Flovatar background Flobit takes the slot of
+        // layer FlovatarDustCollectible.getBackgroundLayer() = 1, i.e. it is drawn first, behind every layer
+        // (getSvg: layersArr[0] = FlovatarComponentTemplate svg ?? "").
+        if ($backgroundSvg !== null && $series['layerCount'] > 0) {
+            $parts[0] = $backgroundSvg;
         }
 
         return $series['prefix'].implode('', $parts).$series['suffix'];

@@ -6,6 +6,7 @@ use App\Jobs\CollectibleResync;
 use App\Models\DustCollectible;
 use App\Models\DustTemplate;
 use App\Services\Flow\CollectibleSvgComposer;
+use App\Support\PsycheBackground;
 use Illuminate\Console\Command;
 
 /**
@@ -50,7 +51,10 @@ class DiffCollectibleSvgs extends Command
                     $n++;
                     $meta = $c->flow_metadata;
                     try {
-                        $svg = $composer->compose((int) ($meta['series'] ?? $c->dust_series_id), $meta['layers'] ?? []);
+                        // Psyche background: the equipped Flovatar background takes the first slot (getSvg)
+                        $bg = PsycheBackground::fromMetadata($meta);
+                        $svg = $composer->compose((int) ($meta['series'] ?? $c->dust_series_id), $meta['layers'] ?? [],
+                            $bg ? PsycheBackground::templateSvg($bg['templateId']) : null);
                     } catch (\RuntimeException $e) {
                         $svg = null;
                     }

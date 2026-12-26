@@ -25,6 +25,9 @@ import {flovatarUnlockChatTx} from './flow/flovatar-unlock-chat.tx';
 import {getDustBalanceScript} from './flow/get-dust-balance.script';
 import {flovatarAddStoryTx} from './flow/flovatar-add-story.tx';
 import {flobotAddBackgroundTx} from './flow/flobot-add-background.tx';
+import {collectibleSetBackgroundTx} from './flow/collectible-set-background.tx';
+import {collectibleRemoveBackgroundTx} from './flow/collectible-remove-background.tx';
+import {collectibleBackgroundScript} from './flow/collectible-background.script';
 import {flobotRemoveBackgroundTx} from './flow/flobot-remove-background.tx';
 import {collectibleSetNameTx} from './flow/collectible-set-name.tx';
 import {collectibleSetPositionTx} from './flow/collectible-set-position.tx';
@@ -2100,6 +2103,46 @@ window.flobotRemoveBackground = async function(flobotId){
         });
     } catch(error){
         window.dispatch('transaction-error', {message: error});
+    }
+}
+
+// Psyche background (collectible page): equip / swap / remove a Flovatar background Flobit (config psyche_background).
+window.collectibleSetBackground = async function(collectibleId, background){
+    return window.collectibleBackgroundTx(() => collectibleSetBackgroundTx(collectibleId, parseInt(background, 10)), collectibleId);
+}
+window.collectibleRemoveBackground = async function(collectibleId){
+    return window.collectibleBackgroundTx(() => collectibleRemoveBackgroundTx(collectibleId), collectibleId);
+}
+window.collectibleBackgroundTx = async function(send, collectibleId){
+    window.dispatch('loading-start');
+    try{
+        let txId = await send();
+        window.dispatch('waiting-seal');
+        const unsub = await fcl.tx(txId).subscribe(transaction => {
+            if (fcl.tx.isSealed(transaction)) {
+                if(!window.transError(transaction)){
+                    window.dispatch('collectible-background-changed', {collectibleId: collectibleId, txId: txId});
+                    window.dispatch('loading-completed');
+                    window.getDustCollectible(window.user.addr, collectibleId);
+                    window.getComponents(window.user.addr);
+                } else {
+                    window.dispatch('transaction-error', {message: window.transError(transaction)});
+                }
+                unsub();
+            }
+        });
+    } catch(error){
+        window.dispatch('transaction-error', {message: error});
+    }
+}
+window.getCollectibleBackground = async function(address, collectibleId, ids){
+    try {
+        const data = await collectibleBackgroundScript(address, collectibleId, ids || []);
+        window.dispatch('fcollectible-background-loaded', {collectibleId: collectibleId, data: data});
+    } catch (e) {
+        // contract without the feature (mainnet before the update): fail closed, the slot stays off
+        console.warn('collectible background read failed', e);
+        window.dispatch('fcollectible-background-loaded', {collectibleId: collectibleId, data: null, error: true});
     }
 }
 

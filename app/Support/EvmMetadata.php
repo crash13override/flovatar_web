@@ -186,6 +186,11 @@ class EvmMetadata
             $t = $tpl[(int) $tid] ?? null;
             $attrs[] = self::trait($layerNames[(string) $layer] ?? ('Layer '.$layer), $t?->name ?? ('#'.$tid));
         }
+        // Psyche background: an equipped Flovatar background Flobit replaces layer 1 (same as the on-chain Traits view)
+        if ($bg = PsycheBackground::fromMetadata($d->flow_metadata)) {
+            $attrs[] = self::trait($layerNames[(string) PsycheBackground::LAYER] ?? 'Background', $bg['name'] !== '' ? $bg['name'] : ('#'.$bg['templateId']));
+            $attrs[] = self::trait('Background Flobit', $bg['componentId'], 'number');
+        }
         if ($m->get('mint')) {
             $attrs[] = self::trait('Mint', (int) $m->get('mint'), 'number');
         }

@@ -74,7 +74,7 @@ class ItemRenderer
         if (trim($full) === '') {
             return null;
         }
-        $nobg = in_array($type, ['flovatar', 'flobot'], true) ? (string) $model->full_svg_no_bg : null;
+        $nobg = in_array($type, ['flovatar', 'flobot', 'collectible'], true) ? (string) $model->full_svg_no_bg : null; // collectible: only differs with a Psyche background
 
         return ['full' => $full, 'nobg' => ($nobg !== null && trim($nobg) !== '' && $nobg !== $full) ? $nobg : null];
     }

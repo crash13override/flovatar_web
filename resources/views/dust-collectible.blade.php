@@ -17,6 +17,9 @@
         @if(isset($collectibleSaleOffer))
             window.collectibleSaleOffer = @json($collectibleSaleOffer);
         @endif
+@if(\App\Support\PsycheBackground::enabled())
+        window.PSYCHE_BG = {enabled: true};
+@endif
     </script>
 
 
@@ -30,13 +33,27 @@
              @purchase-completed.window="console.log('purchase completed!')"
              @address-profile-loaded.window="loadCreatorName($event.detail.profile)"
              @address-profile-owner-loaded.window="loadOwnerName($event.detail.profile)"
+@if(\App\Support\PsycheBackground::enabled())
+             @user-loaded.window="getComponents(window.user.addr)"
+             @fcomponents-loaded.window="loadComponents($event.detail.components)"
+             @fcollectible-background-loaded.window="loadBackground($event.detail)"
+             @collectible-background-changed.window="backgroundChanged()"
+@endif
     >
         <div class="container">
             <div class="row">
                 <div class="col-l">
                     <div class="img-holder">
                         <div class="img">
+@if(\App\Support\PsycheBackground::enabled())
+                            {{-- Psyche background preview: the picked Flovatar background behind the collectible --}}
+                            <div class="psy-bg-stage" x-bind:class="previewTemplateId() ? 'is-preview' : ''">
+                                <img x-show="previewTemplateId()" x-cloak x-bind:src="previewTemplateId() ? '/api/image/template/'+previewTemplateId() : ''" class="psy-bg-stage__bg" alt="">
+                                <div class="psy-bg-stage__item" x-html="displaySvg()"></div>
+                            </div>
+@else
                             <div x-html="svg()"></div>
+@endif
                         </div>
                         <div class="info-circles">
                             <div class="circle">
@@ -212,6 +229,51 @@
                             </form>
                         </div>
                     </div>
+@if(\App\Support\PsycheBackground::enabled())
+                    {{-- Psyche background: equip a Flovatar background Flobit (FlovatarDustCollectible.setBackground, escrowed
+                         by the contract under this collectible id; swap returns the old one). Owner, unrestricted, not listed. --}}
+                    <div class="content-box psy-bg-box" x-show="bgSlotVisible()" x-cloak data-psyche-bg>
+                        <div class="title-row">
+                            <h2>Background</h2>
+                        </div>
+                        <div class="box style-1">
+                            <ul class="input-list">
+                                <li>
+                                    <div class="label-wrap">
+                                        <label for="psyche-bg" class="sm">Flobit</label>
+                                    </div>
+                                    <div class="input-col-wrap">
+                                        <div class="input-wrap">
+                                            <select id="psyche-bg" x-model="bgSelected" class="input psy-bg-select" aria-label="Background Flobit">
+                                                <option value="" x-text="equippedBackground() ? ('Equipped: '+equippedBackground().name) : 'No background'"></option>
+                                                <template x-for="comp in bgOptions()" :key="comp.id">
+                                                    <option x-bind:value="comp.id" x-text="comp.name + ' #' + comp.mint"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                        <div class="r-col">
+                                            <span class="help">
+                                                <a href="#"><i class="icon-help"></i></a>
+                                                <div class="info-tooltip">
+                                                    <strong>Flovatar background</strong>
+                                                    <p>Pick one of your background Flobits: it is drawn behind your Psyche Likee and stays with it, also when you sell or gift it, until you take it off. A swapped-out Flobit comes back to your wallet.</p>
+                                                </div>
+                                            </span>
+                                            <button x-show="bgAction() === 'set'" @click.prevent.stop="setBackground()" x-bind:disabled="!loggedIn()" type="submit" class="btn btn-icon btn-green" aria-label="Equip this background" data-psyche-bg-set><span class="inner"><i class="icon-check"></i></span></button>
+                                            <button x-show="bgAction() === 'remove'" @click.prevent.stop="removeBackground()" x-bind:disabled="!loggedIn()" type="submit" class="btn btn-icon btn-red" aria-label="Take the background off" data-psyche-bg-remove><span class="inner"><i class="icon-cross02"></i></span></button>
+                                        </div>
+                                    </div>
+                                </li>
+                                <li x-show="previewTemplateId()">
+                                    <p class="text-entry psy-bg-note">Preview: press &#10003; to equip it (one transaction, no ĐUST).</p>
+                                </li>
+                                <li x-show="bgOptions().length === 0 && !equippedBackground()">
+                                    <p class="text-entry psy-bg-note">No background Flobits in this wallet yet. <a href="/marketplace" class="text-pink">Find one on the marketplace</a>.</p>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+@endif
                     @if(config('services.geo.enabled'))
                     {{-- GEO Location editor: OpenStreetMap search (Photon via /api/v2/geo, Nominatim fallback on Enter), coordinates
                          or click-on-map (Leaflet). Only lat/lon go on chain (setPosition, Đ10). resources/js/geo.js --}}
@@ -303,6 +365,12 @@
                                     <strong>Combination</strong>
                                     <span x-text="combination()"></span>
                                 </li>
+@if(\App\Support\PsycheBackground::enabled())
+                                <li x-show="equippedBackground()" x-cloak>
+                                    <strong>Background</strong>
+                                    <a x-bind:href="equippedBackground() ? '/flobits/'+equippedBackground().templateId : '#'" x-text="equippedBackground() ? equippedBackground().name+' (Flobit #'+equippedBackground().componentId+')' : ''" class="text-pink"></a>
+                                </li>
+@endif
                                 <li>
                                     <strong>Creator Address</strong>
                                     <a x-bind:href="'/collection/'+creatorAddress()" x-text="creatorAddressName()" class="text-pink"></a>

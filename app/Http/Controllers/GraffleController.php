@@ -158,7 +158,7 @@ class GraffleController extends Controller
             'FlovatarDustCollectibleTemplate.CreatedSeries', 'FlovatarDustCollectibleTemplate.Created',
             'FlovatarDustCollectible.Created', 'FlovatarDustCollectible.Withdraw', 'FlovatarDustCollectible.Deposit',
             'FlovatarDustCollectible.Updated', 'FlovatarDustCollectible.NameSet', 'FlovatarDustCollectible.PositionChanged',
-            'FlovatarDustCollectible.StoryAdded',
+            'FlovatarDustCollectible.StoryAdded', 'FlovatarDustCollectible.BackgroundSet', 'FlovatarDustCollectible.BackgroundRemoved',
             'FlovatarDustCollectibleAccessory.Created', 'FlovatarDustCollectibleAccessory.Withdraw',
             'FlovatarDustCollectibleAccessory.Deposit', 'FlovatarDustCollectibleAccessory.Destroyed',
             'FlovatarInbox.FlovatarWithdrawDust', 'FlovatarInbox.WalletWithdrawDust', 'FlovatarInbox.FlovatarClaimedCommunityDust',
