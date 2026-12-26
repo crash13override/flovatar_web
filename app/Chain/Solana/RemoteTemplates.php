@@ -41,7 +41,10 @@ class RemoteTemplates
 
         return Cache::remember('sol-rtpl:series:'.md5($o.$path), 900, function () use ($o, $path) {
             try {
-                $html = (string) Http::timeout(20)->get($o.$path)->throw()->body();
+                // the origin's WAF answers 403 to the default Guzzle user agent on HTML pages (seen 26 Dec 2026:
+                // every remote Likee composition was null); the data endpoints don't need it
+                $html = (string) Http::withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; FlovatarSolanaSite/1.0)', 'Accept' => 'text/html'])
+                    ->timeout(20)->get($o.$path)->throw()->body();
                 if (preg_match('/window\.series = (.*?);\s*\n/s', $html, $m) && is_array($s = json_decode($m[1], true))) {
                     return $s;
                 }
