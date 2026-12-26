@@ -262,6 +262,7 @@ class SolanaUpgraderPageTest extends TestCase
         $this->assertSame('/upgrader', $links[1][1]);
         $this->assertMatchesRegularExpression('#<li class="active "[^>]*id="nav-more"#', $html, 'More is the active entry on /upgrader');
         $this->assertStringContainsString('<a href="/upgrader" data-nav="footer-upgrader">Flobit Upgrader</a>', $html);
+        $this->assertStringNotContainsString('footer-combos', $html, 'the combos page stays Flow-only');
 
         $this->loadRoutes(['solana_upgrader.enabled' => false]);
         $off = (string) $this->get('http://'.self::SOL.'/privacy')->getContent();
