@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Chain\Solana\Art;
 use App\Http\Controllers\RedirectController;
 use App\Jobs\BaseJob;
 use App\Jobs\ProcessGraffleEvents;
@@ -341,6 +342,17 @@ class PsycheBackgroundTest extends TestCase
         $this->assertSame('Seized', $attrs['Background']);
         $this->assertSame(72066, $attrs['Background Flobit']);
         $this->assertSame('Pudgy Feet', $attrs['Legs']);
+    }
+
+    public function test_solana_likee_art_draws_the_worn_background_first(): void
+    {
+        config(['solana_chain.art_host' => '']);
+        $attrs = ['series' => '1', 'layer_2' => '20', 'layer_3' => '30'];
+        $plain = Art::composedSvg('collectible', $attrs);
+        $this->assertSame(self::PREFIX.'<g id="legs"/><g id="body"/></svg>', $plain);
+        $worn = Art::composedSvg('collectible', $attrs, ['background' => ['flobit_id' => '900', 'template_id' => 298]]);
+        $this->assertSame(self::PREFIX.self::BG.'<g id="legs"/><g id="body"/></svg>', $worn, 'same bytes as the Flow composition');
+        $this->assertSame($worn, (new CollectibleSvgComposer)->compose(1, self::layers(), self::BG));
     }
 
     public function test_page_ui_and_builder_line_only_when_enabled(): void

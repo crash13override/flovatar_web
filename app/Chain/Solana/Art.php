@@ -102,7 +102,9 @@ class Art
      * SVG of a Solana asset composed from its on-chain template attributes (the builders write them; claims carry them):
      * Flovatar = background, body, clothing, hair, eyes, nose, mouth, facial hair, accessory, eyeglasses, hat (the order of
      * the minted image, resources/js/app/builder.js); Flobot = background, legs, body, arms, head, face (Flobot builder);
-     * Likee = the series' svg_prefix + layer 1..8 templates + svg_suffix (Likee builder). Null when nothing is known.
+     * Likee = the series' svg_prefix + layer 1..8 templates + svg_suffix (Likee builder); a worn Flovatar background
+     * (Psyche Likee background, equip_host kind 4) takes the layer-1 slot, drawn first like Flow getSvg(). Null when
+     * nothing is known.
      *
      * @param  array<string, string>  $attrs  the asset's attributes
      * @param  array<string, array{template_id: int}>  $slots  worn Flobits on Solana
@@ -145,6 +147,10 @@ class Art
             $body = '';
             foreach ($ids as $id) {
                 $body .= (string) ($svgs[$id] ?? '');
+            }
+            if ($body !== '' && isset($slots['background'])) {
+                // first = behind every layer (the program refuses it next to a layer-1 accessory, so nothing to replace)
+                $body = $slot('background').$body;
             }
 
             return $body === '' ? null : (($series->svg_prefix ?? '') ?: config('flovatar.svgOpenCollectible')).$body.(($series->svg_suffix ?? '') ?: config('flovatar.svgCloseCollectible'));

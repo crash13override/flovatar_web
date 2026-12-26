@@ -40,7 +40,8 @@ function itemPage(root) {
     if (!item) { return; }
     const panel = $('[data-sol-owner]', root);
     const cta = $('[data-sol-owner-cta]', root);
-    const isHost = item.kind === 'flovatar' || item.kind === 'flobot';
+    // hosts wear Flobits; a Psyche Likee only where the instance has the Likee background (cfg.hostSlots.collectible)
+    const isHost = item.kind === 'flovatar' || item.kind === 'flobot' || (item.kind === 'collectible' && !!(cfg.hostSlots && cfg.hostSlots.collectible));
     let hostOwner = item.owner;
     let busy = false;
     let status;
@@ -78,7 +79,7 @@ function itemPage(root) {
             try { to = new PublicKey(input.value.trim()).toBase58(); } catch (e) { say('That is not a Solana address.', 'err'); input.focus(); return; }
             if (to === addressOf(wallet())) { say('That is your own wallet.', 'err'); return; }
             confirmRow.replaceChildren(
-                h('p', {}, 'Send ' + label + ' to ', h('span', {class: 'sol-mono'}, to), '? ' + (item.kind === 'flovatar' ? 'Its worn Flobits go with it. ' : '') + 'This can’t be undone.'),
+                h('p', {}, 'Send ' + label + ' to ', h('span', {class: 'sol-mono'}, to), '? ' + (isHost ? 'Its worn Flobits go with it. ' : '') + 'This can’t be undone.'),
                 h('button', {type: 'button', class: 'v2-btn sol-btn-sm', 'data-sol-gift-confirm': true, onclick: () => act(() => run([transferIx({asset: item.address, collection: item.collection || cfg.collections[item.kind], owner: addressOf(wallet()), newOwner: to})], CU.transfer, say), 'Gift sent.')}, 'Confirm and sign'),
                 h('button', {type: 'button', class: 'v2-btn v2-btn--ghost sol-btn-sm', onclick: () => { confirmRow.hidden = true; }}, 'Cancel'),
             );
@@ -152,7 +153,7 @@ function itemPage(root) {
                 li.append(tools);
             }
             panel.append(h('div', {class: 'sol-wardrobe', 'data-sol-wardrobe': true, hidden: true}));
-            panel.append(giftBox((item.kind === 'flovatar' ? 'Flovatar' : 'Flobot') + ' #' + item.flowId));
+            panel.append(giftBox(({flovatar: 'Flovatar', flobot: 'Flobot', collectible: 'Likee'})[item.kind] + ' #' + item.flowId));
         } else if (item.kind === 'flobit') {
             if (item.wornBy) {
                 const hk = item.wornBy.host_kind;
@@ -163,7 +164,7 @@ function itemPage(root) {
                 panel.append(giftBox('Flobit #' + item.flowId));
             }
         }
-        if (item.kind === 'collectible' || item.kind === 'pack') {
+        if ((item.kind === 'collectible' && !isHost) || item.kind === 'pack') {
             panel.append(giftBox((item.kind === 'pack' ? 'Pack #' : 'Likee #') + item.flowId));
         }
         // builders on (SOLANA_BUILDERS): name / story / position / unlock, ĐUST burned (../sol-builders/pages.js)

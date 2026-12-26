@@ -126,7 +126,8 @@ class Indexer
                 'chain_seen_at' => $now,
             ]);
             $row->save();
-            if (in_array($a['kind'], ['flovatar', 'flobot'], true)) {
+            // hosts; a Psyche Likee too (it wears a Flovatar background on programs with feat/likee-background)
+            if (in_array($a['kind'], ['flovatar', 'flobot', 'collectible'], true)) {
                 $this->storeEquips($a);
             }
 

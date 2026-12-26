@@ -266,6 +266,11 @@ class ItemController extends Controller
             return Art::itemImage($kind, $id, false);
         }
 
+        if ($kind === 'collectible' && ! empty($item['slots']['background'])) {
+            // Psyche Likee wearing a background on Solana: its look differs from the Flow image
+            return '/sol/image/collectible/'.$id.'.svg';
+        }
+
         return Art::itemImage($kind, $id, true, (bool) $flow, $item['image'] ?? null, $item['program'] ?? null);
     }
 }
