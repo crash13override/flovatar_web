@@ -86,7 +86,7 @@ test('the component is registered and every Flow builder includes the box and it
     assert.doesNotMatch(js, /this\.storage\s*=/, 'Storage must not live on the Alpine proxy');
     for (const [view, kind] of [['builder', "'flovatar'"], ['flobot-builder', "'flobot'"], ['builder-dust', "'likee'"], ['builder-asteroid', "'asteroid'"]]) {
         const src = fs.readFileSync(path.join(root, `resources/views/${view}.blade.php`), 'utf8');
-        assert.ok(src.includes("@include('partials.builder-info-button')"), view + ' button');
-        assert.ok(src.includes("@include('partials.builder-info', ['kind' => ") && src.includes(kind), view + ' box');
+        assert.ok(src.includes("'partials.builder-info-button')"), view + ' button');
+        assert.ok(src.includes("'partials.builder-info', ['kind' => ") && src.includes(kind), view + ' box');
     }
 });

@@ -46,7 +46,10 @@ class VerifyTemplateData extends Command
             $urls = ['current' => $base.'/templates/data/'.$set.'.js?v='.Controller::templatesVersion($set)];
 
             $page = $http()->get($base.self::PAGES[$set]);
-            if ($page->ok() && preg_match('#<script src="([^"]*/templates/data/'.preg_quote($set, '#').'\.js\?v=[^"]+)"#', $page->body(), $m)) {
+            if ($set === 'dust2' && ! \App\Models\DustSeries::whereFlowId(\App\Http\Controllers\DustSeriesBuilderController::SERIES)->exists()) {
+                // that Likee series isn't on chain: its page 301s to /builder/dust (DustSeriesBuilderController), no page to check
+                $this->line('dust2   [page] '.self::PAGES[$set].': series '.\App\Http\Controllers\DustSeriesBuilderController::SERIES.' not on chain (page redirects), page check skipped');
+            } elseif ($page->ok() && preg_match('#<script src="([^"]*/templates/data/'.preg_quote($set, '#').'\.js\?v=[^"]+)"#', $page->body(), $m)) {
                 $urls['page'] = str_starts_with($m[1], 'http') ? $m[1] : $base.$m[1];
             } else {
                 $this->error("$set: ".self::PAGES[$set]." (HTTP {$page->status()}) does not reference /templates/data/$set.js");

@@ -4,7 +4,7 @@
     FlovatarComponent/FlovatarComponentTemplate caps. Same look as the /upgrader "How the draw works" box. Opens by itself
     on the first visit (resources/js/app/builder-info.js), then from the "?" button (partials/builder-info-button).
     Flow hosts only: the Solana host's builders run on their own programs with other rules.
-    $kind: flovatar | flobot | likee | likee-none | asteroid. Likee: $series (DustSeries|null) for the first paint;
+    $kind: flovatar | flobot | likee | asteroid (an empty Likee series page 301s to /builder/dust: DustSeriesBuilderController). Likee: $series (DustSeries|null) for the first paint;
     the live numbers come from the page's window.templates / window.series.
 --}}
 @unless(\App\Support\Chain::isSolana())
@@ -27,8 +27,9 @@
                     <li><strong>1 Spark per Flovatar</strong>, burned when you mint. All 9,999 Sparks already exist, so get one on the Marketplace.</li>
                     <li><strong>Common traits are free.</strong> Each Rare, Epic or Legendary trait needs one Booster of that rarity, burned too. No FLOW or ĐUST price.</li>
                     <li><strong>One of a kind:</strong> each mix of body, hair, facial hair, eyes, nose, mouth and clothing can be minted only once. Traits have no use limit.</li>
-                    <li><strong>Flobits stay yours:</strong> hat, eyeglasses, accessory and background come from your wallet. Add, swap or remove them any time; a removed Flobit goes back to your wallet.</li>
-                    <li><strong>The face is for good:</strong> body, hair, eyes, nose, mouth and clothing can't change after minting. You can name it once, later, for 100 ĐUST (names are unique).</li>
+                    <li><strong>Body traits are for good:</strong> body, hair, facial hair, eyes, nose, mouth and clothing can't change after minting.</li>
+                    <li><strong>Hat, eyeglasses, accessory and background can change:</strong> they're Flobits from your wallet. Add, swap or remove them any time; a removed one goes back to your wallet.</li>
+                    <li><strong>Name it once</strong>, later, for 100 ĐUST (names are unique).</li>
 @break
 @case('flobot')
                     <li><strong>1 Flobot Kit per Flobot</strong>, burned when you mint. No FLOW or ĐUST price.</li>
@@ -43,10 +44,6 @@
                     <li><strong>One of a kind:</strong> each mix of legs, body, arms, head and face can be minted only once (Check Availability tells you).</li>
                     <li data-builder-info-fact="limit"><strong>The traits are the real limit</strong>, not the <span x-text="likee ? fmt(likee.cap) : '{{ $cap }}'">{{ $cap }}</span> series cap<span x-show="likee" x-cloak>: <strong x-text="likee ? fmt(likee.minted) : ''"></strong> made so far, room for at most <strong x-text="likee ? fmt(likee.left) : ''"></strong> more<span x-show="likee && likee.layer"> (the <span x-text="likee ? likee.layer : ''"></span> traits run out first)</span></span>.</li>
                     <li><strong>Traits are for good</strong> after minting. You can name it once, later, for 100 ĐUST (names are unique).</li>
-@break
-@case('likee-none')
-                    <li><strong>Nothing to mint here yet:</strong> this ĐUST collection isn't on chain.</li>
-                    <li>The Likee you can build today is <strong>Psyche Likee</strong>, paid in ĐUST: <a class="link" href="/builder/dust">open its builder</a>.</li>
 @break
 @case('asteroid')
                     <li><strong>Preview only:</strong> this page doesn't mint anything. There is no Asteroid contract on Flow.</li>

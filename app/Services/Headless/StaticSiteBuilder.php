@@ -55,6 +55,28 @@ class StaticSiteBuilder
         '/flobits/combos' => ['flobit-combos', 'flobits/combos/index.html', false, [\App\Support\FlobitCombos::class, 'pageEnabled']],
     ];
 
+    /**
+     * Old URLs that Laravel 301s (routes/web.php) but the Worker serves from R2 (not in its PROXY list): a tiny redirect
+     * page at the old object key (canonical + meta refresh + location.replace keeping ?query and #hash, e.g. a builder
+     * #combination). Built with the shells, never in the sitemap. path => [page id, object key, target path]
+     */
+    public const REDIRECTS = [
+        '/flobot/builder' => ['redirect-flobot-builder', 'flobot/builder/index.html', '/builder/flobot'],
+    ];
+
+    /** HTML of a static redirect page to $target (a site path). */
+    public static function redirectPage(string $target): string
+    {
+        $abs = rtrim((string) config('headless.frontend_url'), '/').$target;
+        $e = fn (string $v) => htmlspecialchars($v, ENT_QUOTES);
+
+        return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Moved to '.$e($target).'</title>'
+            .'<meta name="robots" content="noindex"><link rel="canonical" href="'.$e($abs).'">'
+            .'<meta http-equiv="refresh" content="0; url='.$e($target).'">'
+            .'<script>location.replace('.json_encode($target, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES).' + location.search + location.hash);</script>'
+            .'</head><body><p>This page moved: <a href="'.$e($target).'">'.$e($abs).'</a></p></body></html>';
+    }
+
     /** SHELLS + the FLAGGED_SHELLS whose flag is on in this environment (prod: flags off → not built). */
     public static function shells(): array
     {
@@ -162,6 +184,12 @@ class StaticSiteBuilder
                 $r = $this->render($path, ['page' => $page, 'shell' => (bool) ($def[2] ?? false), 'canonical' => $page === 'collection' ? '/collection' : $path]);
                 $this->put($key, $r['html'], 'text/html; charset=utf-8', (string) config('headless.html_cache_control'));
             });
+        }
+        foreach (self::REDIRECTS as $path => [$page, $key, $target]) {
+            if ($only && ! in_array($page, $only, true)) {
+                continue;
+            }
+            $this->guard("redirect {$path}", fn () => $this->put($key, self::redirectPage($target), 'text/html; charset=utf-8', (string) config('headless.html_cache_control')));
         }
         // flag switched off: remove the page object left by an earlier build (no-op when it never existed)
         foreach (self::FLAGGED_SHELLS as $path => $def) {
