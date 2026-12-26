@@ -38,7 +38,6 @@ class StaticSiteBuilder
         '/privacy' => ['privacy', 'privacy/index.html'],
         '/dust' => ['dust', 'dust/index.html'],
         '/upgrader' => ['upgrader', 'upgrader/index.html'],
-        '/flobits/combos' => ['flobit-combos', 'flobits/combos/index.html'],
         '/builder' => ['builder', 'builder/index.html'],
         '/builder/flobot' => ['builder-flobot', 'builder/flobot/index.html'],
         '/builder/dust' => ['builder-dust', 'builder/dust/index.html'],

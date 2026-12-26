@@ -63,7 +63,5 @@ return [
         'fub', 'transactions', 'transactions/*',
         // Flobit Upgrader (Flow contract FlovatarComponentUpgrader; the Solana host has its own upgrade steps)
         'upgrader',
-        // Flobit combos page (previews and links use this host's Flow template ids)
-        'flobits/combos',
     ]),
 ];

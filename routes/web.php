@@ -409,8 +409,6 @@ Route::view('explore', 'explore')->name('explore');
 Route::view('dust', 'dust')->name('dust');
 // Flobit Upgrader page: pool availability per rarity + 10 → 1 upgrade picker (App\Support\UpgraderPool)
 Route::get('upgrader', \App\Http\Controllers\UpgraderController::class)->name('upgrader');
-// Flobit combos: every combo of the new Flobits with live without/with previews (App\Support\FlobitCombos)
-Route::get('flobits/combos', \App\Http\Controllers\FlobitCombosController::class)->name('flobit-combos');
 Route::view('story', 'story')->name('story');
 // Not-found page of the static headless site (stored as 404.html by headless:build).
 Route::view('__headless_404', 'headless.404')->name('headless.404');

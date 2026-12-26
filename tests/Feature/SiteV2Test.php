@@ -146,7 +146,7 @@ class SiteV2Test extends TestCase
         $this->assertMatchesRegularExpression('#id="nav-explore" data-nav="more">\s*<a role="button"[^>]*class="v2-nav-more">More</a>#', $nav[0]);
         preg_match('#id="sub-nav-explore".*?</ul>#s', $nav[0], $more);
         preg_match_all('#<a href="[^"]*"[^>]*>([^<]+)</a>#', $more[0], $moreLinks);
-        $this->assertSame(['Story', 'Flobit Upgrader', 'Flobit Combos', 'Explore', 'Brand Styleguide', 'DAO'], $moreLinks[1]);
+        $this->assertSame(['Story', 'Flobit Upgrader', 'Explore', 'Brand Styleguide', 'DAO'], $moreLinks[1]);
         $this->assertStringContainsString('Connect wallet', $nav[0]);
         foreach (['fudnews.com', 'x.com/flovatar', 'instagram.com/flovatar_nft', 'youtube.com/@flovatar_live', 'Discord', 'Powered by', 'Flow Wallet', 'Dapper', 'Emerald City', '.find'] as $needle) {
             $this->assertStringContainsString($needle, $foot[0], "footer: $needle");

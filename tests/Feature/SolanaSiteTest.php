@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\ThrottleRequestsPerRoute;
+use App\Services\Headless\StaticSiteBuilder;
 use App\Support\Chain;
 use App\Support\SiteV2;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Routing\RouteCollection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -453,5 +455,24 @@ class SolanaSiteTest extends TestCase
         config(['solana_site.flow_only' => ['privacy']]);
         $this->assertStringContainsString('This feature lives on Flow', $this->get(self::SOL_URL.'/privacy')->getContent());
         $this->assertStringNotContainsString('This feature lives on Flow', $this->get(self::SOL_URL.'/fub-sale')->getContent());
+    }
+
+    public function test_flobit_combos_page_is_gone_on_every_host(): void
+    {
+        // Luca 26 Dec: "remove the flobit combos page completely from all sites": plain 404 like any unknown page
+        // (no redirect, no Flow-only note), no static shell, no link in the More menu / footer
+        $this->solanaSite();
+        $this->assertArrayNotHasKey('/flobits/combos', StaticSiteBuilder::SHELLS);
+        $this->assertNotContains('flobits/combos', config('solana_site.flow_only'));
+        $this->assertArrayNotHasKey('flovatar:combos', Artisan::all());
+        foreach (['http://localhost', self::SOL_URL] as $host) {
+            foreach (['/flobits/combos', '/flobits/combos/', '/flobits/combos?x=1'] as $path) {
+                $html = $this->get($host.$path)->assertNotFound()->getContent();
+                $this->assertStringNotContainsString('This feature lives on Flow', $html, $host.$path);
+            }
+            $html = $this->get($host.'/privacy')->assertOk()->getContent();
+            $this->assertStringNotContainsString('flobits/combos', $html, "$host: More menu / footer");
+            $this->assertStringNotContainsString('Flobit Combos', $html, $host);
+        }
     }
 }
