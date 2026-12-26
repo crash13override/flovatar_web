@@ -20,7 +20,7 @@ import * as U from './tx.mjs';
 import * as L from '../app/upgrader-logic.mjs';
 import * as P from './page-logic.mjs';
 import {croppedThumb} from '../app/flobit-thumb.mjs';
-import {run, accountsData} from '../sol-site/client.mjs';
+import {run, rpc, accountsData} from '../sol-site/client.mjs';
 import {wallet, addressOf} from '../sol-site/wallet.mjs';
 import {findPendingUpgrades, upgradeStatus} from '../sol-collection/index.js';
 import {claimError} from '../sol-collection/adapter.mjs';
@@ -205,8 +205,9 @@ export function upgraderPageMixin(base) {
         },
         async afterReveal() {
             await this.refreshStatus();
+            // the slot to ask the pool snapshot for (the proxy has no getSlot: getLatestBlockhash carries the context slot)
             let slot = null;
-            try { const r = await fetch('/sol/api/rpc', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, credentials: 'same-origin', body: JSON.stringify({method: 'getSlot', params: [{commitment: 'confirmed'}]})}); const j = await r.json(); slot = j && j.result ? Number(j.result) : null; } catch (e) { /* the cached snapshot is refreshed within 60 s */ }
+            try { const r = await rpc('getLatestBlockhash', [{commitment: 'confirmed'}]); slot = P.slotOf(r); } catch (e) { /* the cached snapshot is refreshed within 60 s */ }
             this.refreshPool(slot);
         },
 
