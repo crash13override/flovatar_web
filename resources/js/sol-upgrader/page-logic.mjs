@@ -81,6 +81,12 @@ export function designOf(pool, rarity, templateId) {
     return p ? (p.designs || []).find((d) => String(d.templateId) === String(templateId)) || null : null;
 }
 
+/** The confirmed slot of an RPC answer with a context ({context: {slot}, value}); null when absent. */
+export function slotOf(result) {
+    const s = result && result.context ? Number(result.context.slot) : NaN;
+    return Number.isFinite(s) && s > 0 ? s : null;
+}
+
 /** User-facing text of a failed wallet / chain step. */
 export function cancelled(e) {
     return /reject|cancel|denied|closed/i.test(String((e && e.message) || e));

@@ -96,6 +96,11 @@ test('pending requests, ĐUST bytes, art URLs, result design', () => {
     assert.equal(P.designOf(snapshot(), 'legendary', '402').name, 'Crown Gold');
     assert.equal(P.designOf(snapshot(), 'epic', '402'), null);
     assert.equal(P.commitPool([{templateId: '1', series: 1}, {templateId: '2', series: 2}], {1: 5, 2: 5}, 'rare'), null, 'two series: no pool');
+    // the pool refresh after a commit / reveal asks for the slot of getLatestBlockhash's context (the proxy has no getSlot)
+    assert.equal(P.slotOf({context: {slot: 537281949}, value: {blockhash: 'x'}}), 537281949);
+    assert.equal(P.slotOf(null), null);
+    const page = fs.readFileSync(path.join(root, 'resources/js/sol-upgrader/page.js'), 'utf8');
+    assert.ok(!page.includes("'getSlot'"), 'getSlot is not on the RPC proxy allow-list');
 });
 
 test('the chain mixin: Solana wallet hooks, no Flow sweep, art from the art source', () => {
