@@ -194,6 +194,9 @@ class SolanaCollectionTest extends TestCase
         foreach (['data-sol-collection="upgrade-steps"', 'data-sol-collection="upgrade-pending"', 'x-text="solUpgNote()"', 'solUpgReveal()', 'solUpgResume()'] as $s) {
             $this->assertStringContainsString($s, $html, $s);
         }
+        // the Flobit tab's rule line + link to the Solana /upgrader page (like the Flow collection page)
+        $this->assertStringContainsString('data-sol-collection="pool-link"', $html);
+        $this->assertStringContainsString('<a href="/upgrader">See what&rsquo;s in the Upgrader &rarr;</a>', $html);
         [$main] = \App\Http\Controllers\Solana\ApiController::relayPrograms();
         $this->assertContains('UPGzFuZTEbwMA77nfd1LZUd2tZpTih1179bvUzri1QT', $main);
         // the Flow host never gets the Solana upgrade markup

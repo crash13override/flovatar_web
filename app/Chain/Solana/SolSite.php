@@ -106,6 +106,12 @@ class SolSite
         return (bool) config('solana_upgrader.enabled') && (string) config('solana_upgrader.program') !== '';
     }
 
+    /** The Solana /upgrader page (routes/solana-site.php): data pages + the upgrader on. Nav / footer / collection links. */
+    public static function upgraderPageEnabled(): bool
+    {
+        return self::enabled() && UpgraderPool::enabled();
+    }
+
     public static function marketEnabled(): bool
     {
         return (bool) config('solana_market.enabled');

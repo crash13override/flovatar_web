@@ -10,6 +10,7 @@ import {wallet, addressOf, requireWallet} from './wallet.mjs';
 import {api, run, explorer} from './client.mjs';
 import {bootBuilders, customBox} from '../sol-builders/pages.js';
 import '../sol-collection/index.js'; // collection page: the collectionData chain mixin (inert without SOL_SITE.collection)
+import '../sol-upgrader/page.js'; // /upgrader: the upgraderPage chain mixin (inert without SOL_SITE.upgraderPage)
 
 const cfg = window.SOL_SITE || {};
 /** The program (instance) of the page's item: its equip / unequip txs go there (SolSite::clientConfig item.program). */

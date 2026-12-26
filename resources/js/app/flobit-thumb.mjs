@@ -77,10 +77,11 @@ async function crop(src) {
  * Promise of the cropped image URL for a template (null = use the original). One SVG in the document at a time: the
  * templates' <style> blocks are global while attached.
  */
-export function croppedThumb(templateId) {
-    const key = String(templateId);
+export function croppedThumb(templateId, src = null) {
+    // src: another same-origin URL of the same SVG (the Solana host's art-source proxy, sol/image/template/{id}.svg)
+    const key = src ? String(src) : String(templateId);
     if (!cache.has(key)) {
-        const p = queue.then(() => crop('/api/image/template/' + key)).catch(() => null);
+        const p = queue.then(() => crop(src || '/api/image/template/' + key)).catch(() => null);
         queue = p.then(() => null, () => null);
         cache.set(key, p);
     }

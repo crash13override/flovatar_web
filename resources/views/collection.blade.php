@@ -291,6 +291,9 @@
                 </div>
                 <p class="flow-upg-pool" data-flow-upgrader="pool-link" x-show="activeTab == 'flobit'" x-cloak><span class="flow-upg-rule" data-flow-upgrader="rule">All 10 from the same slot (e.g. 10 hats) &rarr; you get that slot.</span> <a href="/upgrader">See what&rsquo;s in the Upgrader &rarr;</a></p>
 @endunless
+@if(\App\Support\CollectionCards::isSolana() && \App\Chain\Solana\SolSite::upgraderPageEnabled())
+                <p class="flow-upg-pool" data-sol-collection="pool-link" x-show="activeTab == 'flobit'" x-cloak><span class="flow-upg-rule" data-flow-upgrader="rule">All 10 from the same slot (e.g. 10 hats) &rarr; you get that slot.</span> <a href="/upgrader">See what&rsquo;s in the Upgrader &rarr;</a></p>
+@endif
                 @endif
 
                 <div x-show="activeTab == 'flovatar'" data-grid="flovatar">

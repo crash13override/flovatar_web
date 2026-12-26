@@ -1,4 +1,4 @@
-import Alpine from 'alpinejs';
+import {chainData} from './chain-data';
 import * as U from './upgrader-logic.mjs';
 import {croppedThumb} from './flobit-thumb.mjs';
 import {sweepHash, fmtFlow} from './market-cart-logic.mjs';
@@ -8,12 +8,14 @@ import {sweepHash, fmtFlow} from './market-cart-logic.mjs';
  * page, refreshed from GET /api/v2/upgrader/pool) + a picker per rarity that commits 10 Flobits of the rarity below and
  * 20 ĐUST, then reveals. The transactions and the status read are the collection page's (resources/js/actions.js:
  * upgradeFlobits, revealFlobitUpgrades, upgraderStatus); their window events drive the steps here.
+ * chainData: the Solana host's /upgrader adds its chain mixin (resources/js/sol-upgrader/page.js: the Solana program's
+ * pools, wallet, commit + reveal); Flow = this object as is.
  */
 const POOL_URL = '/api/v2/upgrader/pool';
 const REQUESTED = new Set(); // template ids whose cropped thumbnail was asked for (not reactive: written outside renders)
 const ESTIMATES = new Set(); // sweep estimates already asked for (key = rarity|series|count)
 
-Alpine.data('upgraderPage', (snapshot) => ({
+chainData('upgraderPage', (snapshot) => ({
     pool: snapshot || {rarities: [], enabled: false},
     wallet: null,          // address whose Flobits are loaded
     components: null,      // wallet Flobits (null = not loaded yet)

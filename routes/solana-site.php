@@ -45,6 +45,14 @@ if (\App\Chain\Solana\SolSite::buildersEnabled()) {
     Route::redirect('dust/claim', '/dust', 302)->name('sol.dust.claim');
 }
 
+// Flobit Upgrader page (SOLANA_UPGRADER, App\Chain\Solana\UpgraderPool): the Flow /upgrader UI on the Solana program; the
+// sol.* name wins over the Flow-only list (and Chain::servedOnSolana drops 'upgrader' from it on this host)
+if (\App\Chain\Solana\UpgraderPool::enabled()) {
+    Route::get('upgrader', [\App\Http\Controllers\Solana\UpgraderController::class, 'show'])->name('sol.upgrader');
+    Route::get('sol/api/upgrader/pool', [\App\Http\Controllers\Solana\UpgraderController::class, 'pool'])->middleware('throttle:240,1')->name('sol.api.upgrader.pool');
+    Route::get('sol/image/template/{id}.svg', [\App\Http\Controllers\Solana\UpgraderController::class, 'templateSvg'])->whereNumber('id')->middleware('throttle:600,1')->name('sol.image.template');
+}
+
 Route::prefix('sol/api')->middleware('throttle:240,1')->group(function () use ($b58) {
     Route::get('showroom', [ShowroomController::class, 'api'])->name('sol.api.showroom');
     Route::get('item/{kind}/{id}', [ApiController::class, 'item'])->where('kind', '[a-z]+')->whereNumber('id')->name('sol.api.item');

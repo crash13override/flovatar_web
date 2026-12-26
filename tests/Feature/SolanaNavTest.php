@@ -231,6 +231,15 @@ class SolanaNavTest extends TestCase
         $this->assertSame('https://app.squads.so/squads/5m1BzEbH6WPhwh8jfkP6J6pbbFErd6eJQiwun2RkWx4a/home', $links[3][1]);
         $this->assertStringNotContainsString('toucans', $nav);
         $this->assertStringNotContainsString('get-started', $nav);
+        // with the Solana Flobit Upgrader on (SOLANA_UPGRADER + data pages): Flobit Upgrader 2nd, like the Flow host's More
+        config(['solana_chain.enabled' => true, 'solana_upgrader.enabled' => true, 'solana_upgrader.program' => 'UPGzFuZTEbwMA77nfd1LZUd2tZpTih1179bvUzri1QT',
+            'solana_upgrader.flovatar_program' => 'DcB6jyRKMmwVqp8Wm8nfFUyhNy9pjYokqxP1NzGa9obz']);
+        $withUpg = $this->nav($this->get(self::SOL_URL.'/privacy')->getContent());
+        preg_match('#<div class="sub-menu menu-drop" id="sub-nav-more">.*?</div>#s', $withUpg, $more);
+        preg_match_all('#<a href="([^"]+)"[^>]*>([^<]+)</a>#', $more[0], $links, PREG_SET_ORDER);
+        $this->assertSame(['Story', 'Flobit Upgrader', 'Explore', 'Brand Styleguide', 'DAO'], array_column($links, 2));
+        $this->assertSame('/upgrader', $links[1][1]);
+        config(['solana_chain.enabled' => false, 'solana_upgrader.enabled' => false]);
         // Flow host keeps its nav (Toucans DAO, ĐUST sub-menu)
         $flow = $this->nav($this->get('http://localhost/privacy')->getContent());
         $this->assertStringNotContainsString('nav-more', $flow);
