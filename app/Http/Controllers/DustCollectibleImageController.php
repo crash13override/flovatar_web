@@ -23,6 +23,18 @@ class DustCollectibleImageController extends Controller
         return $collectibleSvg ? response($collectibleSvg)->header('Content-Type', 'image/svg+xml') : abort(404);
     }
 
+    /** The collectible composed without its Flovatar background (= svg() when none is equipped). */
+    public function svgNoBg($collectibleId)
+    {
+        $svg = Cache::remember('dust-collectible-image-nobg-'.$collectibleId, now()->addMinutes(1), function () use ($collectibleId) {
+            $collectible = DustCollectible::where('flow_id', $collectibleId)->first();
+
+            return $collectible ? $collectible->full_svg_no_bg : null;
+        });
+
+        return $svg ? response($svg)->header('Content-Type', 'image/svg+xml') : abort(404);
+    }
+
     public function gif($collectibleId){
         return $this->imageFromStorage('/dust/collectible/gif/'.$collectibleId.'.gif');
     }

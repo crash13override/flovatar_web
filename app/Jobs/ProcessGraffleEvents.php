@@ -197,6 +197,10 @@ class ProcessGraffleEvents extends BaseJob
                 }
                 if ($flovatar) {
                     $flovatar->update(['flow_address' => $event->flow_metadata['to']]);
+                    if ($flovatar->flow_metadata && $flovatar->flow_metadata->has('equipped_on')) {
+                        // back in a wallet (e.g. a Psyche background taken off / swapped)
+                        $flovatar->update(['flow_metadata' => $flovatar->flow_metadata->except('equipped_on')->toArray()]);
+                    }
                     $this->cleanupSales($event->flow_metadata['id'], $event->flow_metadata['to'], 'component');
                     $check = true;
                 } else {
@@ -971,6 +975,27 @@ class ProcessGraffleEvents extends BaseJob
             } else {
                 info('Flovatar Collectible Accessory Destroyed event skipped because Accessory was not found!!!!');
             }
+        } else if($event->type == $this->getEventAddress('CollectibleBackgroundSet') ||
+                $event->type == $this->getEventAddress('CollectibleBackgroundRemoved')){
+            // Psyche background: the Flobit sits in the contract's escrow under the collectible id (no wallet owner,
+            // like a Flobit equipped on a Flovatar); remember where it is. The collectible itself is re-synced by the
+            // Updated event of the same tx (new SVG, flow_metadata.background, render job).
+            $set = $event->type == $this->getEventAddress('CollectibleBackgroundSet');
+            $component = FlovatarComponent::whereFlowId($event->flow_metadata['componentId'] ?? null)->first();
+            if ($component) {
+                $meta = $component->flow_metadata ? $component->flow_metadata->toArray() : [];
+                if ($set) {
+                    $meta['equipped_on'] = ['type' => 'collectible', 'id' => (int) $event->flow_metadata['id']];
+                    $component->update(['flow_metadata' => $meta, 'flow_address' => null]);
+                } elseif (($meta['equipped_on']['id'] ?? null) == $event->flow_metadata['id']) {
+                    unset($meta['equipped_on']);
+                    $component->update(['flow_metadata' => $meta]);
+                }
+            } else {
+                info('Collectible background event: Flobit #'.($event->flow_metadata['componentId'] ?? '?').' not in flovatar_components');
+            }
+            \App\Support\HeadlessRegen::touch('collectible', (int) $event->flow_metadata['id']);
+            $check = true;
         } else if($event->type == $this->getEventAddress('CollectibleUpdated') ||
                 $event->type == $this->getEventAddress('CollectibleNameSet') ||
                 $event->type == $this->getEventAddress('CollectiblePositionChanged') ||

@@ -1,0 +1,36 @@
+// Psyche background (collectible page): live preview = the picked Flovatar background Flobit (template image, same
+// 3000x3000 viewBox as the Psyche series) behind the collectible SVG. resources/views/dust-collectible.blade.php
+.psy-bg-stage {
+	position: relative;
+	width: 100%;
+	height: 100%;
+
+	.psy-bg-stage__bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		z-index: 0;
+		pointer-events: none;
+	}
+
+	.psy-bg-stage__item {
+		position: relative;
+		z-index: 1;
+		width: 100%;
+		height: 100%;
+	}
+}
+
+.psy-bg-box {
+	.psy-bg-select {
+		width: 100%;
+		max-width: 100%;
+	}
+
+	.psy-bg-note {
+		font-size: 13px;
+		opacity: .8;
+	}
+}

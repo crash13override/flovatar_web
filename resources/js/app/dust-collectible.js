@@ -1,5 +1,6 @@
 import Alpine from "alpinejs";
 import {geoEditor} from "../geo";
+import {backgroundOptions, backgroundIds, normalizeBackground, stageState, slotAction, slotAvailable} from "./collectible-background-logic.mjs";
 
 Alpine.data('collectibleData', (address, collectibleId, templates, collectibleSaleOffer) => ({
     templates: templates,
@@ -8,6 +9,12 @@ Alpine.data('collectibleData', (address, collectibleId, templates, collectibleSa
     isLoading: true,
     fromIndex: false, // shown from our index (e.g. on Flow EVM): read-only
     ...geoEditor('collectibleLat', 'collectibleLon'), // GEO Location editor (OpenStreetMap), resources/js/geo.js
+    // Psyche background (config psyche_background.enabled -> window.PSYCHE_BG): Flovatar background Flobit slot
+    bgEnabled: !!(window.PSYCHE_BG && window.PSYCHE_BG.enabled),
+    components: null,
+    bgState: null,
+    bgSelected: '',
+    nobgSvg: null,
     collectible: null,
     collectibleId: collectibleId,
     sale: null,
@@ -36,6 +43,9 @@ Alpine.data('collectibleData', (address, collectibleId, templates, collectibleSa
         console.log('load collectible');
         this.collectible = collectible;
         this.isLoading = false;
+        if(this.collectible && this.bgState === null){
+            this.refreshBackground();
+        }
         if(this.collectible && this.creatorAddress()){
             window.getAddressProfile(this.creatorAddress());
             window.getAddressOwnerProfile(this.address);
@@ -216,6 +226,72 @@ Alpine.data('collectibleData', (address, collectibleId, templates, collectibleSa
     loadOwnerName(profile){
         if(profile && profile.name){
             this.currentOwnerName = profile.name;
+        }
+    },
+    // ---- Psyche background -----------------------------------------------------------------------------------
+    loadComponents(components){
+        this.components = components || [];
+        this.refreshBackground();
+    },
+    refreshBackground(){
+        if(!this.bgEnabled || !window.getCollectibleBackground){
+            return;
+        }
+        window.getCollectibleBackground(this.address, this.collectibleId, backgroundIds(this.components));
+    },
+    loadBackground(detail){
+        if(!detail || parseInt(detail.collectibleId, 10) !== parseInt(this.collectibleId, 10)){
+            return;
+        }
+        this.bgState = detail.error ? {error: true} : Object.assign({}, detail.data || {}, {background: normalizeBackground(detail.data ? detail.data.background : null)});
+        this.nobgSvg = null;
+    },
+    backgroundChanged(){
+        this.bgSelected = '';
+        this.nobgSvg = null;
+        this.refreshBackground();
+    },
+    equippedBackground(){
+        return this.bgState && this.bgState.background ? this.bgState.background : null;
+    },
+    bgSlotVisible(){
+        return slotAvailable({enabled: this.bgEnabled, owned: this.isOwned(), fromIndex: this.fromIndex, isSale: this.isSale(), state: this.bgState});
+    },
+    bgOptions(){
+        return backgroundOptions(this.components, this.bgState ? this.bgState.restricted : []);
+    },
+    bgAction(){
+        return slotAction({selectedId: this.bgSelected, equipped: this.equippedBackground()});
+    },
+    bgStage(){
+        return stageState({selectedId: this.bgSelected, components: this.components, equipped: this.equippedBackground()});
+    },
+    previewTemplateId(){
+        const st = this.bgStage();
+        return st.mode === 'preview' ? st.templateId : null;
+    },
+    displaySvg(){
+        const st = this.bgStage();
+        if(st.mode !== 'preview'){
+            return this.svg();
+        }
+        if(!st.needsNobg){
+            return this.svg();
+        }
+        if(this.nobgSvg === null){
+            this.nobgSvg = '';
+            fetch('/api/image/collectible/'+this.collectibleId+'/nobg').then(r => r.ok ? r.text() : '').then(t => { this.nobgSvg = t || this.svg(); }).catch(() => { this.nobgSvg = this.svg(); });
+        }
+        return this.nobgSvg;
+    },
+    setBackground(){
+        if(this.bgAction() === 'set' && this.bgSlotVisible() && this.loggedIn()){
+            window.collectibleSetBackground(this.collectible.id, this.bgSelected);
+        }
+    },
+    removeBackground(){
+        if(this.bgAction() === 'remove' && this.bgSlotVisible() && this.loggedIn()){
+            window.collectibleRemoveBackground(this.collectible.id);
         }
     },
     saveSvg() {

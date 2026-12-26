@@ -216,6 +216,10 @@ Route::get('api/image/flobot/template/{templateId}', FlobotTemplateImageControll
 Route::get('api/image/collectible/{collectibleId}', [DustCollectibleImageController::class,'svg'])
     ->whereNumber('collectibleId')
     ->name('collectibleimageapi');
+// Psyche background: the collectible without its Flovatar background (page live preview of another background)
+Route::get('api/image/collectible/{collectibleId}/nobg', [DustCollectibleImageController::class,'svgNoBg'])
+    ->whereNumber('collectibleId')
+    ->name('collectibleimageapi.nobg');
 Route::get('api/image/collectible/template/{templateId}', DustTemplateImageController::class)
     ->whereNumber('templateId')
     ->name('collectibletemplateimageapi');

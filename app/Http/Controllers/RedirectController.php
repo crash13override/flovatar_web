@@ -37,6 +37,12 @@ class RedirectController extends Controller
     public function component($componentId)
     {
         $component = FlovatarComponent::where('flow_id', $componentId)->first();
+        // a Flovatar background worn by a Psyche Likee: escrowed by the contract, shown on the collectible's page
+        $on = $component && ! $component->flow_address && $component->flow_metadata ? $component->flow_metadata->get('equipped_on') : null;
+        if (is_array($on) && ($on['type'] ?? null) === 'collectible' && is_numeric($on['id'] ?? null)) {
+            return redirect('/collectibles/'.(int) $on['id']);
+        }
+
         return $this->toOwnerUrl('components', $component);
     }
     public function collectible($collectibleId)

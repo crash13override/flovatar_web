@@ -57,8 +57,26 @@ class DustCollectible extends Model
     }
     public function getFullSvgNoBgAttribute(){
 
+        // Psyche background equipped: the same collectible composed without the Flovatar background Flobit
+        // (layer-1 slot back to its own accessory / empty), e.g. renderer nobg.png and the page's live preview.
+        if (\App\Support\PsycheBackground::fromMetadata($this->flow_metadata)) {
+            try {
+                $m = $this->flow_metadata;
+
+                return (new \App\Services\Flow\CollectibleSvgComposer)->compose((int) ($m['series'] ?? $this->dust_series_id), $m['layers'] ?? []);
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+
         return $this->svg;
 
+    }
+
+    /** Equipped Flovatar background (Psyche background), null = none: {componentId, templateId, name, rarity}. */
+    public function getBackgroundAttribute(): ?array
+    {
+        return \App\Support\PsycheBackground::fromMetadata($this->flow_metadata);
     }
 
 }

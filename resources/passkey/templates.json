@@ -136,6 +136,18 @@
       "customSigners": false,
       "cadence": "\nimport Flovatar, FlovatarComponent, FlovatarComponentTemplate, FlovatarPack, FlovatarMarketplace, FlovatarDustToken, FlovatarDustCollectible, FlovatarDustCollectibleAccessory, FlovatarDustCollectibleTemplate from 0xFlovatar\nimport NonFungibleToken from 0xNonFungible\nimport FungibleToken from 0xFungible\nimport FlowToken from 0xFlowToken\n\n//this transaction will create a new Webshot and create and auction for it\ntransaction(\n    series: UInt64,\n    layers: [UInt32],\n    templates: [UInt64?],\n    amount: UFix64\n    ){\n\n    let flovatarCollectibleCollection: &FlovatarDustCollectible.Collection\n    let temporaryVault: @{FungibleToken.Vault}\n\n    let accountAddress: Address\n\n    prepare(account: auth(Storage) &Account) {\n        self.flovatarCollectibleCollection = account.storage.borrow<&FlovatarDustCollectible.Collection>(from: FlovatarDustCollectible.CollectionStoragePath)!\n        self.accountAddress = account.address\n\n\n        let vaultRef = account.storage.borrow<auth(FungibleToken.Withdraw) &{FungibleToken.Provider}>(from: FlovatarDustToken.VaultStoragePath) ?? panic(\"Could not borrow owner's Vault reference\")\n        // withdraw tokens from the buyer's Vault\n        self.temporaryVault <- vaultRef.withdraw(amount: amount)\n    }\n\n    execute {\n\n        let collectible <- FlovatarDustCollectible.createDustCollectible(\n            series: series,\n            layers: layers,\n            templateIds: templates,\n            address: self.accountAddress,\n            vault: <-self.temporaryVault\n        )\n\n        self.flovatarCollectibleCollection.deposit(token: <-collectible)\n    }\n}\n"
     },
+    "collectible-remove-background": {
+      "id": "collectible-remove-background",
+      "file": "resources/js/flow/collectible-remove-background.tx.js",
+      "function": "collectibleRemoveBackgroundTx",
+      "sha256": "8682afb5f82ec4ac56c6a13763fd6bea4a940d439cd4b4ebd3698d4c079d0e43",
+      "argTypes": [
+        "UInt64"
+      ],
+      "limit": 1000,
+      "customSigners": false,
+      "cadence": "\nimport FlovatarComponent, FlovatarDustCollectible from 0xFlovatar\n\n// Takes the Flovatar background off a Psyche Likee and puts the Flobit back into this wallet.\ntransaction(collectibleId: UInt64) {\n\n    let collectibleCollection: auth(FlovatarDustCollectible.PrivateEnt) &FlovatarDustCollectible.Collection\n    let componentCollection: &FlovatarComponent.Collection\n\n    prepare(account: auth(Storage) &Account) {\n        self.collectibleCollection = account.storage.borrow<auth(FlovatarDustCollectible.PrivateEnt) &FlovatarDustCollectible.Collection>(from: FlovatarDustCollectible.CollectionStoragePath)\n            ?? panic(\"No Stardust Collectible collection in this wallet\")\n        self.componentCollection = account.storage.borrow<&FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath)\n            ?? panic(\"No Flobit collection in this wallet\")\n    }\n\n    execute {\n        let collectible = self.collectibleCollection.borrowDustCollectiblePrivate(id: collectibleId)\n            ?? panic(\"This Psyche Likee is not in this wallet\")\n        let background <- collectible.removeBackground()\n        if background != nil {\n            self.componentCollection.deposit(token: <-background!)\n        } else {\n            destroy background\n        }\n    }\n}\n"
+    },
     "collectible-sale-buy-dapper": {
       "id": "collectible-sale-buy-dapper",
       "file": "resources/js/flow/collectible-sale-buy-dapper.tx.js",
@@ -220,6 +232,19 @@
       "limit": 9999,
       "customSigners": false,
       "cadence": "\nimport FungibleToken from 0xFungible\nimport NonFungibleToken from 0xNonFungible\nimport Flovatar, FlovatarComponent, FlovatarDustToken, FlovatarDustCollectible, FlovatarDustCollectibleAccessory, FlovatarDustCollectibleTemplate from 0xFlovatar\n\ntransaction(\n    collectibleId: UInt64,\n    address: Address) {\n\n    let collectibleCollection: auth(NonFungibleToken.Withdraw) &FlovatarDustCollectible.Collection\n    let collectibleReceiverCollection: Capability<&{FlovatarDustCollectible.CollectionPublic}>\n\n    prepare(account: auth(Storage) &Account) {\n        self.collectibleCollection = account.storage.borrow<auth(NonFungibleToken.Withdraw) &FlovatarDustCollectible.Collection>(from: FlovatarDustCollectible.CollectionStoragePath)!\n\n\n        let receiverAccount = getAccount(address)\n        self.collectibleReceiverCollection = receiverAccount.capabilities.get<&{FlovatarDustCollectible.CollectionPublic}>(FlovatarDustCollectible.CollectionPublicPath)\n    }\n\n    execute {\n        let collectible <- self.collectibleCollection.withdraw(withdrawID: collectibleId)\n        if(collectible == nil){\n            panic(\"Collectible not found!\")\n        }\n        self.collectibleReceiverCollection.borrow()!.deposit(token: <-collectible)\n    }\n}\n"
+    },
+    "collectible-set-background": {
+      "id": "collectible-set-background",
+      "file": "resources/js/flow/collectible-set-background.tx.js",
+      "function": "collectibleSetBackgroundTx",
+      "sha256": "6297f765d6314c9a3a16b9098af9825ea9ba660d16311b51b64a8467e376fb49",
+      "argTypes": [
+        "UInt64",
+        "UInt64"
+      ],
+      "limit": 1500,
+      "customSigners": false,
+      "cadence": "\nimport NonFungibleToken from 0xNonFungible\nimport FlovatarComponent, FlovatarDustCollectible from 0xFlovatar\n\n// Equips a Flovatar background Flobit (FlovatarComponent, category \"background\") on a Psyche Likee\n// (FlovatarDustCollectible). The Flobit is escrowed by the contract under the collectible id and follows it on\n// transfers and sales; the previously equipped background (if any) comes back to this wallet.\ntransaction(collectibleId: UInt64, background: UInt64) {\n\n    let collectibleCollection: auth(FlovatarDustCollectible.PrivateEnt) &FlovatarDustCollectible.Collection\n    let componentCollection: auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection\n\n    prepare(account: auth(Storage) &Account) {\n        self.collectibleCollection = account.storage.borrow<auth(FlovatarDustCollectible.PrivateEnt) &FlovatarDustCollectible.Collection>(from: FlovatarDustCollectible.CollectionStoragePath)\n            ?? panic(\"No Stardust Collectible collection in this wallet\")\n        self.componentCollection = account.storage.borrow<auth(NonFungibleToken.Withdraw) &FlovatarComponent.Collection>(from: FlovatarComponent.CollectionStoragePath)\n            ?? panic(\"No Flobit collection in this wallet\")\n    }\n\n    execute {\n        let collectible = self.collectibleCollection.borrowDustCollectiblePrivate(id: collectibleId)\n            ?? panic(\"This Psyche Likee is not in this wallet\")\n        let backgroundNFT <- self.componentCollection.withdraw(withdrawID: background) as! @FlovatarComponent.NFT\n        let previous <- collectible.setBackground(background: <-backgroundNFT)\n        if previous != nil {\n            self.componentCollection.deposit(token: <-previous!)\n        } else {\n            destroy previous\n        }\n    }\n}\n"
     },
     "collectible-set-name": {
       "id": "collectible-set-name",

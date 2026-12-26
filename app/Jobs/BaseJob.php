@@ -80,6 +80,8 @@ class BaseJob implements ShouldQueue
             'CollectibleNameSet' => 'FlovatarDustCollectible.NameSet',
             'CollectiblePositionChanged' => 'FlovatarDustCollectible.PositionChanged',
             'CollectibleStoryAdded' => 'FlovatarDustCollectible.StoryAdded',
+            'CollectibleBackgroundSet' => 'FlovatarDustCollectible.BackgroundSet',
+            'CollectibleBackgroundRemoved' => 'FlovatarDustCollectible.BackgroundRemoved',
             'CollectibleAccessoryCreated' => 'FlovatarDustCollectibleAccessory.Created',
             'CollectibleAccessoryWithdraw' => 'FlovatarDustCollectibleAccessory.Withdraw',
             'CollectibleAccessoryDeposit' => 'FlovatarDustCollectibleAccessory.Deposit',
@@ -197,6 +199,63 @@ class BaseJob implements ShouldQueue
         }
 
         return $results;
+    }
+
+    /**
+     * Flovatar background equipped on a collectible (Psyche background, contract update 2026-12).
+     * Returns ['supported' => bool, 'background' => normalized BackgroundData|null]. supported=false when the
+     * connected contract has no background feature (cached by PsycheBackground::chainSupported) or the read failed.
+     *
+     * @return array{supported: bool, background: ?array}
+     */
+    protected function getCollectibleBackgroundFromChain($id): array
+    {
+        if (! config('psyche_background.index', true)) {
+            return ['supported' => false, 'background' => null];
+        }
+        $read = function () use ($id) {
+            try {
+                return ['ok' => true, 'raw' => $this->runCollectibleBackgroundScript((int) $id)];
+            } catch (ProcessFailedException $e) {
+                $error = $e->getProcess()->getErrorOutput().$e->getProcess()->getOutput();
+
+                return ['ok' => false, 'unsupported' => \App\Support\PsycheBackground::isUnsupportedError($error)];
+            }
+        };
+        $first = null;
+        $supported = \App\Support\PsycheBackground::chainSupported(function () use ($read, &$first) {
+            $first = $read();
+
+            return $first['ok'] || empty($first['unsupported']);
+        });
+        if (! $supported) {
+            return ['supported' => false, 'background' => null];
+        }
+        $r = $first ?? $read();
+        if (! $r['ok']) {
+            info('Process failed Get Collectible Background!!! #'.$id);
+
+            return ['supported' => false, 'background' => null];
+        }
+
+        return ['supported' => true, 'background' => \App\Support\PsycheBackground::normalize($this->parseFlowResponse($r['raw']))];
+    }
+
+    /** get_collectible_background.cdc raw CLI output (throws ProcessFailedException); overridable in tests. */
+    protected function runCollectibleBackgroundScript(int $id)
+    {
+        return Flow::script('./scripts/get_collectible_background.cdc')->argInt($id)->run();
+    }
+
+    /** Raw SVG of a FlovatarComponentTemplate, on-chain bytes first (what getSvg() uses), DB copy as fallback. */
+    protected function flovatarTemplateSvg(int $templateId): ?string
+    {
+        $template = $this->parseFlowResponse($this->getFlovatarTemplateFromChain($templateId));
+        if (is_array($template) && isset($template['svg']) && is_string($template['svg'])) {
+            return $template['svg'];
+        }
+
+        return \App\Support\PsycheBackground::templateSvg($templateId);
     }
 
     protected function getFlovatarPackFromChain($id, $address)
@@ -619,21 +678,42 @@ class BaseJob implements ShouldQueue
         if ($collectible && isset($collectible['id']) && isset($collectible['metadata'])) {
             $this->collectibleMetaSource = 'chain-svg';
 
-            return $collectible;
+            return $this->withCollectibleBackground($id, $collectible);
         }
         $collectible = $this->parseFlowResponse($this->getCollectibleLightFromChain($id, $address));
         if (! $collectible || ! isset($collectible['id']) || ! isset($collectible['metadata']) || ! isset($collectible['series'])) {
             return null;
         }
         $this->collectibleMetaSource = 'light+offchain-svg';
+        $collectible = $this->withCollectibleBackground($id, $collectible);
+        $backgroundSvg = null;
+        if (! empty($collectible['background']['templateId'])) {
+            // getSvg(): `if let template = getComponentTemplate(id) { layersArr[0] = template.svg ?? "" }`
+            $backgroundSvg = $this->flovatarTemplateSvg((int) $collectible['background']['templateId']);
+        }
         try {
-            $collectible['svg'] = $this->collectibleSvgComposer()->compose((int) $collectible['series'], $collectible['layers'] ?? []);
+            $collectible['svg'] = $this->collectibleSvgComposer()->compose((int) $collectible['series'], $collectible['layers'] ?? [], $backgroundSvg);
         } catch (\RuntimeException $e) {
             info('Collectible #'.$id.': off-chain SVG composition failed: '.$e->getMessage());
 
             return null;
         }
         info('Collectible #'.$id.': SVG composed off-chain from series/templates ('.strlen($collectible['svg']).' bytes, light script)');
+
+        return $collectible;
+    }
+
+    /**
+     * Adds 'background' (normalized BackgroundData or null) to the collectible's chain data when the connected
+     * contract supports Psyche backgrounds. When it doesn't (or the read failed) the key is left out, so
+     * syncCollectibleFromFlow keeps whatever the row had.
+     */
+    protected function withCollectibleBackground($id, array $collectible): array
+    {
+        $bg = $this->getCollectibleBackgroundFromChain((int) $id);
+        if ($bg['supported']) {
+            $collectible['background'] = $bg['background'];
+        }
 
         return $collectible;
     }
@@ -662,6 +742,13 @@ class BaseJob implements ShouldQueue
             }
             $seriesId = $collectibleSeries ? $collectibleSeries->id : $flowMeta['series'];
             $rarities = $this->countCollectibleRarities($flowMeta['layers']);
+            if (! array_key_exists('background', $flowMeta)) {
+                // background not read (contract without the feature, or the read failed): keep the stored one
+                $prev = \App\Support\PsycheBackground::fromMetadata(DustCollectible::whereFlowId($id)->value('flow_metadata'));
+                if ($prev) {
+                    $flowMeta['background'] = $prev;
+                }
+            }
             $collectible = DustCollectible::updateOrCreate(
                 ['flow_id' => $id],
                 [
