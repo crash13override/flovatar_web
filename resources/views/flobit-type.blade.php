@@ -77,7 +77,7 @@
                                     <strong>Burned</strong>
                                     <span x-text="data.template.burned">{{ $t['burned'] }}</span>
                                 </li>
-@if(\App\Support\FlobitCombos::pageEnabled() && ($flobitCombo = \App\Support\FlobitCombos::forTemplate((int) $templateId)))
+@if(! \App\Support\Chain::isSolana() && ($flobitCombo = \App\Support\FlobitCombos::forTemplate((int) $templateId)))
                                 <li data-combo-link="{{ $flobitCombo['key'] }}">
                                     <strong>Combo</strong>
                                     <span><a href="/flobits/combos#{{ $flobitCombo['key'] }}">Part of a combo &rarr;</a></span>
