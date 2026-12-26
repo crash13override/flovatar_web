@@ -75,7 +75,9 @@ class CollectionData
             'collection' => $a['collection'] ?? null, 'name' => (string) ($a['name'] ?? ''), 'template_id' => $tid,
             'attributes' => array_filter((array) ($a['attributes'] ?? []), fn ($k) => (bool) preg_match(self::KEEP_ATTRS, (string) $k), ARRAY_FILTER_USE_KEY),
             'worn' => count((array) ($a['slots'] ?? [])),
-            'image' => $kind === 'flobit' ? Art::templateImage((int) $tid, $prog) : Art::itemImage($kind, (string) $a['flow_id'], true, ! Art::isExtra($prog), $a['image'] ?? null, $prog),
+            'image' => $kind === 'flobit' ? Art::templateImage((int) $tid, $prog)
+                : ($kind === 'collectible' && ! empty($a['slots']['background']) ? '/sol/image/collectible/'.$a['flow_id'].'.svg' // Psyche Likee background
+                : Art::itemImage($kind, (string) $a['flow_id'], true, ! Art::isExtra($prog), $a['image'] ?? null, $prog)),
             'url' => self::url($kind, (string) $a['flow_id'], (string) ($a['address'] ?? '')),
         ];
         if ($kind === 'flobit' && $tid !== null) {

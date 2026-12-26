@@ -71,10 +71,27 @@ test('planEquip follows the Flow slot rules', () => {
     assert.throws(() => equipHostIx({program: PROGRAM, owner: OWNER, hostKind: 'flobit', hostId: 1, flobitId: 2, equip: true}), /host/);
 });
 
+test('Psyche Likee background: kind 4 host, background only, any series', () => {
+    assert.deepEqual(planEquip('collectible', 1, {}, {flow_id: '9', slot: 'background', templateSeries: 2}), {slot: 'background', prev: null});
+    assert.deepEqual(planEquip('collectible', 1, {background: {flobit_id: '7'}}, {flow_id: '9', slot: 'background', templateSeries: 1}), {slot: 'background', prev: '7'});
+    for (const slot of ['hat', 'accessory', 'eyeglasses']) {
+        assert.throws(() => planEquip('collectible', 1, {}, {flow_id: '9', slot, templateSeries: 1}), /NotWearable/);
+    }
+    const ix = equipHostIx({program: PROGRAM, owner: OWNER, hostKind: 'collectible', hostId: 300, flobitId: 72084, equip: true, prevFlobitId: '72005'});
+    assert.equal(ix.data[8], 4, 'host_kind byte');
+    assert.equal(ix.keys[4].pubkey.toBase58(), assetPda(PROGRAM, 4, 300).toBase58(), 'host = ["asset", 4, id]');
+    assert.equal(ix.keys[6].pubkey.toBase58(), equipPda(PROGRAM, assetPda(PROGRAM, 4, 300)).toBase58());
+    assert.equal(ix.keys[7].pubkey.toBase58(), collectionPda(PROGRAM, 4).toBase58(), 'host collection = Likees');
+    assert.equal(ix.keys[12].pubkey.toBase58(), assetPda(PROGRAM, 2, 72005).toBase58(), 'prev = swapped-out background');
+    assert.equal(hex(ix.data.slice(9, 17)), hex(u64le(300)));
+});
+
 test('program errors read as plain sentences', () => {
-    assert.match(errorMessage('Program log: AnchorError … custom program error: 0x179b'), /taken: swap/); // 6043
+    assert.match(errorMessage('custom program error: 0x179f'), /can’t be worn/); // 6047 NotWearable (devnet DcB6, 26 Dec)
+    assert.match(errorMessage('custom program error: 0x17cd'), /background layer/); // 6093 LikeeBackgroundLayerTaken
+    assert.match(errorMessage('Program log: AnchorError … custom program error: 0x17a1'), /taken: swap/); // 6049 SlotOccupied
     assert.match(errorMessage(new Error('User rejected the request.')), /cancelled/);
-    assert.match(errorMessage({message: '{"InstructionError":[1,{"Custom":6042}]}'}), /another series/);
+    assert.match(errorMessage({message: '{"InstructionError":[1,{"Custom":6048}]}'}), /another series/); // 6048 WrongSeries
 });
 
 test('no BigInt ** in the page code (Babel turns ** into Math.pow)', () => {

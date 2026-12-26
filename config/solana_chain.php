@@ -57,7 +57,10 @@ return [
 
     // typed equip slots (docs/EQUIP-SLOTS.md): category code => slot, and which slots each host kind has
     'slots' => [8 => 'accessory', 9 => 'hat', 10 => 'eyeglasses', 11 => 'background'],
-    'host_slots' => ['flovatar' => [8, 9, 10, 11], 'flobot' => [11]],
+    'host_slots' => ['flovatar' => [8, 9, 10, 11], 'flobot' => [11]]
+        // Psyche Likee background (flovatar program equip_host kind 4, branch feat/likee-background): on only where the
+        // instance runs a program with it (devnet rehearsal); a Likee wears one background, drawn behind every layer
+        + (env('SOLANA_LIKEE_BACKGROUND', false) ? ['collectible' => [11]] : []),
 
     'art_host' => rtrim((string) env('SOLANA_CHAIN_ART_HOST', ''), '/'),
     // SOLANA_CHAIN_FLOW_SCHEMA: MySQL schema (same server, read-only grant) holding the Flow side of the collection

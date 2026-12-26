@@ -51,7 +51,8 @@ class Reader
         }
         $a['slots'] = [];
         $program = $a['program'] ?? Addresses::program();
-        if (in_array($kind, ['flovatar', 'flobot'], true)) {
+        if (array_key_exists($kind, (array) config('solana_chain.host_slots')) || ($kind === 'collectible' && $a['equipped'])) {
+            // hosts (Psyche Likee too, with its background: also listed when the flag is off so the art stays right)
             $map = CategoryMap::load($this->chain->rpc(), $program);
             foreach ($a['equipped'] as $flobitId => $templateId) {
                 $slot = $map->slot($templateId) ?? 'other';
